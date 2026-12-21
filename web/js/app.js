@@ -15,6 +15,7 @@
       ["งานที่จ้างไว้", "กำลังสร้าง เร็ว ๆ นี้จะดูสถานะงานได้ที่นี่"]] }
   };
   var ORDER = ["home", "plots", "jobs"];
+  PAGES.status = { nav: "ตรวจการเชื่อมต่อ", title: "ตรวจการเชื่อมต่อ", cards: [["ระบบหลังบ้าน", "กำลังตรวจ…"]], hidden: true };
   var BASE_TITLE = "ASP กำแพงเพชร";
 
   function $(id) { return document.getElementById(id); }
@@ -39,7 +40,17 @@
       if (a.getAttribute("data-page") === key) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
+    if (key === "status") checkBackend();
     if (!first) { $("page-title").focus(); window.scrollTo(0, 0); }
+  }
+
+  // หน้า #status: เรียก ping ไปหลังบ้านแล้วบอกผลเป็นภาษาคนทั่วไป
+  function checkBackend() {
+    var el = document.querySelector("#page .card p");
+    function say(t) { if (el) el.textContent = t; }
+    window.ASP_API.call("ping").then(function (d) {
+      say("เชื่อมต่อได้ " + d.name + " เวอร์ชัน " + d.version);
+    }).catch(function (e) { say(e.message); });
   }
 
   // โหมดตัวใหญ่
