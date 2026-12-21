@@ -7,16 +7,16 @@
     jobs: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>'
   };
   var PAGES = {
-    home: { nav: "หน้าแรก", title: "วันนี้ต้องการจ้างงานอะไร?", cards: [
-      ["ค้นหา ASP ใกล้แปลงคุณ", "กำลังสร้าง เร็ว ๆ นี้จะค้นหา ASP ได้จากหน้านี้"],
-      ["จ้างซ้ำ ASP ที่เคยใช้", "กำลังสร้าง"]] },
+    home: { nav: "หน้าแรก", title: "วันนี้ต้องการจ้างงานอะไร?", custom: "home" },
     plots: { nav: "แปลงของฉัน", title: "แปลงของฉัน", cards: [
       ["แปลงและรอบปลูก", "กำลังสร้าง เร็ว ๆ นี้จะวัดพื้นที่และบันทึกแปลงได้ที่นี่"]] },
     jobs: { nav: "งานของฉัน", title: "งานของฉัน", cards: [
       ["งานที่จ้างไว้", "กำลังสร้าง เร็ว ๆ นี้จะดูสถานะงานได้ที่นี่"]] }
   };
   var ORDER = ["home", "plots", "jobs"];
-  PAGES.staff = { nav: "เจ้าหน้าที่", title: "งานเจ้าหน้าที่", custom: true, hidden: true };
+  PAGES.staff = { nav: "เจ้าหน้าที่", title: "งานเจ้าหน้าที่", custom: "staff", hidden: true };
+  PAGES.register = { nav: "สมัครเป็น ASP", title: "สมัครเป็น ASP", custom: "register", hidden: true };
+  PAGES.asp = { nav: "โปรไฟล์ ASP", title: "โปรไฟล์ ASP", custom: "asp", hidden: true };
   PAGES.status = { nav: "ตรวจการเชื่อมต่อ", title: "ตรวจการเชื่อมต่อ", cards: [["ระบบหลังบ้าน", "กำลังตรวจ…"]], hidden: true };
   var BASE_TITLE = "ASP กำแพงเพชร";
 
@@ -31,26 +31,32 @@
   }
 
   function render(first) {
-    var key = location.hash.replace("#", "");
+    var key = location.hash.replace("#", ""), arg = "";
+    if (key.indexOf("asp/") === 0) { arg = decodeURIComponent(key.slice(4)); key = "asp"; }
     if (!PAGES[key]) key = "home";
     if (key !== "status" && gate.state !== "open") return renderGate(first);
     $("nav").hidden = false;
     var p = PAGES[key];
     $("page-title").textContent = p.title;
     if (p.custom) {
-      window.ASP_STAFF.render($("page"), {
+      var ctx = {
         me: gate.me,
         call: function (action, payload) { return window.ASP_AUTH.token().then(function (tk) { return window.ASP_API.call(action, payload, tk); }); },
-        onBound: function () { startGate(); }
-      });
+        onBound: function () { startGate(); },
+        onDone: function () { startGate(); }
+      };
+      if (p.custom === "staff") window.ASP_STAFF.render($("page"), ctx);
+      else if (p.custom === "register") window.ASP_REGISTER.render($("page"), ctx);
+      else if (p.custom === "asp") window.ASP_SEARCH.renderProfile($("page"), ctx, arg);
+      else window.ASP_SEARCH.renderHome($("page"), ctx);
     } else {
       $("page").innerHTML = p.cards.map(function (c) {
         return '<section class="card"><h2>' + esc(c[0]) + "</h2><p>" + esc(c[1]) + "</p></section>";
-      }).join("") + (key === "home" && !(gate.me && gate.me.staff) && gate.me ? '<a class="foot-link" href="#staff">สำหรับเจ้าหน้าที่ สนง.เกษตร</a>' : "");
+      }).join("");
     }
     document.title = (key === "home" ? "" : p.nav + " – ") + BASE_TITLE;
     Array.prototype.forEach.call($("nav").querySelectorAll("a"), function (a) {
-      if (a.getAttribute("data-page") === key) a.setAttribute("aria-current", "page");
+      if (a.getAttribute("data-page") === (key === "asp" || key === "register" ? "home" : key)) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
     if (key === "status") checkBackend();
