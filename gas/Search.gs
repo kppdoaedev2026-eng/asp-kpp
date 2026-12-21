@@ -37,10 +37,13 @@ function publicProvider_(p, svcs) {
     subdistrict: p.base_subdistrict || '', available: p.availability !== 'เต็ม',
     machine_count: p.machine_count === '' ? null : p.machine_count,
     phone: p.show_public === 'ใช่' ? String(p.phone) : null,
+    lat: pinOk_(p) ? Number(p.base_lat) : null, lng: pinOk_(p) ? Number(p.base_lng) : null, // จุดจอดแสดงเฉพาะ ASP ที่ยินยอม (show_public)
     verified: true, verified_by_office: true, rating_avg: p.rating_avg === '' ? null : p.rating_avg,
     services: svcs.map(publicService_)
   };
 }
+
+function pinOk_(p) { return p.show_public === 'ใช่' && p.base_lat !== '' && p.base_lat != null && p.base_lng !== '' && p.base_lng != null; }
 
 function verifiedProviders_() { return dbAll_('Providers').filter(function (p) { return p.status === 'ใช้งาน'; }); }
 

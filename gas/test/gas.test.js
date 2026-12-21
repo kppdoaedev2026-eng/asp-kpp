@@ -295,4 +295,21 @@ r = post({ action: 'asp.get', idToken: farmer, payload: { provider_id: selfId } 
 // เจ้าหน้าที่กรอกให้ทีละราย พร้อมยินยอมแสดงเบอร์
 r = post({ action: 'providers.import', idToken: amT, payload: { show_public: true, rows: [mk({ 'เบอร์โทร': '0877777771', 'ชื่อ ASP': 'กลุ่มทดสอบ' })] } }).data;
 assert.strictEqual(r.imported_providers, 1); assert.strictEqual(store.sheets.Providers.rows.find(x => x[ph.indexOf('phone')] === '0877777771')[ph.indexOf('show_public')], 'ใช่');
+
+// ===== 8) ขั้น 1.4: จุดจอดตอนสมัคร + หมุดแผนที่ (เฉพาะรายที่ยินยอม) =====
+const t2 = asLine('Upinner0123456789', 'หมุด');
+assert.strictEqual(reg(t2, [mk({ 'เบอร์โทร': '0866666661' })], { lat: 99.5, lng: 16.4 }).error.code, 'OUT_OF_AREA');
+assert.strictEqual(reg(t2, [mk({ 'เบอร์โทร': '0866666661' })], { lat: 'abc', lng: 99.5 }).error.code, 'BAD_REQUEST');
+assert.strictEqual(post({ action: 'me.get', idToken: t2 }).data.provider, null, 'สมัครไม่สำเร็จต้องไม่สร้าง ASP');
+r = reg(t2, [mk({ 'เบอร์โทร': '0866666661', 'ชื่อ ASP': 'ป้าหมุด' })], { lat: 16.4827123456, lng: 99.5226, show_public: true }).data; assert.strictEqual(r.registered, true);
+const pinRow = store.sheets.Providers.rows.find(x => x[ph.indexOf('phone')] === '0866666661');
+assert.strictEqual(pinRow[ph.indexOf('base_lat')], 16.482712);
+const pinId = pinRow[ph.indexOf('provider_id')];
+// ยังไม่ยืนยัน = ไม่มีหมุด/ไม่มีในผลค้นหา
+assert.ok(!srch({}).data.items.find(x => x.provider_id === pinId));
+post({ action: 'providers.verify', idToken: asLine('Uamp', 'อ'), payload: { provider_id: pinId } });
+let pin = srch({}).data.items.find(x => x.provider_id === pinId); assert.strictEqual(pin.lat, 16.482712); assert.strictEqual(pin.phone, '0866666661');
+// ASP ที่มีพิกัดแต่ไม่ยินยอมแสดง ต้องไม่มีหมุด
+store.sheets.Providers.rows.find(x => x[ph.indexOf('provider_id')] === pinId)[ph.indexOf('show_public')] = 'ไม่';
+pin = srch({}).data.items.find(x => x.provider_id === pinId); assert.strictEqual(pin.lat, null); assert.strictEqual(pin.lng, null); assert.strictEqual(pin.phone, null);
 console.log('ผ่านทั้งหมด: โครงสร้าง 12 แผ่นงาน, API, สิทธิ์, AuditLog, ตรวจ LINE token, ความยินยอม PDPA, ผูกบัญชีเจ้าหน้าที่, นำเข้า ASP, สมัครเอง, ค้นหา, ความเป็นส่วนตัวของเบอร์');

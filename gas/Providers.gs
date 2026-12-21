@@ -149,10 +149,11 @@ function providerRegister_(ctx, payload) {
   if (!Array.isArray(rows) || !rows.length) throw apiError_('BAD_REQUEST', 'กรุณาใส่บริการอย่างน้อย 1 อย่าง');
   if (rows.length > REGISTER_MAX_ROWS) throw apiError_('TOO_LARGE', 'สมัครครั้งแรกใส่บริการได้ไม่เกิน ' + REGISTER_MAX_ROWS + ' อย่าง');
   if (providerByLine_(ctx.lineUserId)) throw apiError_('ALREADY_REGISTERED', 'บัญชี LINE นี้สมัครเป็น ASP แล้ว');
-  var now = new Date().toISOString();
+  var np = { line_user_id: ctx.lineUserId, consent_at: new Date().toISOString(), show_public: payload.show_public === true ? 'ใช่' : 'ไม่' };
+  if (payload.lat !== undefined && payload.lat !== '' && payload.lat !== null) { var pt = parseBase_(payload.lat, payload.lng); np.base_lat = pt.lat; np.base_lng = pt.lng; }
   var report = importRows_(rows, {
     actor: actorOf_(ctx), mine: ASP_DISTRICTS.slice(), selfRegister: true,
-    newProvider: { line_user_id: ctx.lineUserId, consent_at: now, show_public: payload.show_public === true ? 'ใช่' : 'ไม่' }
+    newProvider: np
   });
   report.registered = report.imported_providers > 0;
   return report;
@@ -194,13 +195,20 @@ function providersVerify_(ctx, staff, payload) {
   return { provider_id: p.provider_id, status: 'ใช้งาน' };
 }
 
-function providersSetBase_(ctx, staff, payload) {
-  var p = findVisibleProvider_(staff, payload && payload.provider_id);
-  var lat = Number(payload && payload.lat), lng = Number(payload && payload.lng);
-  if (!isFinite(lat) || !isFinite(lng) || payload.lat === '' || payload.lng === '') throw apiError_('BAD_REQUEST', 'พิกัดต้องเป็นตัวเลข เช่น ละติจูด 16.4827 ลองจิจูด 99.5226');
+/** ตรวจพิกัดจุดจอด: ต้องเป็นตัวเลขและอยู่ในกรอบจังหวัด (กันสลับละติจูด/ลองจิจูด) */
+function parseBase_(rawLat, rawLng) {
+  var lat = Number(rawLat), lng = Number(rawLng);
+  if (!isFinite(lat) || !isFinite(lng) || rawLat === '' || rawLng === '' || rawLat == null || rawLng == null) throw apiError_('BAD_REQUEST', 'พิกัดต้องเป็นตัวเลข เช่น ละติจูด 16.4827 ลองจิจูด 99.5226');
   if (lat < KPP_BOUNDS.latMin || lat > KPP_BOUNDS.latMax || lng < KPP_BOUNDS.lngMin || lng > KPP_BOUNDS.lngMax) {
     throw apiError_('OUT_OF_AREA', 'พิกัดนี้อยู่นอกจังหวัดกำแพงเพชร ตรวจว่าไม่ได้สลับละติจูด (ราว 16) กับลองจิจูด (ราว 99.5)');
   }
+  return { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
+}
+
+function providersSetBase_(ctx, staff, payload) {
+  var p = findVisibleProvider_(staff, payload && payload.provider_id);
+  var pt = parseBase_(payload && payload.lat, payload && payload.lng);
+  var lat = pt.lat, lng = pt.lng;
   dbUpdate_('Providers', p.provider_id, { base_lat: Math.round(lat * 1e6) / 1e6, base_lng: Math.round(lng * 1e6) / 1e6 }, actorOf_(ctx));
   return { provider_id: p.provider_id, base_lat: lat, base_lng: lng };
 }
