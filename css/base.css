@@ -93,3 +93,29 @@ input:focus-visible+.file-pick,.file-pick:focus-within,#file:focus-visible~*{out
 .price-row small{display:block;color:var(--ink-muted);font-size:16px}
 .price-row b{white-space:nowrap;color:var(--leaf-700)}
 select.field{min-height:48px}
+
+/* ขั้น 1.4: ฟอร์มสมัคร แผนที่ */
+.steps{margin:var(--space-3) 0;padding-left:var(--space-5);line-height:28px}
+.steps b{font-weight:700}
+.sum{display:grid;grid-template-columns:auto 1fr;gap:var(--space-2) var(--space-4);margin:0}
+.sum dt{font-weight:700;color:var(--ink-muted)}
+.sum dd{margin:0;overflow-wrap:anywhere}
+.type-grid{display:grid;gap:var(--space-2)}
+.type-opt{display:flex;align-items:center;gap:var(--space-3);min-height:56px;padding:var(--space-2) var(--space-3);border:2px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface);cursor:pointer}
+.type-opt:has(input:checked){border-color:var(--leaf-700);background:var(--leaf-100)}
+.type-opt input{width:24px;height:24px;flex:none;accent-color:var(--leaf-700)}
+.type-opt b{display:block;font-weight:700}
+.type-opt small{display:block;font-size:16px;color:var(--ink-muted)}
+.map-box{height:320px;border-radius:var(--radius-md);border:1px solid var(--line-strong);overflow:hidden;margin:var(--space-3) 0}
+.map-box.tall{height:min(60vh,420px)}
+.leaflet-container{z-index:0;font:inherit}
+.leaflet-container a{color:var(--leaf-800)}
+.pin span{display:grid;place-items:center;min-width:48px;height:36px;padding:0 10px;border-radius:18px;color:#fff;font:700 16px/1 var(--font-body);box-shadow:0 2px 6px rgba(0,0,0,.35);border:2px solid #fff;white-space:nowrap}
+.pin-free span{background:var(--leaf-700)}
+.pin-full span{background:#555}
+.pin-you span{background:var(--gold-ink,#7a5a00)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2);margin:var(--space-3) 0}
+.seg button{min-height:48px}
+.seg button[aria-pressed="true"]{background:var(--leaf-100);border-color:var(--leaf-700);color:var(--leaf-800)}
+.rad-row{display:flex;gap:var(--space-2);flex-wrap:wrap;margin:var(--space-2) 0}
+.sheet-sel .asp-card{width:100%;margin-top:var(--space-3);box-shadow:0 -2px 12px rgba(0,0,0,.12)}

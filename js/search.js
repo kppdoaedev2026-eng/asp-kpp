@@ -47,10 +47,51 @@ window.ASP_SEARCH = (function () {
       '<h2 class="sec-h">บริการ</h2><div class="cats" role="group" aria-label="เลือกหมวดบริการ">' + CATS.map(function (c) {
         return '<button type="button" class="asp-cat c-' + c[0] + '" data-cat="' + c[0] + '" aria-pressed="false"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + c[2] + "</svg></i>" + esc(c[1]) + "</button>";
       }).join("") + "</div>" +
+      '<div class="seg" role="group" aria-label="มุมมอง"><button type="button" class="asp-pill" id="v-list" aria-pressed="true">รายการ</button><button type="button" class="asp-pill" id="v-map" aria-pressed="false">แผนที่</button></div>' +
+      '<div id="map-panel" hidden><div class="rad-row" role="group" aria-label="รัศมีค้นหา">' + [5, 10, 20].map(function (r) { return '<button type="button" class="asp-pill" data-rad="' + r + '" aria-pressed="' + (r === 10) + '">' + r + " กม.</button>"; }).join("") + "</div>" +
+      '<div class="actions"><button type="button" id="loc-me" class="asp-btn asp-btn-quiet asp-block btn-tap">ใช้ตำแหน่งของฉัน</button></div>' +
+      '<div id="map-msg" role="status" aria-live="polite"></div><div id="map-el" class="map-box tall" role="application" aria-label="แผนที่ ASP ใกล้ฉัน"></div><div id="map-sel" class="sheet-sel" aria-live="polite"></div></div>' +
       '<h2 class="sec-h" id="s-head">ASP ที่ว่างรับงาน</h2><div id="s-res" aria-live="polite"><p role="status">กำลังโหลด…</p></div>' +
       '<a class="foot-link" href="#register">คุณเป็นผู้ให้บริการ? สมัครเป็น ASP</a>' +
       (ctx.me && ctx.me.staff ? "" : '<a class="foot-link" href="#staff">สำหรับเจ้าหน้าที่ สนง.เกษตร</a>');
     var res = box.querySelector("#s-res"), head = box.querySelector("#s-head"), timer = null, seq = 0;
+    var last = [], mapView = null, user = null, radius = 10, mapOn = false;
+    var mmsg = box.querySelector("#map-msg");
+    function mnote(t, bad) { mmsg.innerHTML = t ? notice(t, bad ? "err" : "") : ""; }
+
+    function refreshMap() {
+      if (!mapOn || !mapView) return;
+      var r = mapView.update(last, user, radius), withPin = last.filter(function (p) { return p.lat != null; }).length;
+      box.querySelector("#map-sel").innerHTML = "";
+      if (!withPin) mnote("ยังไม่มี ASP ที่เปิดจุดจอดบนแผนที่ ดูในมุมมองรายการได้");
+      else if (user) mnote(r.shown ? "พบ " + r.shown + " ราย ในรัศมี " + radius + " กม. จากคุณ" : "ไม่มี ASP ในรัศมี " + radius + " กม. ลองขยายรัศมี");
+      else mnote("พบ " + r.shown + " ราย บนแผนที่ · กด “ใช้ตำแหน่งของฉัน” เพื่อดูเฉพาะที่ใกล้คุณ");
+    }
+    function setView(m) {
+      mapOn = m;
+      box.querySelector("#v-list").setAttribute("aria-pressed", String(!m)); box.querySelector("#v-map").setAttribute("aria-pressed", String(m));
+      box.querySelector("#map-panel").hidden = !m; res.hidden = m; head.hidden = m;
+      if (m && !mapView) {
+        mnote("กำลังโหลดแผนที่…");
+        window.ASP_MAP.view(box.querySelector("#map-el"), { onSelect: function (p, d) {
+          box.querySelector("#map-sel").innerHTML = (d != null ? '<p class="meta">ห่างจากคุณ ประมาณ ' + d.toFixed(1) + " กม. (เส้นตรง)</p>" : "") + cardHtml(p, state.cat);
+          box.querySelector("#map-sel").scrollIntoView({ block: "nearest", behavior: "smooth" });
+        } }).then(function (v) { mapView = v; refreshMap(); }).catch(function (e) { mnote(esc(e.message), true); });
+      } else refreshMap();
+    }
+    box.querySelector("#v-list").addEventListener("click", function () { setView(false); });
+    box.querySelector("#v-map").addEventListener("click", function () { setView(true); });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-rad]"), function (b) {
+      b.addEventListener("click", function () {
+        radius = Number(b.getAttribute("data-rad"));
+        Array.prototype.forEach.call(box.querySelectorAll("[data-rad]"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+        refreshMap();
+      });
+    });
+    box.querySelector("#loc-me").addEventListener("click", function () {
+      mnote("กำลังหาตำแหน่งของคุณ…");
+      window.ASP_MAP.locate().then(function (c) { user = c; refreshMap(); }).catch(function (e) { mnote(esc(e.message), true); });
+    });
 
     function run() {
       var my = ++seq;
@@ -58,6 +99,7 @@ window.ASP_SEARCH = (function () {
       res.innerHTML = '<p role="status">กำลังค้นหา…</p>';
       ctx.call("asp.search", { q: state.q, cat_id: state.cat, district: state.district }).then(function (r) {
         if (my !== seq) return; // มีการค้นใหม่ทับแล้ว
+        last = r.items; refreshMap();
         if (!r.items.length) {
           res.innerHTML = notice("ยังไม่พบ ASP ที่ตรงกับที่ค้นหา ลองเปลี่ยนอำเภอ หรือเลือกหมวดอื่น") + (state.q || state.cat || state.district ? "" : "<p>ตอนนี้ยังไม่มี ASP ที่ได้รับการยืนยันในระบบ</p>");
           return;

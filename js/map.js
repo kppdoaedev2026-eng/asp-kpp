@@ -1,0 +1,93 @@
+// แผนที่ (D5: Leaflet + OpenStreetMap) — โหลดเมื่อใช้เท่านั้น · ใช้ทั้ง "ปักจุดจอดตอนสมัคร" และ "แผนที่ ASP ใกล้ฉัน"
+// ตำแหน่งมือถือของผู้ใช้คำนวณในเครื่องเท่านั้น ไม่ส่งขึ้นเซิร์ฟเวอร์
+window.ASP_MAP = (function () {
+  "use strict";
+  var CSS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css", CSS_SRI = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=";
+  var JS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js", JS_SRI = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=";
+  var CENTER = [16.4827, 99.5226], BOUNDS = { latMin: 15.5, latMax: 17.2, lngMin: 98.9, lngMax: 100.3 };
+  var loading = null;
+
+  function load() {
+    if (window.L) return Promise.resolve();
+    if (loading) return loading;
+    loading = new Promise(function (resolve, reject) {
+      var l = document.createElement("link"); l.rel = "stylesheet"; l.href = CSS; l.integrity = CSS_SRI; l.crossOrigin = ""; document.head.appendChild(l);
+      var s = document.createElement("script"); s.src = JS; s.integrity = JS_SRI; s.crossOrigin = "";
+      s.onload = resolve;
+      s.onerror = function () { loading = null; reject(new Error("โหลดแผนที่ไม่ได้ ตรวจสัญญาณอินเทอร์เน็ตแล้วลองใหม่")); };
+      document.head.appendChild(s);
+    });
+    return loading;
+  }
+  function inArea(lat, lng) { return lat >= BOUNDS.latMin && lat <= BOUNDS.latMax && lng >= BOUNDS.lngMin && lng <= BOUNDS.lngMax; }
+  function base(el, center, zoom) {
+    var m = L.map(el, { zoomControl: true, attributionControl: true }).setView(center || CENTER, zoom || 10);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(m);
+    return m;
+  }
+  function pinIcon(cls, label) {
+    return L.divIcon({ className: "pin " + cls, html: "<span>" + (label || "") + "</span>", iconSize: [56, 36], iconAnchor: [28, 36] });
+  }
+  function km(a, b, c, d) { // ระยะเส้นตรง (ฮาเวอร์ซายน์) หน่วย กม.
+    var R = 6371, r = Math.PI / 180, dLa = (c - a) * r, dLo = (d - b) * r;
+    var x = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a * r) * Math.cos(c * r) * Math.sin(dLo / 2) * Math.sin(dLo / 2);
+    return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+  }
+
+  // ปักหมุดจุดจอด: แตะแผนที่เพื่อวางหมุด · คืน {setPoint(lat,lng), get()}
+  function picker(el, opts) {
+    return load().then(function () {
+      var map = base(el, opts.lat != null ? [opts.lat, opts.lng] : CENTER, opts.lat != null ? 15 : 10), mk = null, pt = null;
+      function setPoint(lat, lng, fly) {
+        if (!inArea(lat, lng)) { if (opts.onError) opts.onError("จุดนี้อยู่นอกจังหวัดกำแพงเพชร ลองเลื่อนแผนที่แล้วแตะใหม่"); return; }
+        pt = { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
+        if (mk) mk.setLatLng([lat, lng]); else mk = L.marker([lat, lng], { icon: pinIcon("pin-you", "●") }).addTo(map);
+        if (fly) map.setView([lat, lng], 16);
+        if (opts.onChange) opts.onChange(pt);
+      }
+      map.on("click", function (e) { setPoint(e.latlng.lat, e.latlng.lng, false); });
+      if (opts.lat != null) setPoint(opts.lat, opts.lng, false);
+      setTimeout(function () { map.invalidateSize(); }, 200);
+      return { setPoint: setPoint, get: function () { return pt; } };
+    });
+  }
+
+  // แผนที่ ASP ใกล้ฉัน · items = ผลค้นหา (มี lat/lng เฉพาะรายที่ยินยอม) · คืน {update(items,user,radius)}
+  function view(el, opts) {
+    return load().then(function () {
+      var map = base(el, CENTER, 10), layer = L.layerGroup().addTo(map), circle = null, you = null;
+      function update(items, user, radius) {
+        layer.clearLayers(); if (circle) { map.removeLayer(circle); circle = null; } if (you) { map.removeLayer(you); you = null; }
+        var pts = [], shown = 0, out = 0;
+        items.forEach(function (p) {
+          if (p.lat == null) return;
+          var d = user ? km(user.lat, user.lng, p.lat, p.lng) : null;
+          if (user && d > radius) { out++; return; }
+          shown++; pts.push([p.lat, p.lng]);
+          var m = L.marker([p.lat, p.lng], { icon: pinIcon(p.available ? "pin-free" : "pin-full", p.available ? "ว่าง" : "เต็ม"), title: p.name, keyboard: true, alt: p.name });
+          m.on("click", function () { opts.onSelect(p, d); });
+          m.addTo(layer);
+        });
+        if (user) {
+          you = L.marker([user.lat, user.lng], { icon: pinIcon("pin-you", "ฉัน"), interactive: false }).addTo(map);
+          circle = L.circle([user.lat, user.lng], { radius: radius * 1000, color: "#1b5e3b", weight: 2, fillOpacity: 0.06 }).addTo(map);
+          map.fitBounds(circle.getBounds(), { padding: [10, 10] });
+        } else if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
+        return { shown: shown, out: out };
+      }
+      setTimeout(function () { map.invalidateSize(); }, 200);
+      return { update: update, km: km };
+    });
+  }
+
+  // ตำแหน่งมือถือ (ขอเมื่อผู้ใช้กดเท่านั้น)
+  function locate() {
+    return new Promise(function (resolve, reject) {
+      if (!navigator.geolocation) return reject(new Error("เครื่องนี้หาตำแหน่งไม่ได้ เลือกอำเภอของคุณแทน"));
+      navigator.geolocation.getCurrentPosition(function (p) { resolve({ lat: p.coords.latitude, lng: p.coords.longitude }); },
+        function () { reject(new Error("ไม่ได้รับอนุญาตให้ใช้ตำแหน่ง เปิดสิทธิ์ตำแหน่งในเบราว์เซอร์/LINE แล้วลองใหม่ หรือเลือกอำเภอแทน")); },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    });
+  }
+  return { load: load, picker: picker, view: view, locate: locate, inArea: inArea };
+})();

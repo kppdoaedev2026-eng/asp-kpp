@@ -1,8 +1,8 @@
 // Service worker: เก็บโครงหน้าไว้เปิดเร็วและเปิดได้แม้สัญญาณหลุด
 // เปลี่ยนเลขเวอร์ชันทุกครั้งที่แก้ไฟล์ในรายการ SHELL
-var CACHE = "asp-shell-v5";
+var CACHE = "asp-shell-v6";
 var SHELL = ["./", "index.html", "css/tokens.css", "css/components.css", "css/base.css",
-  "js/config.js", "js/api.js", "js/auth.js", "js/consent.js", "js/csv.js", "js/staff.js", "js/asp-form.js", "js/register.js", "js/search.js", "js/app.js", "manifest.webmanifest",
+  "js/config.js", "js/api.js", "js/auth.js", "js/consent.js", "js/csv.js", "js/staff.js", "js/map.js", "js/asp-form.js", "js/register.js", "js/search.js", "js/app.js", "manifest.webmanifest",
   "assets/icons/icon-192.png", "assets/icons/icon-512.png"];
 
 self.addEventListener("install", function (e) {
