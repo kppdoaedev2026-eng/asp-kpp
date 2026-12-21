@@ -1,0 +1,35 @@
+/**
+ * ตรวจตัวตนผู้ใช้ LINE (D10): หน้าเว็บส่ง ID token มา GAS ตรวจกับ LINE ทุกคำขอ ไม่เชื่อ userId ที่หน้าเว็บส่งมา
+ * ต้องตั้ง Script Property LIFF_CHANNEL_ID = Channel ID ของ LINE Login channel ที่ผูกกับ LIFF
+ */
+var LINE_VERIFY_URL = 'https://api.line.me/oauth2/v2.1/verify';
+var LINE_ISSUER = 'https://access.line.me';
+
+function authenticate_(idToken) {
+  if (!idToken) return { kind: 'anonymous' };
+  var channelId = PropertiesService.getScriptProperties().getProperty('LIFF_CHANNEL_ID');
+  if (!channelId) throw apiError_('AUTH_NOT_READY', 'ระบบยังไม่เปิดให้เข้าสู่ระบบ (ยังไม่ได้ตั้งค่า LINE Login)');
+
+  var cache = CacheService.getScriptCache();
+  var key = 'idt_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, idToken));
+  var hit = cache.get(key);
+  if (hit) return JSON.parse(hit);
+
+  var res = UrlFetchApp.fetch(LINE_VERIFY_URL, {
+    method: 'post', payload: { id_token: idToken, client_id: channelId }, muteHttpExceptions: true
+  });
+  var body = {};
+  try { body = JSON.parse(res.getContentText() || '{}'); } catch (e) { body = {}; }
+  if (res.getResponseCode() !== 200 || !body.sub || body.aud !== channelId || body.iss !== LINE_ISSUER) {
+    throw apiError_('AUTH_INVALID', 'การเข้าสู่ระบบหมดอายุ กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง');
+  }
+  var ctx = { kind: 'line', lineUserId: body.sub, name: body.name || '' };
+  var ttl = Math.max(1, Math.min(300, (body.exp || 0) - Math.floor(Date.now() / 1000)));
+  try { cache.put(key, JSON.stringify(ctx), ttl); } catch (e) { /* แคชไม่ได้ก็ตรวจใหม่ครั้งหน้า */ }
+  return ctx;
+}
+
+function requireLine_(ctx) {
+  if (!ctx || ctx.kind !== 'line') throw apiError_('LOGIN_REQUIRED', 'กรุณาเข้าสู่ระบบด้วย LINE ก่อน');
+  return ctx;
+}

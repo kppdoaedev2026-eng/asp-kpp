@@ -28,42 +28,55 @@ function withLock_(fn) {
   try { return fn(); } finally { lock.releaseLock(); }
 }
 
-/** เพิ่มแถว: obj = {คอลัมน์: ค่า} คอลัมน์ที่ไม่ระบุเว้นว่าง */
-function dbInsert_(sheetName, obj, actor) {
-  return withLock_(function () {
-    var sheet = ss_().getSheetByName(sheetName);
-    if (!sheet) throw new Error('ไม่พบแผ่นงาน ' + sheetName);
-    var hs = headers_(sheet);
-    sheet.appendRow(hs.map(function (h) { return obj[h] == null ? '' : obj[h]; }));
-    audit_(sheetName, obj[hs[0]], 'insert', null, obj, actor);
-    return obj;
-  });
+/** ปิดบังรหัสผู้ใช้ LINE ก่อนลง AuditLog (เจ้าหน้าที่เปิดดูได้) */
+function maskForAudit_(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  var o = {};
+  Object.keys(obj).forEach(function (k) { o[k] = k === 'line_user_id' ? '***' : obj[k]; });
+  return o;
 }
 
-/** แก้แถวตามคอลัมน์แรก (รหัส) คืน {old, now} หรือโยน error ถ้าไม่พบ */
-function dbUpdate_(sheetName, id, patch, actor) {
-  return withLock_(function () {
-    var sheet = ss_().getSheetByName(sheetName);
-    if (!sheet) throw new Error('ไม่พบแผ่นงาน ' + sheetName);
-    var values = sheet.getDataRange().getValues();
-    var hs = values[0];
-    for (var r = 1; r < values.length; r++) {
-      if (String(values[r][0]) === String(id)) {
-        var oldObj = {}, newObj = {};
-        hs.forEach(function (h, c) { oldObj[h] = values[r][c]; newObj[h] = values[r][c]; });
-        var changed = {}, before = {};
-        Object.keys(patch).forEach(function (k) {
-          if (hs.indexOf(k) < 0) throw new Error('ไม่มีคอลัมน์ ' + k);
-          if (String(oldObj[k]) !== String(patch[k])) { before[k] = oldObj[k]; changed[k] = patch[k]; newObj[k] = patch[k]; }
-        });
-        if (!Object.keys(changed).length) return { old: oldObj, now: newObj };
-        sheet.getRange(r + 1, 1, 1, hs.length).setValues([hs.map(function (h) { return newObj[h]; })]);
-        audit_(sheetName, id, 'update', before, changed, actor);
-        return { old: oldObj, now: newObj };
-      }
+/** เพิ่มแถว (ไม่ล็อก ใช้ภายใน withLock_ เท่านั้น — LockService ไม่รองรับล็อกซ้อน) */
+function dbInsertNoLock_(sheetName, obj, actor) {
+  var sheet = ss_().getSheetByName(sheetName);
+  if (!sheet) throw new Error('ไม่พบแผ่นงาน ' + sheetName);
+  var hs = headers_(sheet);
+  sheet.appendRow(hs.map(function (h) { return obj[h] == null ? '' : obj[h]; }));
+  audit_(sheetName, obj[hs[0]], 'insert', null, maskForAudit_(obj), actor);
+  return obj;
+}
+
+/** เพิ่มแถว: obj = {คอลัมน์: ค่า} คอลัมน์ที่ไม่ระบุเว้นว่าง */
+function dbInsert_(sheetName, obj, actor) {
+  return withLock_(function () { return dbInsertNoLock_(sheetName, obj, actor); });
+}
+
+/** แก้แถวตามคอลัมน์แรก (ไม่ล็อก) คืน {old, now} หรือโยน error ถ้าไม่พบ */
+function dbUpdateNoLock_(sheetName, id, patch, actor) {
+  var sheet = ss_().getSheetByName(sheetName);
+  if (!sheet) throw new Error('ไม่พบแผ่นงาน ' + sheetName);
+  var values = sheet.getDataRange().getValues();
+  var hs = values[0];
+  for (var r = 1; r < values.length; r++) {
+    if (String(values[r][0]) === String(id)) {
+      var oldObj = {}, newObj = {};
+      hs.forEach(function (h, c) { oldObj[h] = values[r][c]; newObj[h] = values[r][c]; });
+      var changed = {}, before = {};
+      Object.keys(patch).forEach(function (k) {
+        if (hs.indexOf(k) < 0) throw new Error('ไม่มีคอลัมน์ ' + k);
+        if (String(oldObj[k]) !== String(patch[k])) { before[k] = oldObj[k]; changed[k] = patch[k]; newObj[k] = patch[k]; }
+      });
+      if (!Object.keys(changed).length) return { old: oldObj, now: newObj };
+      sheet.getRange(r + 1, 1, 1, hs.length).setValues([hs.map(function (h) { return newObj[h]; })]);
+      audit_(sheetName, id, 'update', maskForAudit_(before), maskForAudit_(changed), actor);
+      return { old: oldObj, now: newObj };
     }
-    throw new Error('ไม่พบรายการ ' + id + ' ใน ' + sheetName);
-  });
+  }
+  throw new Error('ไม่พบรายการ ' + id + ' ใน ' + sheetName);
+}
+
+function dbUpdate_(sheetName, id, patch, actor) {
+  return withLock_(function () { return dbUpdateNoLock_(sheetName, id, patch, actor); });
 }
 
 /** อ่านทั้งแผ่นเป็นอาร์เรย์ของ object */

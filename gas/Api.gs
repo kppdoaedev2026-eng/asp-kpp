@@ -3,15 +3,21 @@
  *   GET  <URL>?action=ping
  *   POST <URL>  Content-Type: text/plain  body = {"action":"...","payload":{...},"idToken":"..."}
  * (text/plain เลี่ยง CORS preflight — D10) ตอบเป็น JSON {ok:true,data} หรือ {ok:false,error:{code,message}}
- * ขั้น 0.3: เปิดเฉพาะ action สาธารณะแบบอ่านอย่างเดียว การเขียนข้อมูลและการตรวจ LINE ID token เปิดในขั้น 1.1
+ * action 3 กลุ่ม: สาธารณะ (อ่านอย่างเดียว) · ผู้ใช้ LINE (ต้องส่ง idToken ตรวจกับ LINE ทุกครั้ง) · เจ้าหน้าที่ (ขั้นถัดไป)
  */
-var API_VERSION = '0.3';
+var API_VERSION = '1.1';
 
 var PUBLIC_ACTIONS = {
   ping: function () { return { name: 'ASP กำแพงเพชร', version: API_VERSION, time: new Date().toISOString() }; },
   'categories.list': function () {
     return dbAll_('Categories').sort(function (a, b) { return a.sort - b.sort; });
   }
+};
+
+// action ของผู้ใช้ที่ล็อกอินด้วย LINE: run(ctx, payload)
+var USER_ACTIONS = {
+  'me.get': function (ctx) { return meGet_(ctx); },
+  'me.consent': function (ctx, payload) { return meConsent_(ctx, payload); }
 };
 
 // action ที่ต้องเป็นเจ้าหน้าที่ (เพิ่มในขั้นถัดไป) รูปแบบ: { minLevel: 'อำเภอ'|'จังหวัด', run: function (ctx, staff, payload) }
@@ -35,14 +41,16 @@ function respond_(action, payload, idToken) {
   try {
     return json_({ ok: true, data: route_(action, payload, idToken) });
   } catch (err) {
-    var code = err.code || 'ERROR';
-    return json_({ ok: false, error: { code: code, message: err.message } });
+    if (!err.code) { Logger.log('ERROR ' + err.message); return json_({ ok: false, error: { code: 'ERROR', message: 'ระบบหลังบ้านขัดข้อง ลองใหม่อีกครั้ง' } }); }
+    return json_({ ok: false, error: { code: err.code, message: err.message } });
   }
 }
 
 function route_(action, payload, idToken) {
   if (PUBLIC_ACTIONS[action]) return PUBLIC_ACTIONS[action](payload);
   var ctx = authenticate_(idToken);
+  var ua = USER_ACTIONS[action];
+  if (ua) return ua(requireLine_(ctx), payload);
   var sa = STAFF_ACTIONS[action];
   if (sa) {
     var staff = requireStaff_(ctx, sa.minLevel);
@@ -55,12 +63,6 @@ function apiError_(code, message) {
   var e = new Error(message);
   e.code = code;
   return e;
-}
-
-/** ตรวจตัวตนจาก token คืน ctx {kind, email?, lineUserId?} ขั้น 0.3 ยังไม่เปิดการตรวจ token */
-function authenticate_(idToken) {
-  if (!idToken) return { kind: 'anonymous' };
-  throw apiError_('AUTH_NOT_READY', 'ระบบยังไม่เปิดให้เข้าสู่ระบบ (จะเปิดในขั้น LINE Login)');
 }
 
 /** ต้องเป็นเจ้าหน้าที่ที่ใช้งานอยู่ และระดับไม่ต่ำกว่า minLevel ('อำเภอ' < 'จังหวัด') */

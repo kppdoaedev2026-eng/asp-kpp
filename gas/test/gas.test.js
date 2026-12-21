@@ -14,13 +14,22 @@ function mkSheet(name, rows) {
     appendRow: (v) => rows.push(v),
     getRange_: null };
 }
-sandbox.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => k === 'SHEET_ID' ? 'x' : null }) };
+const props = { SHEET_ID: 'x' };
+sandbox.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => props[k] || null }) };
+const cacheStore = {};
+sandbox.CacheService = { getScriptCache: () => ({ get: (k) => cacheStore[k] || null, put: (k, v) => { cacheStore[k] = v; } }) };
+sandbox.Utilities = { getUuid: () => 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', DigestAlgorithm: { SHA_256: 'sha256' },
+  computeDigest: (a, t) => Array.from(require('crypto').createHash('sha256').update(t).digest()),
+  base64EncodeWebSafe: (b) => Buffer.from(b).toString('base64url') };
+let fetchCalls = [];
+let lineReply = { code: 200, body: {} };
+sandbox.UrlFetchApp = { fetch: (url, opt) => { fetchCalls.push({ url, opt }); return { getResponseCode: () => lineReply.code, getContentText: () => JSON.stringify(lineReply.body) }; } };
+sandbox.Logger = { log() {} };
 sandbox.SpreadsheetApp = { openById: () => ({ getSheetByName: (n) => store.sheets[n] }) };
 sandbox.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
-sandbox.Utilities = { getUuid: () => 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' };
 sandbox.ContentService = { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ getContent: () => t, setMimeType() { return this; } }) };
 
-for (const f of ['Schema.gs', 'Audit.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
 const S = vm.runInContext('ASP_SCHEMA', sandbox);
 
 // 1) โครงสร้าง 12 แผ่นงานตามแนวคิด
@@ -56,7 +65,7 @@ store.sheets.AuditLog = mkSheet('AuditLog', [['time','actor','sheet','record_id'
 store.sheets.Reviews = mkSheet('Reviews', [['review_id','job_id','rating','comment','provider_reply','created_at','replied_at']]);
 const get = (q) => JSON.parse(sandbox.doGet({ parameter: q }).getContent());
 const post = (b) => JSON.parse(sandbox.doPost({ postData: { contents: typeof b === 'string' ? b : JSON.stringify(b) } }).getContent());
-assert.strictEqual(get({}).data.version, '0.3');                       // ไม่ระบุ action = ping
+assert.strictEqual(get({}).data.version, '1.1');                       // ไม่ระบุ action = ping
 assert.strictEqual(post({ action: 'categories.list' }).data.length, 2);
 assert.strictEqual(post({ action: 'nope' }).error.code, 'UNKNOWN_ACTION');
 assert.strictEqual(post('ไม่ใช่ json').error.code, 'BAD_REQUEST');
@@ -84,4 +93,66 @@ assert.strictEqual(JSON.parse(store.sheets.AuditLog.rows[2][5]).rating, 5);   //
 assert.strictEqual(JSON.parse(store.sheets.AuditLog.rows[2][6]).rating, 4);   // ค่าใหม่
 assert.throws(() => sandbox.dbUpdate_('Reviews', 'r1', { ไม่มี: 1 }, 't'), /ไม่มีคอลัมน์/);
 assert.throws(() => sandbox.dbUpdate_('Reviews', 'zzz', { rating: 1 }, 't'), /ไม่พบรายการ/);
-console.log('ผ่านทั้งหมด: โครงสร้าง 12 แผ่นงาน, API, สิทธิ์, AuditLog');
+
+// เวอร์ชันข้อความความยินยอมฝั่งหน้าเว็บต้องตรงกับฝั่งหลังบ้าน
+const webV = /VERSION = "([^"]+)"/.exec(fs.readFileSync(path.join(dir, '..', 'web', 'js', 'consent.js'), 'utf8'))[1];
+assert.strictEqual(webV, vm.runInContext('CONSENT_VERSION', sandbox), 'CONSENT_VERSION หน้าเว็บกับหลังบ้านไม่ตรงกัน');
+// 5) LINE ID token + ความยินยอม PDPA
+store.sheets.Farmers = mkSheet('Farmers', [S.find(x => x.name === 'Farmers').headers.slice()]);
+const CH = '2001234567';
+const goodToken = (sub, name) => { lineReply = { code: 200, body: { iss: 'https://access.line.me', aud: CH, sub, name, exp: Math.floor(Date.now() / 1000) + 3600 } }; };
+// ยังไม่ตั้ง LIFF_CHANNEL_ID → ปฏิเสธ ไม่ปล่อยผ่าน
+assert.strictEqual(post({ action: 'me.get', idToken: 't' }).error.code, 'AUTH_NOT_READY');
+props.LIFF_CHANNEL_ID = CH;
+// ไม่ล็อกอิน
+assert.strictEqual(post({ action: 'me.get' }).error.code, 'LOGIN_REQUIRED');
+assert.strictEqual(post({ action: 'me.consent', payload: { accept: true } }).error.code, 'LOGIN_REQUIRED');
+// token ไม่ผ่านการตรวจของ LINE
+lineReply = { code: 400, body: { error: 'invalid_request' } };
+assert.strictEqual(post({ action: 'me.get', idToken: 'bad' }).error.code, 'AUTH_INVALID');
+// token ของ channel อื่น (aud ไม่ตรง) ต้องไม่ผ่านแม้ LINE ตอบ 200
+lineReply = { code: 200, body: { iss: 'https://access.line.me', aud: '999', sub: 'Uevil', exp: 9999999999 } };
+assert.strictEqual(post({ action: 'me.get', idToken: 'other-channel' }).error.code, 'AUTH_INVALID');
+// ผู้ใช้ใหม่ ยังไม่ยินยอม
+goodToken('Uabc1234567890', 'สมศักดิ์');
+let r = post({ action: 'me.get', idToken: 'tok1' });
+assert.ok(r.ok); assert.strictEqual(r.data.consented, false); assert.strictEqual(r.data.farmer, null); assert.strictEqual(r.data.display_name, 'สมศักดิ์');
+assert.strictEqual(store.sheets.Farmers.rows.length, 1, 'me.get ต้องไม่สร้างแถวเกษตรกร');
+// ส่ง token เดิมซ้ำ ใช้แคช ไม่เรียก LINE ซ้ำ
+const n = fetchCalls.length; post({ action: 'me.get', idToken: 'tok1' }); assert.strictEqual(fetchCalls.length, n);
+assert.ok(/client_id|id_token/.test(JSON.stringify(fetchCalls[0].opt.payload)));
+// ไม่ยอมรับ → ไม่บันทึกอะไร
+r = post({ action: 'me.consent', idToken: 'tok1', payload: { accept: false } });
+assert.strictEqual(r.data.consented, false); assert.strictEqual(store.sheets.Farmers.rows.length, 1);
+// เวอร์ชันข้อความไม่ตรง → ปฏิเสธ
+assert.strictEqual(post({ action: 'me.consent', idToken: 'tok1', payload: { accept: true, version: 'old' } }).error.code, 'CONSENT_VERSION');
+// ยอมรับ → สร้างเกษตรกร + consent_at
+const V = sandbox.CONSENT_VERSION;
+r = post({ action: 'me.consent', idToken: 'tok1', payload: { accept: true, version: V } });
+assert.strictEqual(r.data.consented, true);
+assert.strictEqual(store.sheets.Farmers.rows.length, 2);
+const row = store.sheets.Farmers.rows[1], fh = store.sheets.Farmers.rows[0];
+assert.strictEqual(row[fh.indexOf('line_user_id')], 'Uabc1234567890');
+assert.ok(row[fh.indexOf('consent_at')]); assert.strictEqual(row[fh.indexOf('consent_version')], V);
+// ผลลัพธ์ที่ส่งกลับหน้าเว็บไม่มี line_user_id
+assert.ok(!JSON.stringify(r).includes('Uabc1234567890'), 'ห้ามส่ง LINE userId กลับไปหน้าเว็บ');
+// AuditLog ไม่มี LINE userId เต็ม
+assert.ok(!JSON.stringify(store.sheets.AuditLog.rows).includes('Uabc1234567890'), 'AuditLog ต้องปิดบัง LINE userId');
+// ยอมรับซ้ำ ไม่สร้างแถวซ้ำ
+post({ action: 'me.consent', idToken: 'tok1', payload: { accept: true, version: V } });
+assert.strictEqual(store.sheets.Farmers.rows.length, 2);
+// ผู้ใช้อีกคนได้แถวของตัวเอง ไม่เห็นของคนแรก
+goodToken('Uother000000000', 'อีกคน');
+r = post({ action: 'me.get', idToken: 'tok2' });
+assert.strictEqual(r.data.consented, false); assert.strictEqual(r.data.farmer, null);
+// เปลี่ยนเวอร์ชันข้อความ → ต้องยินยอมใหม่
+sandbox.CONSENT_VERSION = 'next';
+vm.runInContext("CONSENT_VERSION = 'next'", sandbox);
+goodToken('Uabc1234567890', 'สมศักดิ์');
+assert.strictEqual(post({ action: 'me.get', idToken: 'tok1b' }).data.consented, false);
+// ข้อผิดพลาดภายในไม่หลุดรายละเอียดไปหน้าเว็บ
+const savedCats = store.sheets.Categories; store.sheets.Categories = undefined;
+r = get({ action: 'categories.list' });
+assert.strictEqual(r.ok, false); assert.strictEqual(r.error.code, 'ERROR'); assert.ok(!/undefined|TypeError|getDataRange/.test(r.error.message));
+store.sheets.Categories = savedCats;
+console.log('ผ่านทั้งหมด: โครงสร้าง 12 แผ่นงาน, API, สิทธิ์, AuditLog, ตรวจ LINE token, ความยินยอม PDPA');

@@ -40,3 +40,12 @@ a:hover{color:var(--leaf-800)}
   .app-header{border-radius:0 0 var(--radius-xl) var(--radius-xl)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* หน้าเข้าสู่ระบบและความยินยอม */
+.consent ul{margin:0;padding-left:var(--space-6)}
+.consent li{margin-bottom:var(--space-2)}
+.consent p{color:var(--ink)}
+.actions{display:grid;gap:var(--space-3)}
+.notice{background:var(--gold-100);color:var(--gold-ink);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);font-size:17px;line-height:26px;margin-bottom:var(--space-3)}
+.notice.err{background:var(--danger-100);color:var(--danger)}
+[hidden]{display:none!important}

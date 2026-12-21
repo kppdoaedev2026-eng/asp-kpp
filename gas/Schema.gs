@@ -33,7 +33,7 @@ var ASP_SCHEMA = [
     ] },
 
   { name: 'Farmers', // เกษตรกร (เข้าสู่ระบบด้วย LINE)
-    headers: ['farmer_id', 'line_user_id', 'name', 'phone', 'district', 'subdistrict', 'font_size', 'consent_at', 'created_at'] },
+    headers: ['farmer_id', 'line_user_id', 'name', 'phone', 'district', 'subdistrict', 'font_size', 'consent_at', 'consent_version', 'created_at'] },
 
   { name: 'Plots', // แปลง (สิ่งที่ไม่ค่อยเปลี่ยน)
     headers: ['plot_id', 'farmer_id', 'label', 'district', 'subdistrict', 'lat', 'lng',
