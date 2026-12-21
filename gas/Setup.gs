@@ -35,6 +35,7 @@ function setupSystem() {
 
   seedCategories_(ss, log);
   seedFirstAdmin_(ss, log);
+  ensureAdminBindCode_(ss, log);
 
   props.setProperties({ SYSTEM_VERSION: '0.3', SETUP_AT: new Date().toISOString() });
   var summary = 'setupSystem เสร็จ' + (created ? ' (ไฟล์ใหม่)' : '') + '\n' + log.join('\n') + '\nแผ่นงานทั้งหมด: ' +
@@ -84,7 +85,25 @@ function seedFirstAdmin_(ss, log) {
   if (sheet.getLastRow() > 1) return;
   var email = PropertiesService.getScriptProperties().getProperty('FIRST_ADMIN_EMAIL') || Session.getEffectiveUser().getEmail();
   if (!email) { log.push('ข้ามการเพิ่มแอดมิน: ไม่พบอีเมล ตั้ง FIRST_ADMIN_EMAIL แล้วรันซ้ำ'); return; }
-  sheet.appendRow([email, 'ผู้ดูแลจังหวัด', 'จังหวัด', 'ทุกอำเภอ', 'ใช่', new Date()]);
+  sheet.appendRow([email, 'ผู้ดูแลจังหวัด', 'จังหวัด', 'ทุกอำเภอ', 'ใช่', new Date(), '', '', '']);
   audit_('Staff', email, 'insert', null, { level: 'จังหวัด' }, 'setupSystem');
   log.push('เพิ่มแอดมินจังหวัดคนแรกแล้ว (อีเมลอยู่ในแผ่นงาน Staff เท่านั้น)');
+}
+
+/** ถ้ายังไม่มีเจ้าหน้าที่คนไหนผูก LINE สร้างรหัสผูกบัญชี (อายุ 7 วัน) ให้แอดมินคนแรก แสดงในบันทึกการรัน */
+function ensureAdminBindCode_(ss, log) {
+  var sheet = ss.getSheetByName('Staff');
+  var hs = headers_(sheet), vals = sheet.getDataRange().getValues();
+  if (vals.length < 2) return;
+  var iL = hs.indexOf('line_user_id'), iC = hs.indexOf('bind_code'), iE = hs.indexOf('bind_expires');
+  var anyLinked = vals.slice(1).some(function (r) { return r[iL]; });
+  if (anyLinked) return;
+  var code = vals[1][iC];
+  var expired = vals[1][iE] && new Date(vals[1][iE]).getTime() < Date.now();
+  if (!code || expired) {
+    code = newBindCode_();
+    sheet.getRange(2, iC + 1).setValue(code);
+    sheet.getRange(2, iE + 1).setValue(new Date(Date.now() + 7 * 86400000).toISOString());
+  }
+  log.push('รหัสผูกบัญชีเจ้าหน้าที่ของแอดมินคนแรก (ใช้ในหน้าเว็บภายใน 7 วัน): ' + code);
 }

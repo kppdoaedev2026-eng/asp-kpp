@@ -33,3 +33,12 @@ function requireLine_(ctx) {
   if (!ctx || ctx.kind !== 'line') throw apiError_('LOGIN_REQUIRED', 'กรุณาเข้าสู่ระบบด้วย LINE ก่อน');
   return ctx;
 }
+
+/** รหัสผูกบัญชี 8 ตัว (ไม่มี 0/O/1/I สับสน) */
+function newBindCode_() {
+  var abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid());
+  var out = '';
+  for (var i = 0; i < 8; i++) out += abc.charAt(bytes[i] & 31);
+  return out;
+}

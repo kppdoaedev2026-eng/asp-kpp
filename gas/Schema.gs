@@ -17,7 +17,7 @@ var ASP_SCHEMA = [
       'base_lat', 'base_lng', 'show_public', // show_public = ASP ยินยอมให้แสดงเบอร์และจุดจอดต่อสาธารณะ
       'fee_mode', 'free_km', 'fee_bands', 'fee_per_km', 'waive_rai', 'min_charge',
       'availability', 'machine_count', 'readiness_level', 'trainings',
-      'verified_by', 'verified_at', 'rating_avg', 'consent_at', 'created_at', 'status'],
+      'verified_by', 'verified_at', 'rating_avg', 'consent_at', 'created_at', 'status', 'base_subdistrict'],
     validations: [
       { col: 'fee_mode', values: ['ฟรี', 'ช่วงระยะ', 'ต่อกม.'] },
       { col: 'availability', values: ['ว่าง', 'เต็ม'] },
@@ -76,7 +76,7 @@ var ASP_SCHEMA = [
     validations: [{ col: 'status', values: ['ใหม่', 'กำลังดำเนินการ', 'ปิดเรื่อง'] }] },
 
   { name: 'Staff', // เจ้าหน้าที่และสิทธิ์ 2 ระดับ (D12)
-    headers: ['email', 'name', 'level', 'districts', 'active', 'created_at'],
+    headers: ['email', 'name', 'level', 'districts', 'active', 'created_at', 'line_user_id', 'bind_code', 'bind_expires'],
     validations: [
       { col: 'level', values: ['จังหวัด', 'อำเภอ'] },
       { col: 'active', values: ['ใช่', 'ไม่'] }

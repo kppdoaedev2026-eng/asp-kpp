@@ -28,11 +28,11 @@ function withLock_(fn) {
   try { return fn(); } finally { lock.releaseLock(); }
 }
 
-/** ปิดบังรหัสผู้ใช้ LINE ก่อนลง AuditLog (เจ้าหน้าที่เปิดดูได้) */
+/** ปิดบังรหัสผู้ใช้ LINE เบอร์โทร และรหัสผูกบัญชี ก่อนลง AuditLog */
 function maskForAudit_(obj) {
   if (!obj || typeof obj !== 'object') return obj;
   var o = {};
-  Object.keys(obj).forEach(function (k) { o[k] = k === 'line_user_id' ? '***' : obj[k]; });
+  Object.keys(obj).forEach(function (k) { o[k] = (k === 'line_user_id' || k === 'phone' || k === 'bind_code') ? '***' : obj[k]; });
   return o;
 }
 

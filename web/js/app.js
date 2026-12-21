@@ -3,6 +3,7 @@
   var ICON = {
     home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
     plots: '<path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13"/>',
+    staff: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
     jobs: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>'
   };
   var PAGES = {
@@ -15,6 +16,7 @@
       ["งานที่จ้างไว้", "กำลังสร้าง เร็ว ๆ นี้จะดูสถานะงานได้ที่นี่"]] }
   };
   var ORDER = ["home", "plots", "jobs"];
+  PAGES.staff = { nav: "เจ้าหน้าที่", title: "งานเจ้าหน้าที่", custom: true, hidden: true };
   PAGES.status = { nav: "ตรวจการเชื่อมต่อ", title: "ตรวจการเชื่อมต่อ", cards: [["ระบบหลังบ้าน", "กำลังตรวจ…"]], hidden: true };
   var BASE_TITLE = "ASP กำแพงเพชร";
 
@@ -22,7 +24,8 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 
   function buildNav() {
-    $("nav").innerHTML = ORDER.map(function (k) {
+    var isStaff = !!(gate && gate.me && gate.me.staff);
+    $("nav").innerHTML = ORDER.concat(isStaff ? ["staff"] : []).map(function (k) {
       return '<a href="#' + k + '" data-page="' + k + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[k] + "</svg>" + esc(PAGES[k].nav) + "</a>";
     }).join("");
   }
@@ -34,9 +37,17 @@
     $("nav").hidden = false;
     var p = PAGES[key];
     $("page-title").textContent = p.title;
-    $("page").innerHTML = p.cards.map(function (c) {
-      return '<section class="card"><h2>' + esc(c[0]) + "</h2><p>" + esc(c[1]) + "</p></section>";
-    }).join("");
+    if (p.custom) {
+      window.ASP_STAFF.render($("page"), {
+        me: gate.me,
+        call: function (action, payload) { return window.ASP_AUTH.token().then(function (tk) { return window.ASP_API.call(action, payload, tk); }); },
+        onBound: function () { startGate(); }
+      });
+    } else {
+      $("page").innerHTML = p.cards.map(function (c) {
+        return '<section class="card"><h2>' + esc(c[0]) + "</h2><p>" + esc(c[1]) + "</p></section>";
+      }).join("") + (key === "home" && !(gate.me && gate.me.staff) && gate.me ? '<a class="foot-link" href="#staff">สำหรับเจ้าหน้าที่ สนง.เกษตร</a>' : "");
+    }
     document.title = (key === "home" ? "" : p.nav + " – ") + BASE_TITLE;
     Array.prototype.forEach.call($("nav").querySelectorAll("a"), function (a) {
       if (a.getAttribute("data-page") === key) a.setAttribute("aria-current", "page");
@@ -97,6 +108,7 @@
       if (!st.loggedIn) return setGate("login");
       return window.ASP_AUTH.token().then(function (tk) { return window.ASP_API.call("me.get", {}, tk); }).then(function (me) {
         gate.me = me;
+        buildNav();
         setGate(me.consented ? "open" : "consent");
       });
     }).catch(function (e) {
