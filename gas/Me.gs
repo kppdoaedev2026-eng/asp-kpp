@@ -16,6 +16,7 @@ function meGet_(ctx) {
     consent_version: CONSENT_VERSION,
     consented: !!(f && f.consent_at && String(f.consent_version) === CONSENT_VERSION),
     staff: (function () { var st = staffByLine_(ctx.lineUserId); return st ? { name: st.name, level: st.level } : null; })(),
+    provider: (function () { var pr = providerByLine_(ctx.lineUserId); return pr ? { provider_id: pr.provider_id, name: pr.name, status: pr.status } : null; })(),
     farmer: f ? { farmer_id: f.farmer_id, name: f.name, district: f.district, subdistrict: f.subdistrict, font_size: f.font_size } : null
   };
 }

@@ -24,12 +24,12 @@ sandbox.Utilities = { getUuid: () => require('crypto').randomUUID(), DigestAlgor
 let fetchCalls = [];
 let lineReply = { code: 200, body: {} };
 sandbox.UrlFetchApp = { fetch: (url, opt) => { fetchCalls.push({ url, opt }); return { getResponseCode: () => lineReply.code, getContentText: () => JSON.stringify(lineReply.body) }; } };
-sandbox.Logger = { log() {} };
+sandbox.Logger = { log(m) { if (process.env.DBG) console.log(m); } };
 sandbox.SpreadsheetApp = { openById: () => ({ getSheetByName: (n) => store.sheets[n] }) };
 sandbox.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
 sandbox.ContentService = { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ getContent: () => t, setMimeType() { return this; } }) };
 
-for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
 const S = vm.runInContext('ASP_SCHEMA', sandbox);
 
 // 1) โครงสร้าง 12 แผ่นงานตามแนวคิด
@@ -59,13 +59,15 @@ for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.gs') || f.endsWith(
 
 // 3) API: ping / รู้จัก-ไม่รู้จัก action / auth / RBAC
 store.sheets.Categories = mkSheet('Categories', [['cat_id','name','icon','color_token','sort'],['soil','เตรียมดิน','t','cat-soil',1],['plant','ปลูก','s','cat-plant',2]]);
+store.sheets.Providers = mkSheet('Providers', [S.find(x => x.name === 'Providers').headers.slice()]);
+store.sheets.Services = mkSheet('Services', [S.find(x => x.name === 'Services').headers.slice()]);
 store.sheets.Staff = mkSheet('Staff', [S.find(x => x.name === 'Staff').headers.slice(),
   ['prov@x','จ','จังหวัด','ทุกอำเภอ','ใช่','','Uprov','',''],['amp@x','อ','อำเภอ','คลองขลุง, ลานกระบือ','ใช่','','Uamp','',''],['off@x','ออก','จังหวัด','ทุกอำเภอ','ไม่','','Uoff','','']]);
 store.sheets.AuditLog = mkSheet('AuditLog', [['time','actor','sheet','record_id','action','old_value','new_value']]);
 store.sheets.Reviews = mkSheet('Reviews', [['review_id','job_id','rating','comment','provider_reply','created_at','replied_at']]);
 const get = (q) => JSON.parse(sandbox.doGet({ parameter: q }).getContent());
 const post = (b) => JSON.parse(sandbox.doPost({ postData: { contents: typeof b === 'string' ? b : JSON.stringify(b) } }).getContent());
-assert.strictEqual(get({}).data.version, '1.2');                       // ไม่ระบุ action = ping
+assert.strictEqual(get({}).data.version, '1.3');                       // ไม่ระบุ action = ping
 assert.strictEqual(post({ action: 'categories.list' }).data.length, 2);
 assert.strictEqual(post({ action: 'nope' }).error.code, 'UNKNOWN_ACTION');
 assert.strictEqual(post('ไม่ใช่ json').error.code, 'BAD_REQUEST');
@@ -118,7 +120,7 @@ assert.strictEqual(post({ action: 'me.get', idToken: 'other-channel' }).error.co
 // ผู้ใช้ใหม่ ยังไม่ยินยอม
 goodToken('Uabc1234567890', 'สมศักดิ์');
 let r = post({ action: 'me.get', idToken: 'tok1' });
-assert.ok(r.ok); assert.strictEqual(r.data.consented, false); assert.strictEqual(r.data.farmer, null); assert.strictEqual(r.data.display_name, 'สมศักดิ์');
+if(!r.ok) console.log(JSON.stringify(r)); assert.ok(r.ok); assert.strictEqual(r.data.consented, false); assert.strictEqual(r.data.farmer, null); assert.strictEqual(r.data.display_name, 'สมศักดิ์');
 assert.strictEqual(store.sheets.Farmers.rows.length, 1, 'me.get ต้องไม่สร้างแถวเกษตรกร');
 // ส่ง token เดิมซ้ำ ใช้แคช ไม่เรียก LINE ซ้ำ
 const n = fetchCalls.length; post({ action: 'me.get', idToken: 'tok1' }); assert.strictEqual(fetchCalls.length, n);
@@ -179,8 +181,6 @@ for (let i = 0; i < 5; i++) assert.strictEqual(post({ action: 'staff.bind', idTo
 assert.strictEqual(post({ action: 'staff.bind', idToken: g, payload: { code: 'ABCD2345' } }).error.code, 'TOO_MANY');
 assert.ok(!JSON.stringify(store.sheets.AuditLog.rows).includes('ABCD2345'), 'AuditLog ต้องไม่มีรหัสผูกบัญชี');
 
-store.sheets.Providers = mkSheet('Providers', [S.find(x => x.name === 'Providers').headers.slice()]);
-store.sheets.Services = mkSheet('Services', [S.find(x => x.name === 'Services').headers.slice()]);
 store.sheets.Categories.rows.push(['drone','โดรนพ่นยา','d','cat-drone',4]);
 const mk = (o) => Object.assign({ 'ชื่อ ASP': 'นายสมชาย ใจดี', 'ประเภท': 'บุคคล', 'เบอร์โทร': '0812345678', 'อำเภอที่ให้บริการ': 'คลองขลุง',
   'ตำบลฐาน': 'ท่ามะเขือ', 'หมวดบริการ': 'โดรนพ่นยา', 'ชื่อบริการ': 'โดรนพ่นยาฆ่าหญ้า', 'พืช': 'มันสำปะหลัง, อ้อย', 'หน่วยราคา': 'ไร่',
@@ -242,4 +242,57 @@ assert.strictEqual(post({ action: 'providers.setBase', idToken: amT, payload: { 
 assert.strictEqual(post({ action: 'providers.setBase', idToken: amT, payload: { provider_id: pid, lat: '', lng: '' } }).error.code, 'BAD_REQUEST');
 assert.strictEqual(post({ action: 'providers.setBase', idToken: amT, payload: { provider_id: pid, lat: 16.4827, lng: 99.5226 } }).data.base_lat, 16.4827);
 assert.strictEqual(store.sheets.Providers.rows[1][ph.indexOf('base_lat')], 16.4827);
-console.log('ผ่านทั้งหมด: โครงสร้าง 12 แผ่นงาน, API, สิทธิ์, AuditLog, ตรวจ LINE token, ความยินยอม PDPA, ผูกบัญชีเจ้าหน้าที่, นำเข้า ASP');
+
+// ===== 7) ขั้น 1.3: ASP สมัครเอง · เจ้าหน้าที่ให้ยินยอมแสดงเบอร์ · ค้นหา · โปรไฟล์ =====
+const reg = (tok, rows, extra) => post({ action: 'provider.register', idToken: tok, payload: Object.assign({ accept: true, version: vm.runInContext('ASP_CONSENT_VERSION', sandbox), rows }, extra || {}) });
+// ต้องยินยอม PDPA ของเกษตรกรก่อนใช้ค้นหา (ผู้ใช้ทั่วไปที่ยังไม่ยินยอม)
+const tNew = asLine('Uvisitor0123456789', 'ผู้เยี่ยม');
+assert.strictEqual(post({ action: 'asp.search', idToken: tNew, payload: {} }).error.code, 'CONSENT_REQUIRED');
+assert.strictEqual(post({ action: 'asp.search', payload: {} }).error.code, 'LOGIN_REQUIRED');
+// สมัครเอง: ไม่ติ๊กยอมรับ/เวอร์ชันผิด ต้องไม่ผ่าน
+assert.strictEqual(post({ action: 'provider.register', idToken: tNew, payload: { rows: [mk({})] } }).error.code, 'CONSENT_REQUIRED');
+assert.strictEqual(post({ action: 'provider.register', idToken: tNew, payload: { accept: true, version: 'old', rows: [mk({})] } }).error.code, 'CONSENT_VERSION');
+assert.strictEqual(reg(tNew, []).error.code, 'BAD_REQUEST');
+assert.strictEqual(reg(tNew, new Array(11).fill(mk({}))).error.code, 'TOO_LARGE');
+// เบอร์ที่มีในระบบแล้ว (นำเข้าโดยเจ้าหน้าที่) สมัครเองซ้ำไม่ได้ และไม่ถูกผูกบัญชีเอง
+r = reg(tNew, [mk({})]).data; assert.strictEqual(r.registered, false); assert.ok(r.errors[0].message.includes('มีในระบบแล้ว'));
+// สมัครด้วยเบอร์ใหม่ สำเร็จ ผูก LINE + บันทึกความยินยอม + รอยืนยัน + ไม่แสดงเบอร์ตามค่าเริ่มต้น
+r = reg(tNew, [mk({ 'เบอร์โทร': '0899999991', 'ชื่อ ASP': 'ลุงสมหมาย', 'อำเภอที่ให้บริการ': 'ลานกระบือ' })]).data;
+assert.strictEqual(r.registered, true); assert.strictEqual(r.imported_services, 1);
+const selfRow = store.sheets.Providers.rows.find(x => x[ph.indexOf('phone')] === '0899999991');
+assert.strictEqual(selfRow[ph.indexOf('line_user_id')], 'Uvisitor0123456789'); assert.strictEqual(selfRow[ph.indexOf('status')], 'รอยืนยัน');
+assert.strictEqual(selfRow[ph.indexOf('show_public')], 'ไม่'); assert.ok(selfRow[ph.indexOf('consent_at')]);
+assert.ok(!JSON.stringify(store.sheets.AuditLog.rows).includes('Uvisitor0123456789'), 'AuditLog ต้องไม่มี LINE id เต็ม');
+// 1 บัญชี LINE = 1 ASP
+assert.strictEqual(reg(tNew, [mk({ 'เบอร์โทร': '0899999992' })]).error.code, 'ALREADY_REGISTERED');
+// me.get บอกว่าเป็น ASP แล้ว (รอยืนยัน)
+assert.strictEqual(post({ action: 'me.get', idToken: tNew }).data.provider.status, 'รอยืนยัน');
+// ยังไม่ยืนยัน → ไม่โผล่ในค้นหา/โปรไฟล์ของเกษตรกร
+const farmer = asLine('Ufarmer', 'ชาวนา'); post({ action: 'me.consent', idToken: farmer, payload: { accept: true, version: vm.runInContext('CONSENT_VERSION', sandbox), name: 'ชาวนา', district: 'คลองขลุง', subdistrict: 'ท่ามะเขือ' } });
+const srch = (p) => post({ action: 'asp.search', idToken: farmer, payload: p || {} });
+r = srch({}); assert.ok(r.ok, JSON.stringify(r)); 
+const selfId = selfRow[ph.indexOf('provider_id')];
+assert.ok(!r.data.items.find(x => x.provider_id === selfId), 'ASP ที่ยังไม่ยืนยันต้องไม่แสดง');
+assert.strictEqual(post({ action: 'asp.get', idToken: farmer, payload: { provider_id: selfId } }).error.code, 'NOT_FOUND');
+// เจ้าหน้าที่ยืนยัน + ติ๊กยินยอมแสดงเบอร์ → โผล่พร้อมเบอร์; ยืนยันโดยไม่ติ๊ก → โผล่แต่ไม่มีเบอร์
+assert.strictEqual(post({ action: 'providers.verify', idToken: asLine('Uamp', 'อ'), payload: { provider_id: selfId, show_public: true } }).data.status, 'ใช้งาน');
+const dr = (r2) => r2.data.items.find(x => x.provider_id === selfId);
+assert.strictEqual(dr(srch({})).phone, '0899999991');
+// pid (นำเข้าโดยเจ้าหน้าที่ ยืนยันแล้วด้านบนโดยไม่ติ๊ก) ต้องไม่เปิดเผยเบอร์
+const noPhone = srch({}).data.items.find(x => x.provider_id === pid); assert.ok(noPhone); assert.strictEqual(noPhone.phone, null);
+// ข้อมูลที่ส่งออกต้องไม่มีฟิลด์ลับ
+const wire = JSON.stringify(srch({}).data); ['line_user_id', 'base_lat', 'base_lng', 'consent_at', 'verified_by', 'bind_code'].forEach(k => assert.ok(!wire.includes('"' + k + '"'), 'รั่ว: ' + k));
+// ค้นหา: คำพ้อง "โดรน" "ไถ" · กรองหมวด/อำเภอ/พืช
+assert.ok(srch({ q: 'โดรน' }).data.total >= 1); assert.strictEqual(srch({ q: 'ไถ' }).data.total, 0);
+assert.ok(srch({ cat_id: 'drone' }).data.total >= 1); assert.strictEqual(srch({ cat_id: 'soil' }).data.total, 0);
+assert.strictEqual(srch({ district: 'ไทรงาม' }).data.total, 0); assert.ok(srch({ district: 'คลองขลุง' }).data.total >= 1);
+assert.strictEqual(srch({ crop: 'ข้าว' }).data.total >= 0, true);
+// เรียง: ว่างก่อน แล้วราคาถูก
+store.sheets.Providers.rows.forEach((row, i) => { if (i && row[ph.indexOf('provider_id')] === pid) row[ph.indexOf('availability')] = 'เต็ม'; });
+const order = srch({}).data.items; assert.strictEqual(order[order.length - 1].provider_id, pid, 'ASP ที่เต็มต้องอยู่ท้าย');
+// โปรไฟล์
+r = post({ action: 'asp.get', idToken: farmer, payload: { provider_id: selfId } }).data; assert.strictEqual(r.name, 'ลุงสมหมาย'); assert.strictEqual(r.services.length, 1);
+// เจ้าหน้าที่กรอกให้ทีละราย พร้อมยินยอมแสดงเบอร์
+r = post({ action: 'providers.import', idToken: amT, payload: { show_public: true, rows: [mk({ 'เบอร์โทร': '0877777771', 'ชื่อ ASP': 'กลุ่มทดสอบ' })] } }).data;
+assert.strictEqual(r.imported_providers, 1); assert.strictEqual(store.sheets.Providers.rows.find(x => x[ph.indexOf('phone')] === '0877777771')[ph.indexOf('show_public')], 'ใช่');
+console.log('ผ่านทั้งหมด: โครงสร้าง 12 แผ่นงาน, API, สิทธิ์, AuditLog, ตรวจ LINE token, ความยินยอม PDPA, ผูกบัญชีเจ้าหน้าที่, นำเข้า ASP, สมัครเอง, ค้นหา, ความเป็นส่วนตัวของเบอร์');

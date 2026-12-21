@@ -40,6 +40,10 @@ window.ASP_STAFF = (function () {
       '<div id="imp-msg" role="status" aria-live="polite"></div>' +
       '<div class="actions"><button type="button" id="imp-go" class="asp-btn asp-btn-primary asp-block btn-tap" disabled>นำเข้า</button></div></section>' +
       '<div id="imp-report"></div>' +
+      '<section class="card"><h2>เพิ่ม ASP ทีละราย</h2><p>ไม่ต้องใช้ไฟล์ กรอกข้อมูลที่นี่ได้เลย (ASP สมัครเองจากหน้าแรกก็ได้ แล้วมารอให้คุณยืนยัน)</p><div id="man-form"></div>' +
+      '<label class="check"><input type="checkbox" id="man-public"> ASP ยินยอมให้แสดงเบอร์โทรต่อสาธารณะ (ถามเจ้าตัวแล้ว)</label>' +
+      '<div id="man-msg" role="status" aria-live="polite"></div>' +
+      '<div class="actions"><button type="button" id="man-go" class="asp-btn asp-btn-quiet asp-block btn-tap">บันทึก ASP รายนี้</button></div></section>' +
       '<section class="card"><h2>รายชื่อ ASP ในพื้นที่ของคุณ</h2><div id="plist"><p role="status">กำลังโหลด…</p></div></section>';
     var msg = $(box, "#imp-msg"), go = $(box, "#imp-go"), rep = $(box, "#imp-report");
 
@@ -72,6 +76,21 @@ window.ASP_STAFF = (function () {
       }).catch(function (e) { go.disabled = false; msg.innerHTML = notice(esc(e.message), "err"); });
     });
 
+    var man = window.ASP_FORM.mount($(box, "#man-form")), manMsg = $(box, "#man-msg"), manGo = $(box, "#man-go");
+    manGo.addEventListener("click", function () {
+      var bad = man.check();
+      if (bad) { manMsg.innerHTML = notice(esc(bad), "err"); return; }
+      manGo.disabled = true; manMsg.innerHTML = notice("กำลังบันทึก…");
+      ctx.call("providers.import", { rows: man.getRows(), show_public: $(box, "#man-public").checked }).then(function (r) {
+        manGo.disabled = false;
+        if (r.imported_providers + r.imported_services > 0 && !r.errors.length) {
+          manMsg.innerHTML = notice("บันทึกแล้ว ASP อยู่ในรายชื่อด้านล่าง รอยืนยันตัวตน");
+          man = window.ASP_FORM.mount($(box, "#man-form")); $(box, "#man-public").checked = false; loadList();
+        } else if (r.skipped_duplicates && !r.errors.length) manMsg.innerHTML = notice("มี ASP และบริการนี้ในระบบแล้ว ไม่ได้บันทึกซ้ำ");
+        else manMsg.innerHTML = notice(r.errors.map(function (e) { return esc(e.message); }).join("<br>") || "บันทึกไม่สำเร็จ", "err");
+      }).catch(function (e) { manGo.disabled = false; manMsg.innerHTML = notice(esc(e.message), "err"); });
+    });
+
     function loadList() {
       ctx.call("providers.list", {}).then(function (list) { $(box, "#plist").innerHTML = listHtml(list); bindList(); })
         .catch(function (e) { $(box, "#plist").innerHTML = notice(esc(e.message), "err"); });
@@ -81,7 +100,8 @@ window.ASP_STAFF = (function () {
       Array.prototype.forEach.call(box.querySelectorAll("[data-verify]"), function (b) {
         b.addEventListener("click", function () {
           b.disabled = true;
-          ctx.call("providers.verify", { provider_id: b.getAttribute("data-verify") }).then(loadList).catch(function (e) { b.disabled = false; alert(e.message); });
+          var item = b.closest(".asp-item"), pub = item.querySelector(".v-public");
+          ctx.call("providers.verify", { provider_id: b.getAttribute("data-verify"), show_public: !!(pub && pub.checked) }).then(loadList).catch(function (e) { b.disabled = false; alert(e.message); });
         });
       });
       Array.prototype.forEach.call(box.querySelectorAll("[data-base]"), function (b) {
@@ -125,7 +145,8 @@ window.ASP_STAFF = (function () {
         '<div><label>ลองจิจูด</label><input class="field in-lng" inputmode="decimal" placeholder="99.5226" value="' + (hasBase ? esc(p.base_lng) : "") + '"></div></div>' +
         '<div class="base-msg" role="status" aria-live="polite"></div>' +
         '<div class="actions"><button type="button" class="asp-btn asp-btn-quiet asp-block btn-tap" data-base="' + esc(p.provider_id) + '">บันทึกพิกัดจุดจอด</button>' +
-        (ok ? "" : '<button type="button" class="asp-btn asp-btn-primary asp-block btn-tap" data-verify="' + esc(p.provider_id) + '">ยืนยันตัวตน ASP รายนี้</button>') + "</div></article>";
+        (ok ? "" : '<label class="check"><input type="checkbox" class="v-public"' + (p.show_public === "ใช่" ? " checked" : "") + '> ASP ยินยอมให้แสดงเบอร์โทรต่อสาธารณะ</label>' + (p.self_registered ? '<p class="meta">ASP สมัครเอง ตรวจชื่อ เบอร์ และบริการก่อนกดยืนยัน</p>' : "") +
+        '<button type="button" class="asp-btn asp-btn-primary asp-block btn-tap" data-verify="' + esc(p.provider_id) + '">ยืนยันตัวตน ASP รายนี้</button>') + "</div></article>";
     }).join("");
   }
 

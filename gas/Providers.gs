@@ -69,13 +69,17 @@ function validateImportRow_(r, cats, mine) {
   return { errors: errors, value: v };
 }
 
-/** นำเข้าเป็นชุด: แถวที่ถูกเข้าระบบเลย แถวผิดไม่เข้าและมีรายงานรายแถว */
-function providersImport_(ctx, staff, payload) {
-  var rows = payload && payload.rows;
-  if (!Array.isArray(rows) || !rows.length) throw apiError_('BAD_REQUEST', 'ไม่พบข้อมูลในไฟล์ ตรวจว่าแถวแรกเป็นหัวคอลัมน์ตามแม่แบบ');
-  if (rows.length > IMPORT_MAX_ROWS) throw apiError_('TOO_LARGE', 'ไฟล์ใหญ่เกินไป (' + rows.length + ' แถว) นำเข้าได้ครั้งละไม่เกิน ' + IMPORT_MAX_ROWS + ' แถว กรุณาแบ่งไฟล์');
-  var actor = actorOf_(ctx);
-  var cats = dbAll_('Categories'), mine = staffDistricts_(staff);
+// เวอร์ชันข้อความความยินยอมของ ASP (ต้องตรงกับ VERSION ใน web/js/asp-form.js)
+var ASP_CONSENT_VERSION = '2569-12-asp-v1';
+var REGISTER_MAX_ROWS = 10;
+
+/**
+ * แกนกลางการเพิ่ม ASP จากแถวข้อมูล ใช้ร่วมกัน 3 ทาง: นำเข้าไฟล์ · เจ้าหน้าที่กรอกทีละราย · ASP สมัครเอง
+ * opts = { actor, mine:[อำเภอที่เพิ่มได้], staff|null, newProvider:{ฟิลด์เพิ่มของ ASP ใหม่}, selfRegister:bool }
+ * แถวที่ถูกเข้าระบบเลย แถวผิดไม่เข้าและมีรายงานรายแถว
+ */
+function importRows_(rows, opts) {
+  var cats = dbAll_('Categories');
   return withLock_(function () {
     var report = { total: rows.length, imported_providers: 0, imported_services: 0, skipped_duplicates: 0, blank: 0, errors: [], notes: [] };
     var providers = dbAll_('Providers'), services = dbAll_('Services');
@@ -86,7 +90,7 @@ function providersImport_(ctx, staff, payload) {
     rows.forEach(function (raw, i) {
       var n = i + 2; // เลขแถวตามไฟล์ (แถว 1 = หัวคอลัมน์)
       if (!raw || Object.keys(raw).every(function (k) { return clean_(raw[k]) === ''; })) { report.blank++; return; } // แถวว่างข้ามเงียบ ๆ
-      var res = validateImportRow_(raw || {}, cats, mine), v = res.value, errs = res.errors;
+      var res = validateImportRow_(raw || {}, cats, opts.mine), v = res.value, errs = res.errors;
       var dkey = v.districts ? v.districts.slice().sort().join(',') : '';
       if (!errs.length) {
         var first = fileFirst[v.phone];
@@ -95,16 +99,19 @@ function providersImport_(ctx, staff, payload) {
         }
       }
       var existing = !errs.length ? byPhone[v.phone] : null;
-      if (existing && !providerVisibleTo_(staff, existing)) errs.push('เบอร์นี้เป็นของ ASP ที่อยู่นอกพื้นที่ที่คุณดูแล ติดต่อเจ้าหน้าที่จังหวัด');
+      if (existing && opts.selfRegister) errs.push('เบอร์นี้มีในระบบแล้ว ถ้าเป็นของคุณ ให้ติดต่อเจ้าหน้าที่ สนง.เกษตรเพื่อผูกบัญชี');
+      else if (existing && opts.staff && !providerVisibleTo_(opts.staff, existing)) errs.push('เบอร์นี้เป็นของ ASP ที่อยู่นอกพื้นที่ที่คุณดูแล ติดต่อเจ้าหน้าที่จังหวัด');
       if (errs.length) { report.errors.push({ row: n, message: errs.join(' · ') }); return; }
       if (!fileFirst[v.phone]) fileFirst[v.phone] = { row: n, name: v.name, type: v.type, dkey: dkey };
       var provider = existing;
       if (!provider) {
-        provider = dbInsertNoLock_('Providers', {
+        var rec = {
           provider_id: newId_('p'), name: v.name, type: v.type, phone: v.phone, districts: v.districts.join(', '),
           base_subdistrict: v.subdistrict, show_public: 'ไม่', availability: 'ว่าง', machine_count: v.machine_count,
           created_at: new Date().toISOString(), status: 'รอยืนยัน'
-        }, actor);
+        };
+        Object.keys(opts.newProvider || {}).forEach(function (k) { rec[k] = opts.newProvider[k]; });
+        provider = dbInsertNoLock_('Providers', rec, opts.actor);
         byPhone[v.phone] = provider;
         report.imported_providers++;
       } else if (provider.name !== v.name) {
@@ -116,11 +123,44 @@ function providersImport_(ctx, staff, payload) {
       dbInsertNoLock_('Services', {
         service_id: newId_('s'), provider_id: provider.provider_id, cat_id: v.cat_id, name: v.service, crops: v.crops,
         unit: v.unit, price_by_crop: JSON.stringify({ 'ทุกพืช': v.price }), machine: v.machine, active: 'ใช่'
-      }, actor);
+      }, opts.actor);
       report.imported_services++;
     });
     return report;
   });
+}
+
+/** เจ้าหน้าที่: นำเข้าไฟล์ หรือกรอกทีละราย (show_public=true = ASP ยินยอมแสดงเบอร์ เจ้าหน้าที่รับรอง) */
+function providersImport_(ctx, staff, payload) {
+  var rows = payload && payload.rows;
+  if (!Array.isArray(rows) || !rows.length) throw apiError_('BAD_REQUEST', 'ไม่พบข้อมูลในไฟล์ ตรวจว่าแถวแรกเป็นหัวคอลัมน์ตามแม่แบบ');
+  if (rows.length > IMPORT_MAX_ROWS) throw apiError_('TOO_LARGE', 'ไฟล์ใหญ่เกินไป (' + rows.length + ' แถว) นำเข้าได้ครั้งละไม่เกิน ' + IMPORT_MAX_ROWS + ' แถว กรุณาแบ่งไฟล์');
+  var np = {};
+  if (payload.show_public === true) np.show_public = 'ใช่';
+  return importRows_(rows, { actor: actorOf_(ctx), mine: staffDistricts_(staff), staff: staff, newProvider: np });
+}
+
+/** ASP สมัครเอง (ล็อกอิน LINE) ได้ 1 ราย/บัญชี LINE รอเจ้าหน้าที่ยืนยันก่อนแสดงสาธารณะ */
+function providerRegister_(ctx, payload) {
+  payload = payload || {};
+  if (payload.accept !== true) throw apiError_('CONSENT_REQUIRED', 'ต้องกดยอมรับข้อความความยินยอมของ ASP ก่อนสมัคร');
+  if (payload.version !== ASP_CONSENT_VERSION) throw apiError_('CONSENT_VERSION', 'ข้อความความยินยอมมีการปรับปรุง โปรดเปิดหน้าใหม่แล้วอ่านอีกครั้ง');
+  var rows = payload.rows;
+  if (!Array.isArray(rows) || !rows.length) throw apiError_('BAD_REQUEST', 'กรุณาใส่บริการอย่างน้อย 1 อย่าง');
+  if (rows.length > REGISTER_MAX_ROWS) throw apiError_('TOO_LARGE', 'สมัครครั้งแรกใส่บริการได้ไม่เกิน ' + REGISTER_MAX_ROWS + ' อย่าง');
+  if (providerByLine_(ctx.lineUserId)) throw apiError_('ALREADY_REGISTERED', 'บัญชี LINE นี้สมัครเป็น ASP แล้ว');
+  var now = new Date().toISOString();
+  var report = importRows_(rows, {
+    actor: actorOf_(ctx), mine: ASP_DISTRICTS.slice(), selfRegister: true,
+    newProvider: { line_user_id: ctx.lineUserId, consent_at: now, show_public: payload.show_public === true ? 'ใช่' : 'ไม่' }
+  });
+  report.registered = report.imported_providers > 0;
+  return report;
+}
+
+function providerByLine_(lineUserId) {
+  if (!lineUserId) return null;
+  return dbAll_('Providers').filter(function (p) { return p.line_user_id === lineUserId; })[0] || null;
 }
 
 /** รายชื่อ ASP ที่เจ้าหน้าที่เห็นได้ (เห็นเบอร์ได้ เพราะเป็นเจ้าหน้าที่ที่ยืนยันตัวตน) */
@@ -128,7 +168,7 @@ function providersList_(staff) {
   var svc = dbAll_('Services');
   return dbAll_('Providers').filter(function (p) { return providerVisibleTo_(staff, p); }).map(function (p) {
     return {
-      provider_id: p.provider_id, name: p.name, type: p.type, phone: p.phone, districts: p.districts, status: p.status,
+      provider_id: p.provider_id, name: p.name, type: p.type, phone: p.phone, districts: p.districts, status: p.status, show_public: p.show_public, self_registered: !!p.line_user_id,
       base_subdistrict: p.base_subdistrict, base_lat: p.base_lat, base_lng: p.base_lng,
       verified_at: p.verified_at, verified_by: p.verified_by,
       services: svc.filter(function (s) { return s.provider_id === p.provider_id; }).map(function (s) {
@@ -147,7 +187,10 @@ function findVisibleProvider_(staff, id) {
 function providersVerify_(ctx, staff, payload) {
   var p = findVisibleProvider_(staff, payload && payload.provider_id);
   if (p.status === 'ระงับ') throw apiError_('BAD_STATE', 'ASP รายนี้ถูกระงับ ติดต่อผู้ดูแลจังหวัดก่อนยืนยัน');
-  dbUpdate_('Providers', p.provider_id, { status: 'ใช้งาน', verified_by: staff.name, verified_at: new Date().toISOString() }, actorOf_(ctx));
+  var patch = { status: 'ใช้งาน', verified_by: staff.name, verified_at: new Date().toISOString() };
+  if (payload.show_public === true) patch.show_public = 'ใช่';
+  if (payload.show_public === false) patch.show_public = 'ไม่';
+  dbUpdate_('Providers', p.provider_id, patch, actorOf_(ctx));
   return { provider_id: p.provider_id, status: 'ใช้งาน' };
 }
 
