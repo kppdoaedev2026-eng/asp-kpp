@@ -30,6 +30,8 @@
   function render(first) {
     var key = location.hash.replace("#", "");
     if (!PAGES[key]) key = "home";
+    if (key !== "status" && gate.state !== "open") return renderGate(first);
+    $("nav").hidden = false;
     var p = PAGES[key];
     $("page-title").textContent = p.title;
     $("page").innerHTML = p.cards.map(function (c) {
@@ -42,6 +44,65 @@
     });
     if (key === "status") checkBackend();
     if (!first) { $("page-title").focus(); window.scrollTo(0, 0); }
+  }
+
+  // ด่านเข้าสู่ระบบ: ตั้ง LIFF_ID แล้วต้องล็อกอิน LINE + ยอมรับความยินยอมก่อนใช้งาน (ไม่ตั้ง = ใช้ได้เลย)
+  var gate = { state: "loading", message: "" }; // loading | login | consent | error | open
+
+  function setGate(state, message) { gate.state = state; gate.message = message || ""; render(false); }
+
+  function renderGate(first) {
+    $("nav").hidden = true;
+    var t = { loading: "กำลังเข้าสู่ระบบ", login: "เข้าสู่ระบบ", consent: "ขอความยินยอม", error: "เข้าสู่ระบบไม่สำเร็จ" }[gate.state];
+    $("page-title").textContent = t;
+    document.title = t + " – " + BASE_TITLE;
+    var box = $("page");
+    if (gate.state === "loading") {
+      box.innerHTML = '<section class="card"><p role="status">กำลังเชื่อมต่อ LINE…</p></section>';
+    } else if (gate.state === "login") {
+      box.innerHTML = '<section class="card"><h2>ใช้งานด้วยบัญชี LINE</h2><p>เข้าสู่ระบบด้วย LINE เพื่อจ้างงานและดูงานของคุณ</p></section>' +
+        '<div class="actions"><button type="button" id="login-btn" class="asp-btn asp-btn-primary asp-block btn-tap">เข้าสู่ระบบด้วย LINE</button></div>';
+      $("login-btn").addEventListener("click", function () { startLogin(); });
+    } else if (gate.state === "consent") {
+      window.ASP_CONSENT.render(box, {
+        accept: function (version) {
+          return window.ASP_AUTH.token().then(function (tk) { return window.ASP_API.call("me.consent", { accept: true, version: version }, tk); });
+        },
+        onDone: function () { gate.state = "open"; render(false); }
+      });
+    } else {
+      box.innerHTML = '<section class="card"><p role="alert">' + esc(gate.message || "เกิดข้อผิดพลาด") + '</p></section>' +
+        '<div class="actions"><button type="button" id="retry-btn" class="asp-btn asp-btn-primary asp-block btn-tap">ลองอีกครั้ง</button></div>';
+      $("retry-btn").addEventListener("click", function () { startGate(); });
+    }
+    if (!first) { $("page-title").focus(); window.scrollTo(0, 0); }
+  }
+
+  function startLogin() {
+    window.ASP_AUTH.login().catch(function (e) { setGate("error", e.message); });
+  }
+
+  // กันวนเข้าสู่ระบบซ้ำไม่จบ: ถ้าหลังบ้านปฏิเสธ token ซ้ำภายใน 2 นาที ให้แสดงข้อความแทน
+  function relogin() {
+    var now = Date.now(), last = 0;
+    try { last = Number(sessionStorage.getItem("asp-relogin") || 0); sessionStorage.setItem("asp-relogin", String(now)); } catch (e) {}
+    if (now - last < 120000) return setGate("error", "เข้าสู่ระบบไม่สำเร็จ ปิดแล้วเปิดหน้านี้ใหม่อีกครั้ง ถ้ายังไม่ได้ แจ้งเจ้าหน้าที่");
+    startLogin();
+  }
+
+  function startGate() {
+    if (!window.ASP_AUTH.enabled()) { gate.state = "open"; return render(true); }
+    setGate("loading");
+    window.ASP_AUTH.init().then(function (st) {
+      if (!st.loggedIn) return setGate("login");
+      return window.ASP_AUTH.token().then(function (tk) { return window.ASP_API.call("me.get", {}, tk); }).then(function (me) {
+        gate.me = me;
+        setGate(me.consented ? "open" : "consent");
+      });
+    }).catch(function (e) {
+      if (e && (e.code === "AUTH_INVALID" || e.code === "LOGIN_REQUIRED")) return relogin();
+      setGate("error", (e && e.message) || "เกิดข้อผิดพลาด ลองใหม่อีกครั้ง");
+    });
   }
 
   // หน้า #status: เรียก ping ไปหลังบ้านแล้วบอกผลเป็นภาษาคนทั่วไป
@@ -80,7 +141,7 @@
   initBig();
   initOnline();
   window.addEventListener("hashchange", function () { render(false); });
-  render(true);
+  startGate();
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {

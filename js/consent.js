@@ -1,0 +1,61 @@
+// หน้าความยินยอมข้อมูลส่วนบุคคล (PDPA, D11) — ร่างแบบทั่วไป รอหน่วยงานตรวจก่อนใช้จริง (ดู docs/06-consent-draft.md)
+// เปลี่ยนเลขเวอร์ชันเมื่อแก้ข้อความ ต้องตรงกับ CONSENT_VERSION ใน gas/Me.gs (ผู้ใช้ทุกคนจะต้องกดยอมรับใหม่)
+window.ASP_CONSENT = (function () {
+  "use strict";
+  var VERSION = "2569-12-v1";
+
+  var SECTIONS = [
+    ["ข้อมูลที่เก็บ", [
+      "ชื่อที่แสดงใน LINE และรหัสผู้ใช้ LINE",
+      "เบอร์โทร (เมื่อคุณกรอกเอง)",
+      "อำเภอ ตำบล ที่ตั้ง ขอบเขต และพื้นที่ของแปลง",
+      "พืชที่ปลูก ประวัติการจ้างงาน ราคา และรีวิว"]],
+    ["ใช้ทำอะไร", [
+      "หา ASP ใกล้แปลง และคำนวณราคารวมถึงแปลง",
+      "ส่งคำขอจ้าง และแจ้งสถานะงานทาง LINE",
+      "รายงานผลโครงการส่งเสริม ASP เป็นตัวเลขรวมรายอำเภอ ไม่ระบุตัวบุคคล"]],
+    ["ใครเห็นข้อมูลของคุณ", [
+      "ASP ที่รับงานของคุณ เห็นชื่อ เบอร์ และตำแหน่งแปลง เฉพาะงานนั้น",
+      "เจ้าหน้าที่ สนง.เกษตร เห็นเฉพาะอำเภอที่ดูแล",
+      "คนทั่วไปและ ASP รายอื่นไม่เห็นตำแหน่งแปลงของคุณ",
+      "ไม่ขายหรือส่งข้อมูลให้บุคคลภายนอก"]],
+    ["เก็บนานเท่าไร", [
+      "ตลอดเวลาที่คุณใช้งาน และไม่เกิน 2 ปีหลังหยุดใช้"]],
+    ["สิทธิของคุณ", [
+      "ขอดู แก้ไข หรือลบข้อมูลของคุณได้ทุกเมื่อ",
+      "ถอนความยินยอมได้ทุกเมื่อ โดยแจ้งเจ้าหน้าที่ สนง.เกษตรจังหวัดกำแพงเพชร"]]
+  ];
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+  // box = กล่องเนื้อหา (#page) · api = {accept(): Promise}  onDone เรียกเมื่อยอมรับสำเร็จ
+  function render(box, opts) {
+    var html = '<section class="card consent"><p>ผู้เก็บข้อมูล: <strong>สำนักงานเกษตรจังหวัดกำแพงเพชร</strong></p></section>';
+    SECTIONS.forEach(function (s) {
+      html += '<section class="card consent"><h2>' + esc(s[0]) + "</h2><ul>" +
+        s[1].map(function (li) { return "<li>" + esc(li) + "</li>"; }).join("") + "</ul></section>";
+    });
+    html += '<div id="consent-msg" role="status" aria-live="polite"></div>' +
+      '<div class="actions">' +
+      '<button type="button" id="consent-yes" class="asp-btn asp-btn-primary asp-block btn-tap">ยอมรับและใช้งานต่อ</button>' +
+      '<button type="button" id="consent-no" class="asp-btn asp-btn-quiet asp-block btn-tap">ไม่ยอมรับ</button></div>';
+    box.innerHTML = html;
+
+    var msg = box.querySelector("#consent-msg"), yes = box.querySelector("#consent-yes");
+    function say(text, cls) { msg.innerHTML = text ? '<div class="notice ' + (cls || "") + '">' + esc(text) + "</div>" : ""; }
+
+    yes.addEventListener("click", function () {
+      yes.disabled = true; say("กำลังบันทึก…");
+      opts.accept(VERSION).then(function () { opts.onDone(); }).catch(function (e) {
+        yes.disabled = false;
+        say((e && e.message) || "บันทึกไม่สำเร็จ ลองกดอีกครั้ง", "err");
+        msg.setAttribute("role", "alert");
+      });
+    });
+    box.querySelector("#consent-no").addEventListener("click", function () {
+      say("เมื่อไม่ยอมรับ จะใช้ระบบนี้ต่อไม่ได้ ยังโทรหา ASP โดยตรงได้ตามปกติ ถ้าเปลี่ยนใจ กด \"ยอมรับและใช้งานต่อ\" ได้ทุกเมื่อ");
+    });
+  }
+
+  return { VERSION: VERSION, render: render };
+})();
