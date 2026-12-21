@@ -116,6 +116,7 @@
         gate.me = me;
         buildNav();
         setGate(me.consented ? "open" : "consent");
+        if (me.consented) window.ASP_AFTERCALL.init(function (action, payload) { return window.ASP_AUTH.token().then(function (tk) { return window.ASP_API.call(action, payload, tk); }); });
       });
     }).catch(function (e) {
       if (e && (e.code === "AUTH_INVALID" || e.code === "LOGIN_REQUIRED")) return relogin();
