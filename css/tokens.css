@@ -1,0 +1,67 @@
+/* ASP กำแพงเพชร — สร้างจาก tokens.json ห้ามแก้ไฟล์นี้ด้วยมือ แก้ที่ tokens.json แล้วสร้างใหม่ */
+:root{
+  --leaf-800: #154A2E;
+  --leaf-700: #1E5E3A;
+  --leaf-100: #E1F0E4;
+  --gold-500: #E8A317;
+  --gold-ink: #3B2A00;
+  --gold-100: #FBF0D2;
+  --paddy-50: #F1F4EE;
+  --surface: #FFFFFF;
+  --line: #D7DFD3;
+  --line-strong: #7B8978;
+  --ink: #14241A;
+  --ink-muted: #475449;
+  --on-leaf: #FFFFFF;
+  --danger: #9B1C1C;
+  --danger-100: #FBE4E2;
+  --line-brand: #06C755;
+  --focus: #1D5FD1;
+  --cat-soil: #8A4B22;
+  --cat-soil-100: #F6E6DA;
+  --cat-plant: #2F7D32;
+  --cat-plant-100: #E2F1E2;
+  --cat-care: #0F766E;
+  --cat-care-100: #DCF1EE;
+  --cat-drone: #1D5FD1;
+  --cat-drone-100: #E2EBFB;
+  --cat-harvest: #9A6400;
+  --cat-harvest-100: #FAEFD3;
+  --cat-haul: #B53D0B;
+  --cat-haul-100: #FBE5DA;
+  --cat-residue: #56691A;
+  --cat-residue-100: #ECF1D8;
+  --cat-lab: #7A4BB0;
+  --cat-lab-100: #EFE7F8;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+  --shadow-sheet: 0 -8px 24px rgba(20,36,26,0.14);
+  --shadow-pin: 0 2px 6px rgba(20,36,26,0.30);
+  --font-display: "Mitr", "Sarabun", system-ui, sans-serif;
+  --font-body: "Sarabun", "Noto Sans Thai", system-ui, sans-serif;
+  --ease: cubic-bezier(.2,.8,.2,1);
+  --ease-bounce: cubic-bezier(.3,1.4,.5,1);
+  --dur-press: 120ms;
+  --dur-base: 200ms;
+  --dur-sheet: 280ms;
+  --dur-pin: 220ms;
+}
+.t-display{font-family:var(--font-display);font-size:30px;line-height:38px;font-weight:600}
+.t-title{font-family:var(--font-display);font-size:24px;line-height:32px;font-weight:600}
+.t-section{font-family:var(--font-display);font-size:20px;line-height:28px;font-weight:500}
+.t-price{font-family:var(--font-display);font-size:34px;line-height:40px;font-weight:600}
+.t-body-lg{font-family:var(--font-body);font-size:18px;line-height:28px;font-weight:400}
+.t-body{font-family:var(--font-body);font-size:17px;line-height:26px;font-weight:400}
+.t-meta{font-family:var(--font-body);font-size:16px;line-height:24px;font-weight:400}
+.t-button{font-family:var(--font-body);font-size:18px;line-height:24px;font-weight:700}
+/* โหมดตัวใหญ่: ใส่ class="big" ที่ <html> ขยาย 1.18 เท่า */
+html.big{font-size:118%}
