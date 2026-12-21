@@ -19,8 +19,8 @@ window.ASP_SEARCH = (function () {
   function priceLine(s) { return s.price == null ? "ราคาตามตกลง" : baht(s.price) + " บาท/" + esc(s.unit); }
 
   // ปุ่มโทร: ใช้ได้เฉพาะ ASP ที่ยินยอมแสดงเบอร์ (หลังบ้านส่ง phone มาเฉพาะรายนั้น)
-  function actsHtml(p) {
-    var call = p.phone ? '<a class="asp-btn asp-btn-call btn-tap" href="tel:' + esc(p.phone) + '">โทร ' + esc(p.phone) + "</a>" : "";
+  function actsHtml(p, cat) {
+    var call = p.phone ? '<a class="asp-btn asp-btn-call btn-tap" href="tel:' + esc(p.phone) + '" data-call="' + esc(p.provider_id) + '" data-name="' + esc(p.name) + '" data-cat="' + esc(cat || (p.services[0] && p.services[0].cat_id) || "") + '">โทร ' + esc(p.phone) + "</a>" : "";
     return '<div class="acts one">' + call + '<a class="asp-btn asp-btn-quiet btn-tap" href="#asp/' + esc(p.provider_id) + '">ดูโปรไฟล์</a></div>' +
       (p.phone ? "" : '<p class="meta pad">ASP รายนี้ยังไม่เปิดเบอร์ต่อสาธารณะ ดูโปรไฟล์เพื่อดูรายละเอียด</p>');
   }
@@ -32,7 +32,7 @@ window.ASP_SEARCH = (function () {
       '<p class="meta">' + esc(p.type) + " · " + esc(p.districts.join(", ")) + "</p>" +
       '<span class="asp-chip ' + (p.available ? "asp-chip-free" : "asp-chip-full") + '">' + (p.available ? "ว่างรับงาน" : "คิวเต็ม") + "</span></div></div>" +
       '<div class="rate">' + shown.map(function (s) { return "<b>" + esc(s.name) + " · " + priceLine(s) + "</b>"; }).join("") +
-      "<small>ราคาเบื้องต้น ไม่รวมค่าเดินทาง · ปักหมุดแปลงเพื่อดูราคารวม</small></div>" + actsHtml(p) + "</article>";
+      "<small>ราคาเบื้องต้น ไม่รวมค่าเดินทาง · ปักหมุดแปลงเพื่อดูราคารวม</small></div>" + actsHtml(p, cat) + "</article>";
   }
 
   // ---------- หน้าแรก: หมวด + ค้นหา + รายการ ----------
@@ -136,7 +136,7 @@ window.ASP_SEARCH = (function () {
         }).join("") + "</section>" +
         (p.services.some(function (s) { return s.machine; }) ? '<section class="card"><h2>เครื่องจักร</h2><p>' + esc(p.services.map(function (s) { return s.machine; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(" · ")) + (p.machine_count ? " · รวม " + esc(p.machine_count) + " เครื่อง" : "") + "</p></section>" : "") +
         '<section class="card"><h2>พื้นที่รับงาน</h2><p>' + esc(p.districts.join(" · ")) + "</p></section>" +
-        '<div class="actions">' + (p.phone ? '<a class="asp-btn asp-btn-call asp-block btn-tap" href="tel:' + esc(p.phone) + '">โทร ' + esc(p.phone) + "</a>" : notice("ASP รายนี้ยังไม่เปิดเบอร์ต่อสาธารณะ การส่งคำขอจ้างผ่านระบบจะเปิดใช้เร็ว ๆ นี้")) + "</div>";
+        '<div class="actions">' + (p.phone ? '<a class="asp-btn asp-btn-call asp-block btn-tap" href="tel:' + esc(p.phone) + '" data-call="' + esc(p.provider_id) + '" data-name="' + esc(p.name) + '" data-cat="' + esc(p.services[0] ? p.services[0].cat_id : "") + '">โทร ' + esc(p.phone) + "</a>" : notice("ASP รายนี้ยังไม่เปิดเบอร์ต่อสาธารณะ การส่งคำขอจ้างผ่านระบบจะเปิดใช้เร็ว ๆ นี้")) + "</div>";
     }).catch(function (e) { box.innerHTML = '<a class="back-link" href="#home">‹ กลับไปค้นหา</a>' + notice(esc(e.message), "err"); });
   }
   return { renderHome: renderHome, renderProfile: renderProfile };

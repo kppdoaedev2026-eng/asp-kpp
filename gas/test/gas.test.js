@@ -29,7 +29,7 @@ sandbox.SpreadsheetApp = { openById: () => ({ getSheetByName: (n) => store.sheet
 sandbox.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
 sandbox.ContentService = { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ getContent: () => t, setMimeType() { return this; } }) };
 
-for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
 const S = vm.runInContext('ASP_SCHEMA', sandbox);
 
 // 1) โครงสร้าง 12 แผ่นงานตามแนวคิด
@@ -67,7 +67,7 @@ store.sheets.AuditLog = mkSheet('AuditLog', [['time','actor','sheet','record_id'
 store.sheets.Reviews = mkSheet('Reviews', [['review_id','job_id','rating','comment','provider_reply','created_at','replied_at']]);
 const get = (q) => JSON.parse(sandbox.doGet({ parameter: q }).getContent());
 const post = (b) => JSON.parse(sandbox.doPost({ postData: { contents: typeof b === 'string' ? b : JSON.stringify(b) } }).getContent());
-assert.strictEqual(get({}).data.version, '1.4');                       // ไม่ระบุ action = ping
+assert.strictEqual(get({}).data.version, '1.5');                       // ไม่ระบุ action = ping
 assert.strictEqual(post({ action: 'categories.list' }).data.length, 2);
 assert.strictEqual(post({ action: 'nope' }).error.code, 'UNKNOWN_ACTION');
 assert.strictEqual(post('ไม่ใช่ json').error.code, 'BAD_REQUEST');
@@ -312,4 +312,36 @@ let pin = srch({}).data.items.find(x => x.provider_id === pinId); assert.strictE
 // ASP ที่มีพิกัดแต่ไม่ยินยอมแสดง ต้องไม่มีหมุด
 store.sheets.Providers.rows.find(x => x[ph.indexOf('provider_id')] === pinId)[ph.indexOf('show_public')] = 'ไม่';
 pin = srch({}).data.items.find(x => x.provider_id === pinId); assert.strictEqual(pin.lat, null); assert.strictEqual(pin.lng, null); assert.strictEqual(pin.phone, null);
+
+// ===== 9) ขั้น 1.5: บันทึกการโทร + คำตอบหลังโทร =====
+store.sheets.ContactLogs = mkSheet('ContactLogs', [S.find(x => x.name === 'ContactLogs').headers.slice()]);
+(function () { const fh = store.sheets.Farmers.rows[0]; store.sheets.Farmers.rows.slice(1).forEach(r => { r[fh.indexOf('district')] = 'คลองขลุง'; r[fh.indexOf('subdistrict')] = 'ท่ามะเขือ'; }); })();
+const clog = (tok, p) => post({ action: 'contact.log', idToken: tok, payload: p });
+const cans = (tok, p) => post({ action: 'contact.answer', idToken: tok, payload: p });
+const CHD = store.sheets.ContactLogs.rows[0];
+assert.strictEqual(clog(tNew, { provider_id: pinId }).error.code, 'CONSENT_REQUIRED');
+assert.strictEqual(clog(farmer, { provider_id: 'p_nope' }).error.code, 'NOT_FOUND');
+assert.strictEqual(clog(farmer, { provider_id: selfId }).data.duplicate, false); // selfId ยืนยัน+ยินยอมแสดง
+// ASP ที่ไม่ยินยอมแสดงเบอร์ (pid) ไม่มีปุ่มโทร จึงบันทึกไม่ได้
+assert.strictEqual(clog(farmer, { provider_id: pid }).error.code, 'NOT_FOUND');
+// กดซ้ำใน 30 วิ = ครั้งเดียว ได้ log_id เดิม
+const l1 = clog(farmer, { provider_id: selfId }).data; assert.strictEqual(l1.duplicate, true);
+assert.strictEqual(store.sheets.ContactLogs.rows.length, 2);
+const lr = store.sheets.ContactLogs.rows[1];
+assert.strictEqual(lr[CHD.indexOf('channel')], 'โทร'); assert.strictEqual(lr[CHD.indexOf('district')], 'คลองขลุง'); assert.strictEqual(lr[CHD.indexOf('answer')], '');
+// ไม่เก็บข้อมูลส่วนบุคคล: ทั้งแถวต้องไม่มีเบอร์/ชื่อ/รหัส LINE
+const rowTxt = JSON.stringify(lr); ['0899999991', 'ชาวนา', 'Ufarmer'].forEach(x => assert.ok(!rowTxt.includes(x), 'ContactLogs รั่ว: ' + x));
+// อำเภอต้องมาจากโปรไฟล์ ไม่ใช่ค่าที่หน้าเว็บส่ง
+clog(farmer, { provider_id: selfId, district: 'ไทรงาม' });
+assert.strictEqual(lr[CHD.indexOf('district')], 'คลองขลุง');
+// ตอบ
+assert.strictEqual(cans(farmer, { log_id: l1.log_id, answer: 'บ้าบอ' }).error.code, 'BAD_REQUEST');
+assert.strictEqual(cans(farmer, { log_id: 'c_zzz', answer: 'ตกลง' }).error.code, 'NOT_FOUND');
+assert.strictEqual(cans(farmer, { log_id: l1.log_id, answer: 'ตกลง' }).data.answered, true);
+assert.strictEqual(store.sheets.ContactLogs.rows[1][CHD.indexOf('answer')], 'ตกลง');
+assert.strictEqual(cans(farmer, { log_id: l1.log_id, answer: 'ยัง' }).data.answered, false); // ตอบได้ครั้งเดียว
+assert.strictEqual(store.sheets.ContactLogs.rows[1][CHD.indexOf('answer')], 'ตกลง');
+// หมดเวลา 24 ชม.
+store.sheets.ContactLogs.rows.push(['c_old', new Date(Date.now() - 25 * 3600e3).toISOString(), selfId, 'โทร', '', '', '', '', '']);
+assert.strictEqual(cans(farmer, { log_id: 'c_old', answer: 'ยัง' }).error.code, 'EXPIRED');
 console.log('ผ่านทั้งหมด: โครงสร้าง 12 แผ่นงาน, API, สิทธิ์, AuditLog, ตรวจ LINE token, ความยินยอม PDPA, ผูกบัญชีเจ้าหน้าที่, นำเข้า ASP, สมัครเอง, ค้นหา, ความเป็นส่วนตัวของเบอร์');
