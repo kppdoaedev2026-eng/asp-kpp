@@ -2,32 +2,37 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1E5E3A">
-<title>ASP กำแพงเพชร – กำลังสร้าง</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#154A2E">
+<meta name="description" content="หาและจ้างผู้ให้บริการทางการเกษตรใกล้บ้าน จังหวัดกำแพงเพชร">
+<title>ASP กำแพงเพชร</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/tokens.css">
-<style>
-  *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;display:grid;place-items:center;padding:var(--space-4);
-    background:var(--paddy-50);color:var(--ink);font-family:var(--font-body)}
-  main{max-width:480px;width:100%;background:var(--surface);border:1px solid var(--line);
-    border-radius:var(--radius-xl);padding:var(--space-8) var(--space-6);text-align:center}
-  .badge{display:inline-block;background:var(--leaf-100);color:var(--leaf-800);
-    border-radius:var(--radius-pill);padding:var(--space-2) var(--space-4);margin-bottom:var(--space-4)}
-  h1{margin:0 0 var(--space-3);color:var(--leaf-700)}
-  p{margin:0}
-  .muted{color:var(--ink-muted);margin-top:var(--space-3)}
-</style>
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/base.css">
 </head>
 <body>
-<main>
-  <span class="badge t-meta">เร็ว ๆ นี้</span>
-  <h1 class="t-display">ASP กำแพงเพชร</h1>
-  <p class="t-body-lg">จ้างบริการเกษตรใกล้บ้าน</p>
-  <p class="t-body muted">กำลังสร้าง</p>
-</main>
+<div class="app">
+  <div class="app-shell">
+    <div id="offline" class="offline-note" role="status" hidden>ไม่มีอินเทอร์เน็ต ข้อมูลบางอย่างอาจไม่ใหม่ ลองต่อสัญญาณแล้วเปิดใหม่</div>
+    <header class="app-header">
+      <div class="app-bar">
+        <div class="app-name">ASP กำแพงเพชร</div>
+        <button type="button" id="big-toggle" class="big-toggle btn-tap" aria-pressed="false">Aa ตัวใหญ่</button>
+      </div>
+      <h1 id="page-title" class="page-title" tabindex="-1"></h1>
+    </header>
+    <main id="page" class="page"></main>
+  </div>
+  <nav id="nav" class="asp-nav" aria-label="เมนูหลัก"></nav>
+</div>
+<noscript><p style="padding:16px">หน้านี้ต้องเปิดใช้ JavaScript</p></noscript>
+<script src="js/config.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>
