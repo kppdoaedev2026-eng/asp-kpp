@@ -67,7 +67,7 @@ store.sheets.AuditLog = mkSheet('AuditLog', [['time','actor','sheet','record_id'
 store.sheets.Reviews = mkSheet('Reviews', [['review_id','job_id','rating','comment','provider_reply','created_at','replied_at']]);
 const get = (q) => JSON.parse(sandbox.doGet({ parameter: q }).getContent());
 const post = (b) => JSON.parse(sandbox.doPost({ postData: { contents: typeof b === 'string' ? b : JSON.stringify(b) } }).getContent());
-assert.strictEqual(get({}).data.version, '1.3');                       // ไม่ระบุ action = ping
+assert.strictEqual(get({}).data.version, '1.4');                       // ไม่ระบุ action = ping
 assert.strictEqual(post({ action: 'categories.list' }).data.length, 2);
 assert.strictEqual(post({ action: 'nope' }).error.code, 'UNKNOWN_ACTION');
 assert.strictEqual(post('ไม่ใช่ json').error.code, 'BAD_REQUEST');
