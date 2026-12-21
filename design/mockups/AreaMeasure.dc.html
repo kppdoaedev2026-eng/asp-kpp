@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>วัดพื้นที่แปลง</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F1F4EE}
+*{box-sizing:border-box}
+.tab{flex:1;min-height:48px;border:0;border-radius:10px;background:transparent;font:600 16px Sarabun,sans-serif;color:#475449;cursor:pointer;line-height:1.2}
+.tabon{background:#fff;color:#154A2E;box-shadow:0 1px 3px rgba(20,36,26,0.14)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 14px;border-radius:12px;font:700 17px Sarabun,sans-serif;text-decoration:none;border:0;cursor:pointer}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:16px;color:#475449}
+.fld input{min-height:52px;border-radius:12px;border:1px solid #7B8978;padding:0 12px;font:700 20px Sarabun,sans-serif;color:#14241A;width:100%}
+a{color:#1E5E3A}a:hover{color:#154A2E}
+.btn,.cat,.chip,button,a.card{transition:transform 120ms ease-out,background-color 200ms,border-color 200ms}
+.btn:active,.cat:active,button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid #1D5FD1;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1000px; display: flex; flex-direction: column; font-family: Sarabun, sans-serif; font-size: 17px; color: #14241A; background: #F1F4EE">
+<header style="background: #fff; border-bottom: 1px solid #D7DFD3; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 8px">
+<a href="RequestDetail.dc.html" aria-label="กลับ" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #14241A"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+<div><h1 style="margin: 0; font-family: Mitr, sans-serif; font-weight: 600; font-size: 22px">วัดพื้นที่แปลง</h1><div style="font-size: 16px; color: #475449">แปลงคุณสมศักดิ์ · ต.คลองขลุง</div></div>
+</div>
+<div style="display: flex; gap: 4px; background: #E9EEE5; border-radius: 12px; padding: 4px">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+<button type="button" class="{{m.cls}}" onClick="{{m.pick}}">{{m.label}}</button>
+</sc-for>
+</div>
+</header>
+
+<sc-if value="{{isMap}}" hint-placeholder-val="{{ true }}">
+<div style="position: relative; height: 360px; background: #5E7F4A; overflow: hidden">
+<svg width="390" height="360" viewBox="0 0 390 360" aria-hidden="true" style="position: absolute; inset: 0">
+<rect x="0" y="0" width="390" height="360" fill="#6B8C52"/><rect x="0" y="0" width="140" height="120" fill="#7E9A5C"/><rect x="250" y="0" width="140" height="100" fill="#8FA867"/><rect x="0" y="280" width="390" height="80" fill="#758F55"/>
+<path d="M0 322 H390" stroke="#C9B98F" stroke-width="10"/>
+<g transform="translate(16 10)">
+<polygon points="50,60 290,40 320,250 80,280 30,170" fill="#E8A317" fill-opacity="0.28" stroke="#E8A317" stroke-width="3"/>
+<circle cx="50" cy="60" r="9" fill="#fff" stroke="#9A6400" stroke-width="3"/><circle cx="290" cy="40" r="9" fill="#fff" stroke="#9A6400" stroke-width="3"/><circle cx="320" cy="250" r="9" fill="#fff" stroke="#9A6400" stroke-width="3"/><circle cx="80" cy="280" r="9" fill="#fff" stroke="#9A6400" stroke-width="3"/><circle cx="30" cy="170" r="9" fill="#fff" stroke="#9A6400" stroke-width="3"/>
+</g>
+</svg>
+<div style="position: absolute; left: 150px; top: 34px; background: rgba(0,0,0,0.62); color: #fff; font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 6px">160 ม.</div>
+<div style="position: absolute; left: 322px; top: 150px; background: rgba(0,0,0,0.62); color: #fff; font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 6px">141 ม.</div>
+<div style="position: absolute; left: 180px; top: 282px; background: rgba(0,0,0,0.62); color: #fff; font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 6px">161 ม.</div>
+<div style="position: absolute; left: 8px; top: 230px; background: rgba(0,0,0,0.62); color: #fff; font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 6px">80 ม.</div>
+<div style="position: absolute; left: 8px; top: 108px; background: rgba(0,0,0,0.62); color: #fff; font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 6px">75 ม.</div>
+</div>
+<div style="background: #fff; border-bottom: 1px solid #D7DFD3; padding: 10px 16px; font-size: 16px; line-height: 1.45">{{hint}}</div>
+</sc-if>
+
+<sc-if value="{{isManual}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 20px 16px; display: flex; flex-direction: column; gap: 12px; background: #fff; border-bottom: 1px solid #D7DFD3">
+<div style="font-size: 16px; color: #475449">กรอกตามโฉนด / ทบก. / ที่เกษตรกรแจ้ง</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<label class="fld">ไร่<input value="15" inputmode="numeric"></label>
+<label class="fld">งาน<input value="2" inputmode="numeric"></label>
+<label class="fld">ตร.วา<input value="40" inputmode="numeric"></label>
+</div>
+</div>
+</sc-if>
+
+<main style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<section style="background: #fff; border: 2px solid #1E5E3A; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center">
+<div style="font-size: 16px; color: #475449">พื้นที่แปลง</div>
+<div style="font-family: Mitr, sans-serif; font-weight: 600; font-size: 30px; color: #154A2E">15 ไร่ 2 งาน 40 ตร.วา</div>
+<div style="font-size: 16px; color: #475449">= 15.60 ไร่ · 24,960 ตร.ม.</div>
+<div style="font-size: 16px; color: #3B2A00">{{accuracy}}</div>
+</section>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<button type="button" class="btn" style="background: #fff; color: #1E5E3A; border: 2px solid #1E5E3A">ย้อนจุดล่าสุด</button>
+<button type="button" class="btn" style="background: #fff; color: #9B1C1C; border: 2px solid #D9B3B0">ล้างทั้งหมด</button>
+</div>
+<a class="btn" href="PriceCalc.dc.html" style="background: #1E5E3A; color: #fff; min-height: 56px; font-size: 19px">ใช้พื้นที่นี้คำนวณค่าจ้าง</a>
+<div style="font-size: 16px; color: #475449; text-align: center">1 ไร่ = 4 งาน = 400 ตร.วา = 1,600 ตร.ม.</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { mode: 'tap' }; }
+  renderVals() {
+    const m = this.state.mode;
+    const list = [{ id: 'tap', label: 'แตะมุมแปลง' }, { id: 'gps', label: 'เดินรอบ (GPS)' }, { id: 'manual', label: 'กรอกเอง' }];
+    const hints = {
+      tap: 'แตะมุมแปลงบนภาพดาวเทียมทีละจุด 5 มุม แตะจุดแรกอีกครั้งเพื่อปิดแปลง',
+      gps: 'กำลังบันทึกขณะเดินรอบแปลง · 42 จุด · กลับถึงจุดเริ่มแล้วกด “จบการวัด”'
+    };
+    return {
+      modes: list.map((x) => ({ label: x.label, cls: x.id === m ? 'tab tabon' : 'tab', pick: () => this.setState({ mode: x.id }) })),
+      isMap: m !== 'manual',
+      isManual: m === 'manual',
+      hint: hints[m] || '',
+      accuracy: m === 'gps' ? 'ความคลาดเคลื่อน GPS ประมาณ ± 5 ม.' : (m === 'tap' ? 'วัดจากภาพดาวเทียม ตรวจกับขอบแปลงจริงอีกครั้ง' : 'ตามตัวเลขที่กรอก')
+    };
+  }
+}
+</script>
+</body>
+</html>

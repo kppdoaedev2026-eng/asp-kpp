@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>โปรไฟล์ ASP</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F1F4EE}
+*{box-sizing:border-box}
+.card{background:#fff;border:1px solid #D7DFD3;border-radius:16px;padding:16px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 14px;border-radius:12px;font:600 17px Sarabun,sans-serif;text-decoration:none;border:0;cursor:pointer}
+.call{background:#1E5E3A;color:#fff}
+.line{background:#fff;color:#154A2E;border:2px solid #06C755}
+.req{background:#E8A317;color:#3B2A00}
+.h2{margin:0;font-family:Mitr,sans-serif;font-weight:600;font-size:19px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #E9EEE5;font-size:16px}
+.tag{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:999px;background:#E1F0E4;color:#154A2E;font-size:16px;font-weight:600}
+a{color:#1E5E3A}a:hover{color:#154A2E}
+.btn,.cat,.chip,button,a.card{transition:transform 120ms ease-out,background-color 200ms,border-color 200ms}
+.btn:active,.cat:active,button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid #1D5FD1;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1480px; display: flex; flex-direction: column; font-family: Sarabun, sans-serif; font-size: 17px; color: #14241A; background: #F1F4EE">
+<header style="background: #154A2E; color: #fff; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px">
+<a href="AspList.dc.html" aria-label="กลับ" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #fff"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+<div style="display: flex; gap: 14px; align-items: center">
+<div style="width: 72px; height: 72px; border-radius: 18px; background: #fff; display: flex; align-items: center; justify-content: center; font-family: Mitr, sans-serif; font-weight: 600; font-size: 30px; color: #1E5E3A; flex: none">ก</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-family: Mitr, sans-serif; font-weight: 600; font-size: 23px; line-height: 1.25">กลุ่ม ASP บ้านทุ่งทอง</h1>
+<div style="font-size: 16px; opacity: 0.92">ต.คลองขลุง อ.คลองขลุง · สมาชิก 8 คน</div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 16px"><svg width="16" height="16" viewBox="0 0 24 24" fill="#E8A317" aria-hidden="true"><path d="M12 2l3 6.9 7.5.7-5.7 5 1.7 7.4L12 18.3 5.5 22l1.7-7.4L1.5 9.6 9 8.9z"/></svg>4.8 จาก 36 รีวิว · รับงานแล้ว 214 ครั้ง</div>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.14); border-radius: 12px; padding: 10px 12px; font-size: 16px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>ยืนยันตัวตนโดย สนง.เกษตรจังหวัดกำแพงเพชร</div>
+</header>
+
+<section style="padding: 16px; display: flex; flex-direction: column; gap: 8px; background: #fff; border-bottom: 1px solid #D7DFD3">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<a class="btn call" href="tel:0800000000"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>โทรเลย</a>
+<a class="btn line" href="https://line.me/"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#06A847" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-4-.9L3 20l1.1-4A8.4 8.4 0 1 1 21 11.5z"/></svg>แชต LINE</a>
+</div>
+<a class="btn req" href="RequestForm.dc.html">ส่งคำขอจ้าง ให้ ASP เสนอราคา</a>
+<div style="font-size: 16px; color: #475449; text-align: center">งานด่วนกดโทรได้เลย · งานไม่ด่วนส่งคำขอเพื่อเก็บประวัติและให้ดาว</div>
+</section>
+
+<main style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<section class="card">
+<h2 class="h2">ราคาเบื้องต้น</h2>
+<div style="font-size: 16px; color: #475449; margin-bottom: 4px">ไม่รวมค่าเดินทาง · ASP เป็นผู้ตั้ง</div>
+<div class="row"><span>ไถดะ (ผาน 3)</span><b>320 บาท/ไร่</b></div>
+<div class="row"><span>ไถพรวน (ผาน 7)</span><b>280 บาท/ไร่</b></div>
+<div class="row"><span>ยกร่องปลูกมันสำปะหลัง</span><b>380 บาท/ไร่</b></div>
+<div class="row"><span>ปลูกด้วยเครื่องปลูก</span><b>430 บาท/ไร่</b></div>
+</section>
+<section class="card">
+<h2 class="h2" style="margin-bottom: 6px">ค่าเคลื่อนย้ายเครื่องจักร</h2>
+<div class="row"><span>0–5 กม.</span><b>ฟรี</b></div>
+<div class="row"><span>5–15 กม.</span><b>300 บาท</b></div>
+<div class="row"><span>15–25 กม.</span><b>500 บาท</b></div>
+<div class="row"><span>ค่าจ้างขั้นต่ำต่อครั้ง</span><b>1,500 บาท</b></div>
+<div style="background: #E1F0E4; color: #154A2E; border-radius: 10px; padding: 10px 12px; font-size: 16px; line-height: 1.5">แปลงของคุณห่าง 3.2 กม. · ไม่เสียค่าเคลื่อนย้าย<br><b>ไถดะ 15 ไร่ รวมประมาณ 4,800 บาท</b></div>
+</section>
+<section class="card" style="display: flex; flex-direction: column; gap: 8px">
+<h2 class="h2">เครื่องจักร</h2>
+<div style="font-size: 16px; line-height: 1.6">แทรกเตอร์ 90 แรงม้า 2 คัน · ผาน 3 · ผาน 7 · เครื่องยกร่อง · เครื่องปลูกมันสำปะหลัง</div>
+</section>
+<section class="card" style="display: flex; flex-direction: column; gap: 10px">
+<h2 class="h2">พื้นที่รับงาน</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><span class="tag">คลองขลุง</span><span class="tag">ขาณุวรลักษบุรี</span><span class="tag">ปางศิลาทอง</span></div>
+</section>
+<section class="card" style="display: flex; flex-direction: column; gap: 10px">
+<h2 class="h2">รีวิวล่าสุด</h2>
+<div style="display: flex; flex-direction: column; gap: 4px; padding-bottom: 10px; border-bottom: 1px solid #E9EEE5">
+<div style="font-weight: 700; font-size: 16px">★★★★★ <span style="font-weight: 400; color: #475449">· ไถ 15 ไร่ · พ.ย. 2569</span></div>
+<div style="font-size: 16px; line-height: 1.5">มาตรงเวลา ไถลึกดี ราคาตามที่คุยกันไว้</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-weight: 700; font-size: 16px">★★★★☆ <span style="font-weight: 400; color: #475449">· ยกร่อง 22 ไร่ · ต.ค. 2569</span></div>
+<div style="font-size: 16px; line-height: 1.5">งานเรียบร้อย ช่วงฝนตกเลื่อนไป 2 วันแต่โทรแจ้งก่อน</div>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1480}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

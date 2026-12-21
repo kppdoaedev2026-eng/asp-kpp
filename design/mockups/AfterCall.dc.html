@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>หลังโทร ตกลงจ้างไหม</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+.big{display:flex;align-items:center;justify-content:center;min-height:64px;border-radius:16px;font:700 20px Sarabun,sans-serif;text-decoration:none;border:0;cursor:pointer;width:100%}
+.pill{min-height:48px;padding:0 14px;border-radius:12px;border:2px solid #7B8978;background:#fff;font:700 16px Sarabun,sans-serif;color:#14241A;cursor:pointer}
+.sel{border-color:#1E5E3A;background:#E1F0E4;color:#154A2E}
+a{color:#1E5E3A}
+.btn,.cat,.chip,button,a.card{transition:transform 120ms ease-out,background-color 200ms,border-color 200ms}
+.btn:active,.cat:active,button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid #1D5FD1;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1000px; display: flex; flex-direction: column; font-family: Sarabun, sans-serif; font-size: 17px; color: #14241A; background: rgba(28,43,34,0.55)">
+<div style="flex: 1"></div>
+<section style="background: #fff; border-radius: 24px 24px 0 0; padding: 18px 18px 28px; display: flex; flex-direction: column; gap: 16px">
+<div style="width: 44px; height: 5px; border-radius: 3px; background: #D7DFD3; align-self: center"></div>
+<sc-if value="{{ask}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 6px; text-align: center">
+<div style="font-size: 16px; color: #475449">เพิ่งโทรหา กลุ่ม ASP บ้านทุ่งทอง</div>
+<h1 style="margin: 0; font-family: Mitr, sans-serif; font-weight: 600; font-size: 28px">ตกลงจ้างงานไหม?</h1>
+</div>
+<button type="button" class="big" onClick="{{yes}}" style="background: #1E5E3A; color: #fff">ตกลงจ้างแล้ว</button>
+<button type="button" class="big" onClick="{{later}}" style="background: #fff; color: #1E5E3A; border: 2px solid #1E5E3A">ยังไม่ตกลง / ไม่ได้คุย</button>
+<div style="font-size: 16px; color: #475449; text-align: center; line-height: 1.5">ตอบเพื่อให้ระบบบันทึกงาน จ้างซ้ำครั้งหน้าได้ และให้ดาว ASP ได้</div>
+</sc-if>
+<sc-if value="{{form}}" hint-placeholder-val="{{ false }}">
+<h1 style="margin: 0; font-family: Mitr, sans-serif; font-weight: 600; font-size: 24px">บันทึกงานที่ตกลง</h1>
+<div style="font-weight: 700">แปลงไหน</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<sc-for list="{{plots}}" as="p" hint-placeholder-count="2"><button type="button" class="{{p.cls}}" onClick="{{p.pick}}">{{p.label}}</button></sc-for>
+</div>
+<div style="font-weight: 700">งานอะไร</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap"><button type="button" class="pill sel">ไถดะ</button><button type="button" class="pill">ไถพรวน</button><button type="button" class="pill">ยกร่อง</button></div>
+<div style="font-weight: 700">วันไหน</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap"><button type="button" class="pill">พรุ่งนี้</button><button type="button" class="pill sel">ศ. 26 ธ.ค.</button><button type="button" class="pill">เลือกวัน</button></div>
+<a class="big" href="MyJobs.dc.html" style="background: #1E5E3A; color: #fff">บันทึก ส่งให้ ASP ยืนยัน</a>
+</sc-if>
+<sc-if value="{{done}}" hint-placeholder-val="{{ false }}">
+<h1 style="margin: 0; font-family: Mitr, sans-serif; font-weight: 600; font-size: 24px; text-align: center">ไม่เป็นไรครับ</h1>
+<div style="text-align: center; font-size: 17px; line-height: 1.5">ลองดู ASP รายอื่นที่ว่างใกล้แปลงคุณ</div>
+<a class="big" href="AspList.dc.html" style="background: #E8A317; color: #3B2A00">ดู ASP ว่างรายอื่น</a>
+<a class="big" href="Main.dc.html" style="background: #fff; color: #1E5E3A; border: 2px solid #1E5E3A">กลับหน้าแรก</a>
+</sc-if>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { step: 'ask', plot: 'a' }; }
+  renderVals() {
+    const s = this.state;
+    return {
+      ask: s.step === 'ask', form: s.step === 'form', done: s.step === 'no',
+      yes: () => this.setState({ step: 'form' }),
+      later: () => this.setState({ step: 'no' }),
+      plots: [{ id: 'a', label: 'หลังบ้าน 15.6 ไร่' }, { id: 'b', label: 'ริมคลอง 8 ไร่' }].map((p) => ({ label: p.label, cls: p.id === s.plot ? 'pill sel' : 'pill', pick: () => this.setState({ plot: p.id }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

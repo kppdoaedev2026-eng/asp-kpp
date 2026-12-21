@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>หน้าแรกเกษตรกร</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F1F4EE}
+*{box-sizing:border-box}
+.card{background:#fff;border:1px solid #D7DFD3;border-radius:16px;padding:16px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 14px;border-radius:12px;font:700 18px Sarabun,sans-serif;text-decoration:none;border:0;cursor:pointer}
+.call{background:#1E5E3A;color:#fff}
+.line{background:#fff;color:#154A2E;border:2px solid #06C755}
+.gold{background:#E8A317;color:#3B2A00}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:16px;font-weight:700}
+.free{background:#E1F0E4;color:#154A2E}
+.h2{margin:0;font-family:Mitr,sans-serif;font-weight:600;font-size:21px}
+.nav{display:flex;justify-content:space-around;background:#fff;border-top:1px solid #D7DFD3;padding:8px 0 14px;margin-top:auto}
+.nav a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:16px;color:#475449;text-decoration:none;min-width:72px;min-height:48px}
+.cat{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;background:#fff;border:1px solid #D7DFD3;border-radius:14px;text-decoration:none;color:#14241A;font-size:16px;font-weight:700;text-align:center;line-height:1.25;min-height:100px}
+.say{width:48px;height:48px;border-radius:12px;border:1px solid #7B8978;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+a{color:#1E5E3A}a:hover{color:#154A2E}
+.btn,.cat,.chip,button,a.card{transition:transform 120ms ease-out,background-color 200ms,border-color 200ms}
+.btn:active,.cat:active,button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid #1D5FD1;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1480px; display: flex; flex-direction: column; font-family: Sarabun, sans-serif; font-size: {{base}}px; color: #14241A; background: #F1F4EE">
+<header style="background: #154A2E; color: #fff; padding: 18px 16px 22px; border-radius: 0 0 24px 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+<div style="font-family: Mitr, sans-serif; font-weight: 600; font-size: 20px">ASP กำแพงเพชร</div>
+<button type="button" onClick="{{toggleBig}}" aria-pressed="{{bigStr}}" style="min-height: 44px; padding: 0 14px; border-radius: 999px; border: 2px solid #fff; background: {{bigBg}}; color: {{bigFg}}; font: 700 17px Sarabun, sans-serif; cursor: pointer">Aa ตัวใหญ่</button>
+</div>
+<h1 style="margin: 0; font-family: Mitr, sans-serif; font-weight: 500; font-size: 26px; line-height: 1.3">สวัสดีครับ คุณสมศักดิ์<br>วันนี้ต้องการจ้างงานอะไร?</h1>
+<label style="display: flex; align-items: center; gap: 10px; background: #fff; color: #475449; border-radius: 14px; padding: 0 14px; min-height: 54px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1E5E3A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+<input aria-label="ค้นหาบริการ" placeholder="ค้นหา เช่น ไถ, โดรนพ่นยา" style="border: 0; outline: 0; flex: 1; font: 18px Sarabun, sans-serif; color: #14241A; background: transparent; min-width: 0">
+</label>
+</header>
+
+<main style="padding: 18px 16px; display: flex; flex-direction: column; gap: 22px">
+<section style="display: flex; flex-direction: column; gap: 10px">
+<h2 class="h2">จ้างซ้ำ ASP ที่เคยใช้</h2>
+<div class="card" style="display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 14px">
+<div style="flex: 1; min-width: 0"><div style="font-weight: 700; font-size: 1.05em">ไถดะ · แปลงหลังบ้าน</div><div style="font-size: 16px; color: #475449">กลุ่ม ASP บ้านทุ่งทอง · ★ 5 · พ.ย. 2569</div></div>
+<a class="btn gold" href="RequestForm.dc.html" style="flex: none; padding: 0 16px">จ้างซ้ำ</a>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px">
+<h2 class="h2">ASP ว่างใกล้แปลงคุณ</h2>
+<a href="FarmerMap.dc.html" style="font-size: 17px; font-weight: 700">ดูแผนที่</a>
+</div>
+<div style="font-size: 16px; color: #3B2A00; background: #FBF0D2; border-radius: 10px; padding: 8px 12px">งานด่วน? กดโทรได้เลย ไม่ต้องรอเสนอราคา</div>
+<article class="card" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; gap: 10px; align-items: flex-start">
+<a href="AspProfile.dc.html" style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; text-decoration: none; color: #14241A">
+<div style="font-weight: 700; font-size: 1.1em">กลุ่ม ASP บ้านทุ่งทอง</div>
+<div style="font-size: 16px; color: #475449">ไถ · ยกร่อง · 3.2 กม. · ★ 4.8</div>
+<div style="font-size: 16px"><span class="chip free">ว่าง</span> ไถดะ 15 ไร่ รวม <b style="color: #154A2E">~4,800 บ.</b></div>
+</a>
+<button type="button" class="say" aria-label="อ่านออกเสียง"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1E5E3A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<a class="btn call" href="AfterCall.dc.html">โทร</a>
+<a class="btn line" href="AspProfile.dc.html">LINE</a>
+</div>
+</article>
+<article class="card" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; gap: 10px; align-items: flex-start">
+<a href="AspProfile.dc.html" style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; text-decoration: none; color: #14241A">
+<div style="font-weight: 700; font-size: 1.1em">สมพงษ์รับจ้างไถ</div>
+<div style="font-size: 16px; color: #475449">ไถดะ · ไถพรวน · 7.9 กม. · ★ 4.6</div>
+<div style="font-size: 16px"><span class="chip free">ว่าง</span> ไถดะ 15 ไร่ รวม <b style="color: #154A2E">~4,800 บ.</b></div>
+</a>
+<button type="button" class="say" aria-label="อ่านออกเสียง"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1E5E3A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<a class="btn call" href="AfterCall.dc.html">โทร</a>
+<a class="btn line" href="AspProfile.dc.html">LINE</a>
+</div>
+</article>
+<a href="AspList.dc.html" style="font-size: 17px; font-weight: 700; text-align: center">ดู ASP ทั้งหมด ›</a>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 10px">
+<h2 class="h2">บริการอื่น ๆ</h2>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<a class="cat" href="AspList.dc.html"><span style="width:48px;height:48px;border-radius:12px;background:#F6E6DA;display:grid;place-items:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8A4B22" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="17" r="3"/><circle cx="18" cy="18" r="2"/><path d="M4 14V8h7l2 6M11 8V5h4l3 6v7M13 14h3"/></svg></span>เตรียมดิน</a>
+<a class="cat" href="AspList.dc.html"><span style="width:48px;height:48px;border-radius:12px;background:#E2F1E2;display:grid;place-items:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2F7D32" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 10c0-3 2.5-5 6-5 0 3.5-2.5 5-6 5z"/></svg></span>ปลูก</a>
+<a class="cat" href="AspList.dc.html"><span style="width:48px;height:48px;border-radius:12px;background:#DCF1EE;display:grid;place-items:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8l-1 3c3 2 4 5 4 8a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5c0-3 1-6 4-8z"/></svg></span>ใส่ปุ๋ย</a>
+<a class="cat" href="AspList.dc.html"><span style="width:48px;height:48px;border-radius:12px;background:#E2EBFB;display:grid;place-items:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1D5FD1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><path d="M7 7l3 3h4l3-3M10 10v3h4v-3M9 18l1-3M15 18l-1-3"/></svg></span>โดรน</a>
+<a class="cat" href="AspList.dc.html"><span style="width:48px;height:48px;border-radius:12px;background:#FAEFD3;display:grid;place-items:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#9A6400" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22V8M12 8c-2-1-3-3-3-5 2 1 3 3 3 5zM12 8c2-1 3-3 3-5-2 1-3 3-3 5zM12 13c-2-1-4-2-5-4 2 0 4 1 5 4zM12 13c2-1 4-2 5-4-2 0-4 1-5 4zM12 18c-2-1-4-2-5-4 2 0 4 1 5 4zM12 18c2-1 4-2 5-4-2 0-4 1-5 4z"/></svg></span>เก็บเกี่ยว</a>
+<a class="cat" href="AspList.dc.html"><span style="width:48px;height:48px;border-radius:12px;background:#FBE5DA;display:grid;place-items:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#B53D0B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h11v10H2zM13 10h4l4 4v2h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span>ขนส่ง</a>
+<a class="cat" href="AspList.dc.html"><span style="width:48px;height:48px;border-radius:12px;background:#ECF1D8;display:grid;place-items:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#56691A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c0-8 6-13 15-14-1 9-6 15-14 15M5 19l7-7"/></svg></span>เศษซาก</a>
+<a class="cat" href="AspList.dc.html"><span style="width:48px;height:48px;border-radius:12px;background:#EFE7F8;display:grid;place-items:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#7A4BB0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 15h9"/></svg></span>ตรวจดิน</a>
+</div>
+</section>
+</main>
+
+<nav class="nav" aria-label="เมนูหลัก">
+<a href="Main.dc.html" style="color: #1E5E3A; font-weight: 700"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>หน้าแรก</a>
+<a href="PlotList.dc.html"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13"/></svg>แปลงของฉัน</a>
+<a href="MyJobs.dc.html"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg>งานของฉัน</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1480}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { big: false }; }
+  renderVals() {
+    const b = this.state.big;
+    return {
+      base: b ? 20 : 17,
+      bigStr: b ? 'true' : 'false',
+      bigBg: b ? '#FFFFFF' : 'transparent',
+      bigFg: b ? '#154A2E' : '#FFFFFF',
+      toggleBig: () => this.setState({ big: !b })
+    };
+  }
+}
+</script>
+</body>
+</html>

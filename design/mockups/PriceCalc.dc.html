@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>คำนวณค่าจ้าง</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F1F4EE}
+*{box-sizing:border-box}
+.card{background:#fff;border:1px solid #D7DFD3;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.lbl{font-family:Mitr,sans-serif;font-weight:500;font-size:18px}
+.st{width:44px;height:44px;border-radius:10px;border:2px solid #1E5E3A;background:#fff;color:#1E5E3A;font:700 20px Sarabun,sans-serif;cursor:pointer;flex:none}
+.unit{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1}
+.val{font-family:Mitr,sans-serif;font-weight:600;font-size:24px}
+.pill{min-height:44px;padding:0 14px;border-radius:12px;border:2px solid #7B8978;background:#fff;font:600 16px Sarabun,sans-serif;color:#14241A;cursor:pointer}
+.sel{border-color:#1E5E3A;background:#E1F0E4;color:#154A2E}
+.ln{display:flex;justify-content:space-between;gap:12px;font-size:16px;padding:6px 0}
+a{color:#1E5E3A}a:hover{color:#154A2E}
+.btn,.cat,.chip,button,a.card{transition:transform 120ms ease-out,background-color 200ms,border-color 200ms}
+.btn:active,.cat:active,button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid #1D5FD1;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1000px; display: flex; flex-direction: column; font-family: Sarabun, sans-serif; font-size: 17px; color: #14241A; background: #F1F4EE">
+<header style="background: #fff; border-bottom: 1px solid #D7DFD3; padding: 12px 16px; display: flex; align-items: center; gap: 8px">
+<a href="AreaMeasure.dc.html" aria-label="กลับ" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #14241A"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+<div><h1 style="margin: 0; font-family: Mitr, sans-serif; font-weight: 600; font-size: 22px">คำนวณค่าจ้าง</h1><div style="font-size: 16px; color: #475449">งานคุณสมศักดิ์ · ต.คลองขลุง</div></div>
+</header>
+
+<main style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<section class="card">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="lbl">1. พื้นที่</span><a href="AreaMeasure.dc.html" style="font-size: 16px; font-weight: 700">วัดจากแผนที่ ›</a></div>
+<div style="display: flex; gap: 8px">
+<div class="unit"><span style="font-size: 16px; color: #475449">ไร่</span><span class="val">{{rai}}</span><div style="display: flex; gap: 6px"><button type="button" class="st" aria-label="ลดไร่" onClick="{{raiDn}}">−</button><button type="button" class="st" aria-label="เพิ่มไร่" onClick="{{raiUp}}">+</button></div></div>
+<div class="unit"><span style="font-size: 16px; color: #475449">งาน</span><span class="val">{{ngan}}</span><div style="display: flex; gap: 6px"><button type="button" class="st" aria-label="ลดงาน" onClick="{{nganDn}}">−</button><button type="button" class="st" aria-label="เพิ่มงาน" onClick="{{nganUp}}">+</button></div></div>
+<div class="unit"><span style="font-size: 16px; color: #475449">ตร.วา</span><span class="val">{{wa}}</span><div style="display: flex; gap: 6px"><button type="button" class="st" aria-label="ลด 10 ตารางวา" onClick="{{waDn}}">−</button><button type="button" class="st" aria-label="เพิ่ม 10 ตารางวา" onClick="{{waUp}}">+</button></div></div>
+</div>
+<div style="font-size: 16px; color: #475449; text-align: center">= {{raiDec}} ไร่</div>
+</section>
+
+<section class="card">
+<span class="lbl">2. บริการและราคาต่อไร่</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{svcs}}" as="s" hint-placeholder-count="4">
+<button type="button" class="{{s.cls}}" onClick="{{s.pick}}">{{s.label}}</button>
+</sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 12px">
+<button type="button" class="st" aria-label="ลดราคา 10 บาท" onClick="{{rateDn}}">−</button>
+<div style="flex: 1; text-align: center"><span class="val">{{rate}}</span> <span style="font-size: 16px; color: #475449">บาท/ไร่</span></div>
+<button type="button" class="st" aria-label="เพิ่มราคา 10 บาท" onClick="{{rateUp}}">+</button>
+</div>
+</section>
+
+<section class="card">
+<span class="lbl">3. ค่าขนย้ายเครื่องจักร</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{fees}}" as="f" hint-placeholder-count="3">
+<button type="button" class="{{f.cls}}" onClick="{{f.pick}}">{{f.label}}</button>
+</sc-for>
+</div>
+<div style="font-size: 16px; color: #475449">ระบบเลือกให้ตามเรทของคุณ: แปลงห่าง 3.2 กม. = ฟรี เปลี่ยนเองได้<br><a href="AspPricing.dc.html" style="font-weight: 700">ตั้งเรทค่าเคลื่อนย้าย</a></div>
+</section>
+
+<section style="background: #154A2E; color: #fff; border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 2px">
+<div class="ln"><span>{{raiDec}} ไร่ × {{rate}} บาท</span><b>{{base}}</b></div>
+<div class="ln"><span>ค่าขนย้าย</span><b>{{feeText}}</b></div>
+<sc-if value="{{minApplied}}" hint-placeholder-val="{{ false }}"><div class="ln" style="color: #F2D38A"><span>ใช้ค่าจ้างขั้นต่ำ</span><b>1,500</b></div></sc-if>
+<div style="height: 1px; background: rgba(255,255,255,0.25); margin: 6px 0"></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 17px">รวมทั้งแปลง</span><span style="font-family: Mitr, sans-serif; font-weight: 600; font-size: 34px; color: #E8A317">{{total}} ฿</span></div>
+</section>
+
+<a href="RequestDetail.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 56px; border-radius: 14px; background: #1E5E3A; color: #fff; font: 700 18px Sarabun, sans-serif; text-decoration: none">ใช้ราคานี้เสนอเกษตรกร</a>
+<button type="button" style="min-height: 52px; border-radius: 14px; background: #fff; color: #154A2E; border: 2px solid #06C755; font: 700 17px Sarabun, sans-serif; cursor: pointer">ส่งใบเสนอราคาทาง LINE</button>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { rai: 15, ngan: 2, wa: 40, svc: 'plow', rate: 320, fee: 0 }; }
+  renderVals() {
+    const s = this.state;
+    const set = (o) => this.setState(o);
+    const svcList = [{ id: 'plow', label: 'ไถดะ', rate: 320 }, { id: 'harrow', label: 'ไถพรวน', rate: 280 }, { id: 'ridge', label: 'ยกร่อง', rate: 380 }, { id: 'plant', label: 'ปลูก', rate: 430 }];
+    const raiDec = s.rai + s.ngan / 4 + s.wa / 400;
+    const base = Math.round(raiDec * s.rate);
+    const sum = base + s.fee;
+    const total = Math.max(sum, 1500);
+    const fmt = (n) => n.toLocaleString('th-TH');
+    return {
+      rai: s.rai, ngan: s.ngan, wa: s.wa, rate: s.rate,
+      raiDec: raiDec.toFixed(2),
+      raiUp: () => set({ rai: s.rai + 1 }), raiDn: () => set({ rai: Math.max(0, s.rai - 1) }),
+      nganUp: () => set({ ngan: (s.ngan + 1) % 4 }), nganDn: () => set({ ngan: (s.ngan + 3) % 4 }),
+      waUp: () => set({ wa: Math.min(90, s.wa + 10) }), waDn: () => set({ wa: Math.max(0, s.wa - 10) }),
+      rateUp: () => set({ rate: s.rate + 10 }), rateDn: () => set({ rate: Math.max(10, s.rate - 10) }),
+      svcs: svcList.map((v) => ({ label: v.label, cls: v.id === s.svc ? 'pill sel' : 'pill', pick: () => set({ svc: v.id, rate: v.rate }) })),
+      fees: [0, 300, 500].map((f) => ({ label: f === 0 ? 'ฟรี (ใกล้)' : fmt(f) + ' บาท', cls: f === s.fee ? 'pill sel' : 'pill', pick: () => set({ fee: f }) })),
+      base: fmt(base), feeText: s.fee === 0 ? 'ฟรี' : fmt(s.fee),
+      minApplied: sum < 1500,
+      total: fmt(total)
+    };
+  }
+}
+</script>
+</body>
+</html>

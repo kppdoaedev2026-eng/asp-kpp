@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>แผนที่ภาพรวม ASP จังหวัดกำแพงเพชร</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F1F4EE}
+*{box-sizing:border-box}
+.card{background:#fff;border:1px solid #D7DFD3;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.h2{margin:0;font-family:Mitr,sans-serif;font-weight:600;font-size:18px}
+.tg{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #D7DFD3;background:#fff;font:600 16px Sarabun,sans-serif;color:#14241A;cursor:pointer;text-align:left}
+.box{width:20px;height:20px;border-radius:5px;border:2px solid #1E5E3A;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;flex:none}
+.pill{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid #7B8978;background:#fff;font:600 16px Sarabun,sans-serif;color:#14241A;cursor:pointer}
+.on{background:#1E5E3A;border-color:#1E5E3A;color:#fff}
+.dot{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(20,36,26,0.30)}
+.lg{display:flex;align-items:center;gap:8px;font-size:16px}
+a{color:#1E5E3A}a:hover{color:#154A2E}
+.btn,.cat,.chip,button,a.card{transition:transform 120ms ease-out,background-color 200ms,border-color 200ms}
+.btn:active,.cat:active,button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid #1D5FD1;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 1110px; font-family: Sarabun, sans-serif; font-size: 16px; color: #14241A; background: #F1F4EE">
+<header style="background: #154A2E; color: #fff">
+<div style="max-width: 1280px; margin: 0 auto; padding: 18px 32px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<div>
+<div style="font-size: 16px; opacity: 0.9">สำนักงานเกษตรจังหวัดกำแพงเพชร</div>
+<h1 style="margin: 0; font-family: Mitr, sans-serif; font-weight: 600; font-size: 26px">แผนที่ภาพรวมผู้ให้บริการ (ASP)</h1>
+</div>
+<nav style="display: flex; gap: 6px; background: rgba(255,255,255,0.12); border-radius: 12px; padding: 4px">
+<a href="Dashboard.dc.html" style="display: flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 9px; color: #fff; font-weight: 600; text-decoration: none">แดชบอร์ด</a>
+<span style="display: flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 9px; background: #fff; color: #154A2E; font-weight: 700">แผนที่</span>
+</nav>
+</div>
+</header>
+
+<main style="max-width: 1280px; margin: 0 auto; padding: 24px 32px 40px; display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<section class="card" style="flex: 999 1 640px; min-width: 0">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline">
+<h2 class="h2">ASP 46 ราย ใน 11 อำเภอ</h2>
+<span style="font-size: 16px; color: #475449">ผังจำลองเพื่อการออกแบบ ไม่ใช่ขอบเขตอำเภอจริง</span>
+</div>
+<div style="overflow-x: auto">
+<div style="position: relative; width: 600px; height: 680px; margin: 0 auto">
+<svg width="600" height="680" viewBox="0 0 600 680" role="img" aria-label="แผนที่จำลองอำเภอในจังหวัดกำแพงเพชร ระบายสีตามความต้องการบริการ" style="position: absolute; inset: 0">
+<g stroke="#fff" stroke-width="3" stroke-linejoin="round">
+<polygon points="90,40 300,20 260,170 200,300 30,280 50,140" fill="{{f.kl}}"/>
+<polygon points="300,20 470,60 400,190 260,170" fill="{{f.ks}}"/>
+<polygon points="470,60 560,180 540,330 450,320 400,190" fill="{{f.pk}}"/>
+<polygon points="260,170 400,190 330,310 200,300" fill="{{f.mu}}"/>
+<polygon points="400,190 450,320 330,310" fill="{{f.lk}}"/>
+<polygon points="30,280 200,300 170,430 60,430" fill="{{f.sn}}"/>
+<polygon points="330,310 450,320 430,470 310,440" fill="{{f.st}}"/>
+<polygon points="450,320 540,330 580,450 430,470" fill="{{f.bs}}"/>
+<polygon points="60,430 170,430 250,540 120,560" fill="{{f.ps}}"/>
+<polygon points="200,300 330,310 310,440 170,430" fill="{{f.kk}}"/>
+<polygon points="170,430 310,440 430,470 580,450 520,600 380,660 230,640 120,560 250,540" fill="{{f.kn}}"/>
+</g>
+<g style="opacity: {{gapOp}}" fill="#9B1C1C" fill-opacity="0.08" stroke="#9B1C1C" stroke-width="2" stroke-dasharray="6 5">
+<circle cx="405" cy="420" r="38"/><circle cx="520" cy="360" r="32"/><circle cx="420" cy="95" r="34"/>
+</g>
+<g font-family="Sarabun, sans-serif" font-size="14" font-weight="700" text-anchor="middle" fill="#14241A">
+<text x="140" y="160">คลองลาน</text><text x="345" y="158">โกสัมพีนคร</text><text x="490" y="250">พรานกระต่าย</text><text x="300" y="232">เมืองกำแพงเพชร</text>
+<text x="390" y="302" font-size="12">ลานกระบือ</text><text x="110" y="355">ไทรงาม</text><text x="372" y="374">ทรายทองวัฒนา</text><text x="508" y="447">บึงสามัคคี</text>
+<text x="150" y="505">ปางศิลาทอง</text><text x="252" y="378" fill="{{kkInk}}">คลองขลุง</text><text x="380" y="580" fill="{{knInk}}">ขาณุวรลักษบุรี</text>
+</g>
+</svg>
+<sc-for list="{{dots}}" as="d" hint-placeholder-count="20">
+<span class="dot" style="left: {{d.x}}px; top: {{d.y}}px; background: {{d.c}}"></span>
+</sc-for>
+</div>
+</div>
+</section>
+
+<aside style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<section class="card">
+<h2 class="h2">ชั้นข้อมูล</h2>
+<sc-for list="{{layers}}" as="l" hint-placeholder-count="3">
+<button type="button" class="tg" aria-pressed="{{l.pressed}}" onClick="{{l.pick}}"><span class="box" style="background: {{l.bg}}">✓</span>{{l.label}}</button>
+</sc-for>
+<div style="font-weight: 700; font-size: 16px; margin-top: 4px">หมวดบริการ</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{cats}}" as="c" hint-placeholder-count="4">
+<button type="button" class="{{c.cls}}" onClick="{{c.pick}}">{{c.label}}</button>
+</sc-for>
+</div>
+</section>
+
+<section class="card">
+<h2 class="h2">คำอธิบายสัญลักษณ์</h2>
+<div style="font-size: 16px; color: #475449">การติดต่อขอบริการ ธ.ค. 2569 (ครั้ง)</div>
+<div style="display: flex; height: 14px; border-radius: 4px; overflow: hidden"><span style="flex: 1; background: #E1F0E4"></span><span style="flex: 1; background: #B7D9BF"></span><span style="flex: 1; background: #6FAE81"></span><span style="flex: 1; background: #2E6B45"></span></div>
+<div style="display: flex; justify-content: space-between; font-size: 13px; color: #475449"><span>&lt; 60</span><span>60–119</span><span>120–199</span><span>≥ 200</span></div>
+<div class="lg"><span style="width: 14px; height: 14px; border-radius: 50%; background: #1E5E3A"></span>เตรียมดิน · ปลูก</div>
+<div class="lg"><span style="width: 14px; height: 14px; border-radius: 50%; background: #1D5FD1"></span>โดรนพ่นยา</div>
+<div class="lg"><span style="width: 14px; height: 14px; border-radius: 50%; background: #9A6400"></span>เก็บเกี่ยว · ขนส่ง</div>
+<div class="lg"><span style="width: 14px; height: 14px; border-radius: 50%; background: #7A4BB0"></span>เศษซาก · อื่น ๆ</div>
+<div class="lg"><span style="width: 16px; height: 16px; border-radius: 50%; border: 2px dashed #9B1C1C"></span>ไม่มี ASP ในรัศมี 10 กม.</div>
+</section>
+
+<section class="card">
+<h2 class="h2">พื้นที่ควรส่งเสริม ASP เพิ่ม</h2>
+<div style="font-size: 16px; line-height: 1.5; padding-bottom: 8px; border-bottom: 1px solid #E9EEE5"><b>ทรายทองวัฒนา ฝั่งตะวันออก</b><br><span style="color: #475449">ขาดเตรียมดิน · ASP ใกล้สุด 14 กม.</span></div>
+<div style="font-size: 16px; line-height: 1.5; padding-bottom: 8px; border-bottom: 1px solid #E9EEE5"><b>บึงสามัคคี ฝั่งเหนือ</b><br><span style="color: #475449">ขาดโดรนพ่นยา · ASP ใกล้สุด 12 กม.</span></div>
+<div style="font-size: 16px; line-height: 1.5"><b>โกสัมพีนคร ฝั่งตะวันออก</b><br><span style="color: #475449">ขาดเก็บเกี่ยว · ASP ใกล้สุด 11 กม.</span></div>
+<div style="font-size: 13px; color: #475449">ตัวอย่างข้อมูล</div>
+</section>
+</aside>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1110}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { demand: true, asp: true, gap: true, cat: 'all' }; }
+  renderVals() {
+    const s = this.state;
+    const bins = ['#E1F0E4', '#B7D9BF', '#6FAE81', '#2E6B45'];
+    const bin = (n) => (n >= 200 ? 3 : n >= 120 ? 2 : n >= 60 ? 1 : 0);
+    const d = [
+      { id: 'kl', n: 72, asp: 3, cx: 120, cy: 200, r: 34 }, { id: 'ks', n: 36, asp: 3, cx: 345, cy: 70, r: 26 },
+      { id: 'pk', n: 142, asp: 4, cx: 480, cy: 190, r: 32 }, { id: 'mu', n: 158, asp: 6, cx: 300, cy: 252, r: 34 },
+      { id: 'lk', n: 84, asp: 3, cx: 400, cy: 232, r: 14 }, { id: 'sn', n: 96, asp: 4, cx: 110, cy: 380, r: 30 },
+      { id: 'st', n: 43, asp: 2, cx: 350, cy: 410, r: 22 }, { id: 'bs', n: 58, asp: 3, cx: 500, cy: 380, r: 20 },
+      { id: 'ps', n: 118, asp: 3, cx: 150, cy: 440, r: 22 }, { id: 'kk', n: 246, asp: 8, cx: 252, cy: 318, r: 34 },
+      { id: 'kn', n: 231, asp: 7, cx: 370, cy: 505, r: 44 }
+    ];
+    const f = {};
+    d.forEach((x) => { f[x.id] = s.demand ? bins[bin(x.n)] : '#E9EEE5'; });
+    const cats = [{ id: 'prep', c: '#1E5E3A' }, { id: 'drone', c: '#1D5FD1' }, { id: 'harv', c: '#9A6400' }, { id: 'prep', c: '#1E5E3A' }, { id: 'other', c: '#7A4BB0' }];
+    const dots = [];
+    if (s.asp) {
+      d.forEach((x, k) => {
+        for (let i = 0; i < x.asp; i++) {
+          const cat = cats[(i + k) % cats.length];
+          if (s.cat !== 'all' && cat.id !== s.cat) continue;
+          const a = (i / x.asp) * Math.PI * 2 + k * 0.7;
+          const rr = x.r * (i % 2 ? 0.75 : 1);
+          dots.push({ x: Math.round(x.cx + Math.cos(a) * rr), y: Math.round(x.cy + 14 + Math.sin(a) * rr * 0.8), c: cat.c });
+        }
+      });
+    }
+    const lay = [{ k: 'demand', label: 'ความต้องการบริการรายอำเภอ' }, { k: 'asp', label: 'ตำแหน่ง ASP' }, { k: 'gap', label: 'พื้นที่ไม่มี ASP ใกล้' }];
+    return {
+      f,
+      kkInk: s.demand ? '#FFFFFF' : '#14241A',
+      knInk: s.demand ? '#FFFFFF' : '#14241A',
+      gapOp: s.gap ? 1 : 0,
+      dots,
+      layers: lay.map((l) => ({ label: l.label, pressed: s[l.k] ? 'true' : 'false', bg: s[l.k] ? '#1E5E3A' : '#FFFFFF', pick: () => this.setState({ [l.k]: !s[l.k] }) })),
+      cats: [{ id: 'all', label: 'ทั้งหมด' }, { id: 'prep', label: 'เตรียมดิน' }, { id: 'drone', label: 'โดรน' }, { id: 'harv', label: 'เก็บเกี่ยว' }].map((c) => ({ label: c.label, cls: c.id === s.cat ? 'pill on' : 'pill', pick: () => this.setState({ cat: c.id }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

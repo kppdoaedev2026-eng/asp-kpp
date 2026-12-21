@@ -1,0 +1,17 @@
+# ความลับ – ห้ามขึ้น git
+.env
+.env.*
+.clasprc.json
+.dev.vars
+*.secret
+secrets/
+# ข้อมูลจริงของเกษตรกร
+data/real/
+*.xlsx
+*.csv
+!design/**/*.csv
+# เครื่องมือ
+node_modules/
+.wrangler/
+.DS_Store
+Thumbs.db

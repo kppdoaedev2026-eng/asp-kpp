@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>เปลี่ยนพืชในแปลง</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F1F4EE}
+*{box-sizing:border-box}
+.lbl{font-family:Mitr,sans-serif;font-weight:500;font-size:18px;margin:0}
+.pill{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 16px;border-radius:999px;border:2px solid #7B8978;background:#fff;font:600 17px Sarabun,sans-serif;color:#14241A;cursor:pointer}
+.sel{border-color:#1E5E3A;background:#E1F0E4;color:#154A2E}
+.field{min-height:52px;border-radius:12px;border:1px solid #7B8978;background:#fff;padding:0 14px;font:17px Sarabun,sans-serif;color:#14241A;display:flex;align-items:center;justify-content:space-between;width:100%}
+.hist{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid #D7DFD3;font-size:16px}
+a{color:#1E5E3A}
+button{transition:transform 120ms ease-out,background-color 200ms,border-color 200ms}
+button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid #1D5FD1;outline-offset:2px}
+@media (prefers-reduced-motion: no-preference){.sheet{animation:up 280ms cubic-bezier(.2,.8,.2,1)}}
+@keyframes up{from{transform:translateY(40px)}to{transform:none}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1180px; display: flex; flex-direction: column; font-family: Sarabun, sans-serif; font-size: 17px; color: #14241A; background: rgba(20,36,26,0.45)">
+<div style="height: 64px"></div>
+<section class="sheet" style="flex: 1; background: #F1F4EE; border-radius: 24px 24px 0 0; box-shadow: 0 -8px 24px rgba(20,36,26,0.14); padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="width: 44px; height: 5px; border-radius: 3px; background: #7B8978; margin: 0 auto"></div>
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px">
+<div><h1 style="margin: 0; font-family: Mitr, sans-serif; font-weight: 600; font-size: 24px">เปลี่ยนพืชในแปลง</h1>
+<div style="font-size: 16px; color: #475449">แปลงริมคลอง 8 ไร่ ต.วังแขม</div></div>
+<a href="PlotList.dc.html" aria-label="ปิด" style="width: 44px; height: 44px; display: grid; place-items: center; color: #14241A"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+</div>
+
+<div style="background: #fff; border: 1px solid #D7DFD3; border-radius: 16px; padding: 12px 14px; font-size: 16px; color: #475449">รอบที่บันทึกไว้: <b style="color: #14241A">อ้อย</b> ปลูก ธ.ค. 68 คาดว่าตัด พ.ย. 69</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h2 class="lbl">ตอนนี้ปลูกอะไร</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{crops}}" as="c" hint-placeholder-count="6"><button type="button" class="{{c.cls}}" onClick="{{c.pick}}">{{c.label}}</button></sc-for>
+</div>
+<sc-if value="{{isSame}}" hint-placeholder-val="{{ false }}"><div style="font-size: 16px; color: #475449">พืชเดิม ระบบจะเลื่อนวันคาดว่าจะเก็บเกี่ยวให้ใหม่</div></sc-if>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+<label style="display: flex; flex-direction: column; gap: 6px"><span class="lbl" style="font-size: 17px">เดือนที่ปลูก</span><span class="field"><b>ธ.ค. 2569</b><span style="color: #475449">▾</span></span></label>
+<label style="display: flex; flex-direction: column; gap: 6px"><span class="lbl" style="font-size: 17px">พันธุ์ (ถ้ารู้)</span><span class="field" style="color: #475449">{{variety}}</span></label>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h2 class="lbl">ปลูกเต็มแปลงไหม</h2>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
+<button type="button" class="{{wholeCls}}" onClick="{{setWhole}}">ทั้งแปลง 8 ไร่</button>
+<button type="button" class="{{partCls}}" onClick="{{setPart}}">บางส่วน</button>
+</div>
+<sc-if value="{{isPart}}" hint-placeholder-val="{{ false }}">
+<div style="background: #fff; border: 1px solid #D7DFD3; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span>พื้นที่ที่ปลูก {{cropName}}</span><b style="font: 600 22px Mitr, sans-serif; color: #1E5E3A">5 ไร่</b></div>
+<div style="font-size: 16px; color: #475449">อีก 3 ไร่ที่เหลือ เพิ่มเป็นพืชที่สองได้หลังบันทึก ASP จะเห็นแยกเป็น 2 ส่วนในแปลงเดียว</div>
+</div>
+</sc-if>
+</div>
+
+<div style="background: #FBF0D2; border: 2px solid #E8A317; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px">
+<b style="color: #3B2A00">มีคำขอจ้างของแปลงนี้ 1 งาน</b>
+<div style="font-size: 16px; color: #3B2A00; line-height: 1.5">ตัดอ้อย กับ สหกรณ์รถตัดวังแขม ASP เสนอราคาแล้ว ถ้าเปลี่ยนพืช งานนี้จะกลับไปรอเสนอราคาใหม่ และ ASP ได้รับแจ้งทาง LINE</div>
+</div>
+
+<button type="button" style="min-height: 58px; border-radius: 14px; border: 0; background: #1E5E3A; color: #fff; font: 700 20px Sarabun, sans-serif; cursor: pointer">บันทึก ปลูก{{cropName}}</button>
+
+<div style="display: flex; flex-direction: column">
+<h2 class="lbl" style="font-size: 17px; margin-bottom: 4px">ประวัติการปลูกแปลงนี้</h2>
+<div class="hist"><span>อ้อย</span><span style="color: #475449">ธ.ค. 68 – ตอนนี้</span></div>
+<div class="hist"><span>ข้าวโพดเลี้ยงสัตว์</span><span style="color: #475449">ก.ค. – พ.ย. 68</span></div>
+<div class="hist"><span>มันสำปะหลัง</span><span style="color: #475449">พ.ค. 67 – เม.ย. 68</span></div>
+<div style="font-size: 16px; color: #475449; margin-top: 6px">ประวัติไม่ถูกลบ ใช้ดูงานเก่าและช่วยเจ้าหน้าที่ดูภาพรวมการปลูกสลับรายอำเภอ</div>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { crop: 'ข้าวโพด', part: false }; }
+  renderVals() {
+    const s = this.state;
+    const list = ['มันสำปะหลัง', 'ข้าวโพด', 'ข้าว', 'อ้อย', 'ถั่ว', 'พืชอื่น'];
+    const variety = { 'มันสำปะหลัง': 'เช่น ระยอง 72', 'ข้าวโพด': 'เช่น นครสวรรค์ 3', 'ข้าว': 'เช่น กข 79', 'อ้อย': 'เช่น ขอนแก่น 3' }[s.crop] || 'ไม่ระบุ';
+    return {
+      crops: list.map((x) => ({ label: x, cls: x === s.crop ? 'pill sel' : 'pill', pick: () => this.setState({ crop: x }) })),
+      cropName: s.crop, isSame: s.crop === 'อ้อย', variety,
+      isPart: s.part, wholeCls: s.part ? 'pill' : 'pill sel', partCls: s.part ? 'pill sel' : 'pill',
+      setWhole: () => this.setState({ part: false }), setPart: () => this.setState({ part: true })
+    };
+  }
+}
+</script>
+</body>
+</html>

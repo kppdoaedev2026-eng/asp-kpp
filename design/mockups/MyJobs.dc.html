@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>งานของฉัน</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F1F4EE}
+*{box-sizing:border-box}
+.card{background:#fff;border:1px solid #D7DFD3;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 14px;border-radius:12px;font:600 17px Sarabun,sans-serif;text-decoration:none;border:0;cursor:pointer}
+.call{background:#1E5E3A;color:#fff}
+.out{background:#fff;color:#1E5E3A;border:2px solid #1E5E3A}
+.chip{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:16px;font-weight:700}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.nav{display:flex;justify-content:space-around;background:#fff;border-top:1px solid #D7DFD3;padding:8px 0 14px;margin-top:auto}
+.nav a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:16px;color:#475449;text-decoration:none;min-width:72px;min-height:44px}
+a{color:#1E5E3A}a:hover{color:#154A2E}
+.btn,.cat,.chip,button,a.card{transition:transform 120ms ease-out,background-color 200ms,border-color 200ms}
+.btn:active,.cat:active,button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid #1D5FD1;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1240px; display: flex; flex-direction: column; font-family: Sarabun, sans-serif; font-size: 17px; color: #14241A; background: #F1F4EE">
+<header style="background: #fff; border-bottom: 1px solid #D7DFD3; padding: 16px 16px 0; display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; font-family: Mitr, sans-serif; font-weight: 600; font-size: 24px">งานของฉัน</h1>
+<div style="display: flex; gap: 24px; font-weight: 700; font-size: 16px">
+<div style="padding: 10px 0; border-bottom: 3px solid #1E5E3A; color: #1E5E3A">กำลังดำเนินการ (2)</div>
+<div style="padding: 10px 0; color: #475449">เสร็จแล้ว (5)</div>
+</div>
+</header>
+
+<main style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<article class="card" style="border: 2px solid #E8A317">
+<div style="display: flex; justify-content: space-between; align-items: start; gap: 8px">
+<div>
+<div style="font-weight: 700; font-size: 18px">ไถดะ · แปลงหลังบ้าน</div>
+<div style="font-size: 16px; color: #475449">กลุ่ม ASP บ้านทุ่งทอง · 26 ธ.ค.</div>
+</div>
+<span class="chip" style="background: #FBF0D2; color: #3B2A00">รอคุณยืนยัน</span>
+</div>
+<div style="display: flex; align-items: center; gap: 6px">
+<span class="dot" style="background: #1E5E3A"></span><span style="flex: 1; height: 3px; background: #1E5E3A"></span>
+<span class="dot" style="background: #1E5E3A"></span><span style="flex: 1; height: 3px; background: #D7DFD3"></span>
+<span class="dot" style="background: #E8A317; box-shadow: 0 0 0 4px #FBF0D2"></span><span style="flex: 1; height: 3px; background: #D7DFD3"></span>
+<span class="dot" style="background: #D7DFD3"></span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); font-size: 16px; line-height: 1.25; color: #475449; margin-top: -6px"><span>ส่งคำขอ</span><span style="text-align: center">เสนอราคา</span><span style="text-align: center; color: #3B2A00; font-weight: 700">ยืนยัน</span><span style="text-align: right">เสร็จ</span></div>
+<div style="background: #F1F4EE; border-radius: 12px; padding: 12px; display: flex; justify-content: space-between; align-items: center">
+<div style="font-size: 16px; color: #475449">ASP เสนอราคา<br><span style="font-size: 16px">320 บาท × 15.6 ไร่ · ค่าเคลื่อนย้ายฟรี</span></div>
+<div style="font-family: Mitr, sans-serif; font-weight: 600; font-size: 26px; color: #1E5E3A; white-space: nowrap">4,992 ฿</div>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; background: #E1F0E4; border-radius: 12px; padding: 10px 12px; font-size: 16px; color: #154A2E"><span style="flex: 1">ASP วัดพื้นที่ได้ 15 ไร่ 2 งาน 40 ตร.วา ตรงกับแปลงหลังบ้าน</span><span style="font-weight: 700">✓ ตรงกัน</span></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<a class="btn out" href="tel:0800000000">โทรคุยก่อน</a>
+<button type="button" class="btn call">ยืนยันจ้าง</button>
+</div>
+</article>
+
+<article class="card">
+<div style="display: flex; justify-content: space-between; align-items: start; gap: 8px">
+<div>
+<div style="font-weight: 700; font-size: 18px">โดรนพ่นยา 20 ไร่</div>
+<div style="font-size: 16px; color: #475449">วิชัยโดรนเกษตร · 22 ธ.ค. 07:00 น.</div>
+</div>
+<span class="chip" style="background: #E1F0E4; color: #154A2E; white-space: nowrap; flex: none">นัดหมายแล้ว</span>
+</div>
+<div style="font-size: 16px; color: #475449">ตกลงทางโทรศัพท์ · ASP บันทึกงานให้แล้ว</div>
+<a class="btn out" href="tel:0800000000">โทรหา ASP</a>
+</article>
+
+<article class="card" style="background: #F7F9F5">
+<div style="display: flex; justify-content: space-between; align-items: start; gap: 8px">
+<div>
+<div style="font-weight: 700; font-size: 18px">รถเกี่ยวข้าวโพด 12 ไร่</div>
+<div style="font-size: 16px; color: #475449">สมพงษ์รับจ้างไถ · เสร็จ 14 ธ.ค.</div>
+</div>
+<span class="chip" style="background: #ECECEC; color: #3D3D3D">เสร็จแล้ว</span>
+</div>
+<div style="font-weight: 700; font-size: 17px">ให้คะแนนงานนี้</div>
+<div style="display: flex; gap: 6px">
+<sc-for list="{{stars}}" as="st" hint-placeholder-count="5">
+<button type="button" aria-label="{{st.label}}" onClick="{{st.pick}}" style="width: 52px; height: 52px; border: 0; background: transparent; padding: 0; cursor: pointer"><svg width="44" height="44" viewBox="0 0 24 24" fill="{{st.fill}}" stroke="#9A6400" stroke-width="1.2" aria-hidden="true"><path d="M12 2l3 6.9 7.5.7-5.7 5 1.7 7.4L12 18.3 5.5 22l1.7-7.4L1.5 9.6 9 8.9z"/></svg></button>
+</sc-for>
+</div>
+<div style="font-size: 16px; color: #475449">{{ratingText}}</div>
+<div style="display: flex; justify-content: space-between; font-size: 16px; background: #F1F4EE; border-radius: 10px; padding: 8px 12px"><span>ค่าจ้าง 3,840 บาท</span><b style="color: #154A2E">จ่ายแล้ว</b></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<a class="btn" href="RequestForm.dc.html" style="background: #E8A317; color: #3B2A00">จ้างซ้ำ</a>
+<a class="btn out" href="tel:0800000000">โทรหา ASP</a>
+</div>
+<div style="font-size: 16px; color: #475449; margin-top: -4px">จ้างซ้ำ = ส่งคำขอถึง ASP เดิม ใช้แปลงและบริการเดิม แก้แค่วันที่</div>
+<a href="MyJobs.dc.html" style="font-size: 16px; font-weight: 700; color: #9B1C1C; text-align: center; padding: 6px">แจ้งปัญหางานนี้</a>
+</article>
+</main>
+
+<nav class="nav" aria-label="เมนูหลัก">
+<a href="Main.dc.html"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>หน้าแรก</a>
+
+<a href="PlotList.dc.html"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13"/></svg>แปลงของฉัน</a>
+<a href="MyJobs.dc.html" style="color: #1E5E3A; font-weight: 700"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg>งานของฉัน</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1240}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { rate: 4 }; }
+  renderVals() {
+    const words = ['', 'ควรปรับปรุง', 'พอใช้', 'ดี', 'ดีมาก', 'ยอดเยี่ยม'];
+    return {
+      stars: [1, 2, 3, 4, 5].map((n) => ({ label: n + ' ดาว', fill: n <= this.state.rate ? '#E8A317' : 'none', pick: () => this.setState({ rate: n }) })),
+      ratingText: this.state.rate + ' ดาว · ' + words[this.state.rate] + ' · แตะดาวเพื่อเปลี่ยน'
+    };
+  }
+}
+</script>
+</body>
+</html>

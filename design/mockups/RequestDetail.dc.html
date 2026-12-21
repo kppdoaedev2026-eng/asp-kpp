@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>รายละเอียดคำขอและเสนอราคา</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F1F4EE}
+*{box-sizing:border-box}
+.card{background:#fff;border:1px solid #D7DFD3;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.h2{margin:0;font-family:Mitr,sans-serif;font-weight:600;font-size:19px}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:16px}
+.kv span:first-child{color:#475449}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 14px;border-radius:12px;font:700 17px Sarabun,sans-serif;text-decoration:none;border:0;cursor:pointer}
+.step{width:52px;height:52px;border-radius:12px;border:2px solid #1E5E3A;background:#fff;color:#1E5E3A;font:700 22px Sarabun,sans-serif;cursor:pointer}
+.day{min-height:48px;padding:0 14px;border-radius:12px;border:2px solid #7B8978;background:#fff;font:600 16px Sarabun,sans-serif;color:#14241A;cursor:pointer}
+.daysel{border-color:#1E5E3A;background:#E1F0E4;color:#154A2E}
+a{color:#1E5E3A}a:hover{color:#154A2E}
+.btn,.cat,.chip,button,a.card{transition:transform 120ms ease-out,background-color 200ms,border-color 200ms}
+.btn:active,.cat:active,button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid #1D5FD1;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1200px; display: flex; flex-direction: column; font-family: Sarabun, sans-serif; font-size: 17px; color: #14241A; background: #F1F4EE">
+<header style="background: #fff; border-bottom: 1px solid #D7DFD3; padding: 12px 16px; display: flex; align-items: center; gap: 8px">
+<a href="AspHome.dc.html" aria-label="กลับ" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #14241A"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+<h1 style="margin: 0; font-family: Mitr, sans-serif; font-weight: 600; font-size: 22px">คำขอ: ไถดะ 15.6 ไร่</h1>
+</header>
+
+<main style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<section class="card">
+<h2 class="h2">รายละเอียดงาน</h2>
+<div class="kv"><span>เกษตรกร</span><b>คุณสมศักดิ์</b></div>
+<div class="kv"><span>พืช</span><b>มันสำปะหลัง ทั้งแปลง</b></div>
+<div style="display:flex;align-items:center;gap:8px;background:#E1F0E4;color:#154A2E;border-radius:10px;padding:8px 12px;font-size:16px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span>เกษตรกรยืนยันพืชเมื่อ 19 ธ.ค. 69 · ปลูก พ.ค. 69 (อายุ 7 เดือน)</span></div>
+<div class="kv"><span>วันที่ต้องการ</span><b>26 ธ.ค. (± 2 วัน)</b></div>
+<div class="kv"><span>ที่ตั้งแปลง</span><b>ต.คลองขลุง · 3.2 กม.</b></div>
+<div style="background: #F1F4EE; border-radius: 10px; padding: 10px 12px; font-size: 16px; line-height: 1.5">“ทางเข้าแปลงอยู่ข้างโรงสี”</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<a class="btn" href="tel:0800000000" style="background: #fff; color: #1E5E3A; border: 2px solid #1E5E3A">โทรหาเกษตรกร</a>
+<a class="btn" href="https://maps.google.com/" style="background: #fff; color: #1E5E3A; border: 2px solid #1E5E3A">นำทางไปแปลง</a>
+</div>
+</section>
+
+<section class="card">
+<h2 class="h2">เสนอราคา</h2>
+<div style="font-size: 16px; color: #475449">ราคาเบื้องต้นของคุณ 320 บาท/ไร่ · แปลงห่าง 3.2 กม. ค่าเคลื่อนย้ายฟรี</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<a href="AreaMeasure.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 12px; background: #E1F0E4; color: #154A2E; font-weight: 700; text-decoration: none">วัดพื้นที่แปลง</a>
+<a href="PriceCalc.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 12px; background: #E1F0E4; color: #154A2E; font-weight: 700; text-decoration: none">เครื่องคำนวณค่าจ้าง</a>
+</div>
+<div style="display: flex; align-items: center; gap: 12px">
+<button type="button" class="step" aria-label="ลดราคา 10 บาท" onClick="{{dec}}">−</button>
+<div style="flex: 1; text-align: center"><div style="font-family: Mitr, sans-serif; font-weight: 600; font-size: 28px">{{price}}</div><div style="font-size: 16px; color: #475449">บาท/ไร่</div></div>
+<button type="button" class="step" aria-label="เพิ่มราคา 10 บาท" onClick="{{inc}}">+</button>
+</div>
+<div style="font-weight: 700; font-size: 16px; margin-top: 4px">วันที่ไปทำงาน</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="3">
+<button type="button" class="{{d.cls}}" onClick="{{d.pick}}">{{d.label}}</button>
+</sc-for>
+</div>
+<div style="position:relative;background:#154A2E;color:#fff;border-radius:24px;padding:24px 16px 14px;margin-top:4px">
+<div style="position:absolute;left:16px;right:16px;top:10px;height:6px;background:radial-gradient(circle at 3px 3px,#fff 3px,transparent 3.5px) 0 0/14px 6px repeat-x"></div>
+<div style="display:flex;justify-content:space-between;font-size:17px;padding:4px 0"><span>15.6 ไร่ × {{price}}</span><span>{{total}}</span></div>
+<div style="display:flex;justify-content:space-between;font-size:17px;padding:4px 0"><span>ค่าเคลื่อนย้าย (3.2 กม.)</span><span>ฟรี</span></div>
+<div style="border-top:1px dashed rgba(255,255,255,.45);margin:6px 0"></div>
+<div style="display:flex;justify-content:space-between;align-items:flex-end"><span>รวมที่เกษตรกรจะเห็น</span><b style="font:600 30px/1.2 Mitr,sans-serif;color:#E8A317">{{total}} บาท</b></div>
+</div>
+</section>
+
+<a class="btn" href="AspHome.dc.html" style="background: #1E5E3A; color: #fff; min-height: 58px; font-size: 19px">ส่งราคา {{total}} บาท</a>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><a href="AspHome.dc.html" style="display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:12px;border:2px solid #7B8978;color:#14241A;font-weight:700;font-size:16px;text-decoration:none;text-align:center">พืชไม่ตรงกับที่แจ้ง</a><a href="AspHome.dc.html" style="display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:12px;border:2px solid #9B1C1C;color:#9B1C1C;font-weight:700;font-size:16px;text-decoration:none">ปฏิเสธงานนี้</a></div>
+<div style="font-size:16px;color:#475449;text-align:center;line-height:1.5">"พืชไม่ตรง" ขอให้เกษตรกรยืนยันพืชใหม่ ไม่นับเป็นการปฏิเสธงาน</div>
+<div style="font-size: 16px; color: #475449; text-align: center; line-height: 1.5">เกษตรกรจะได้รับแจ้งเตือนทาง LINE ทันที</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1200}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { price: 320, day: 'd26' }; }
+  renderVals() {
+    const list = [{ id: 'd25', label: 'พฤ. 25' }, { id: 'd26', label: 'ศ. 26' }, { id: 'd27', label: 'ส. 27' }];
+    return {
+      price: this.state.price,
+      total: Math.round(this.state.price * 15.6).toLocaleString('th-TH'),
+      inc: () => this.setState({ price: this.state.price + 10 }),
+      dec: () => this.setState({ price: Math.max(10, this.state.price - 10) }),
+      days: list.map((d) => ({ label: d.label, cls: d.id === this.state.day ? 'day daysel' : 'day', pick: () => this.setState({ day: d.id }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

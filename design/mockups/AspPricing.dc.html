@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ตั้งราคาและค่าเคลื่อนย้าย</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F1F4EE}
+*{box-sizing:border-box}
+.card{background:#fff;border:1px solid #D7DFD3;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.lbl{margin:0;font-family:Mitr,sans-serif;font-weight:500;font-size:18px}
+.pr{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #E9EEE5;font-size:16px}
+.pin{width:92px;min-height:44px;border-radius:10px;border:1px solid #7B8978;padding:0 10px;font:700 17px Sarabun,sans-serif;text-align:right}
+.tab{flex:1;min-height:48px;border:0;border-radius:10px;background:transparent;font:600 16px Sarabun,sans-serif;color:#475449;cursor:pointer;line-height:1.2}
+.tabon{background:#fff;color:#154A2E;box-shadow:0 1px 3px rgba(20,36,26,0.14)}
+.st{width:44px;height:44px;border-radius:10px;border:2px solid #1E5E3A;background:#fff;color:#1E5E3A;font:700 20px Sarabun,sans-serif;cursor:pointer;flex:none}
+.ln{display:flex;justify-content:space-between;gap:10px;font-size:16px}
+a{color:#1E5E3A}a:hover{color:#154A2E}
+.btn,.cat,.chip,button,a.card{transition:transform 120ms ease-out,background-color 200ms,border-color 200ms}
+.btn:active,.cat:active,button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid #1D5FD1;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1440px; display: flex; flex-direction: column; font-family: Sarabun, sans-serif; font-size: 17px; color: #14241A; background: #F1F4EE">
+<header style="background: #fff; border-bottom: 1px solid #D7DFD3; padding: 12px 16px; display: flex; align-items: center; gap: 8px">
+<a href="AspHome.dc.html" aria-label="กลับ" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #14241A"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+<div><h1 style="margin: 0; font-family: Mitr, sans-serif; font-weight: 600; font-size: 22px">ราคาและค่าเคลื่อนย้าย</h1><div style="font-size: 16px; color: #475449">ตั้งครั้งเดียว ระบบใช้คำนวณราคารวมให้เกษตรกร</div></div>
+</header>
+
+<main style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<section class="card">
+<h2 class="lbl">1. ราคาเบื้องต้น (ไม่รวมค่าเดินทาง)</h2>
+<div class="pr"><span style="flex: 1">ไถดะ</span><input class="pin" aria-label="ราคาไถดะ" value="320"><span style="font-size: 16px; color: #475449; width: 48px">บ./ไร่</span></div>
+<div class="pr"><span style="flex: 1">ไถพรวน</span><input class="pin" aria-label="ราคาไถพรวน" value="280"><span style="font-size: 16px; color: #475449; width: 48px">บ./ไร่</span></div>
+<div class="pr"><span style="flex: 1">ยกร่อง</span><input class="pin" aria-label="ราคายกร่อง" value="380"><span style="font-size: 16px; color: #475449; width: 48px">บ./ไร่</span></div>
+<div class="pr"><span style="flex: 1">ขนส่งหัวมัน</span><input class="pin" aria-label="ราคาขนส่งหัวมัน" value="150"><span style="font-size: 16px; color: #475449; width: 48px">บ./ตัน</span></div>
+<button type="button" style="min-height: 44px; border-radius: 10px; border: 2px dashed #1E5E3A; background: #fff; color: #1E5E3A; font: 700 16px Sarabun, sans-serif; cursor: pointer">+ เพิ่มบริการ</button>
+</section>
+
+<section class="card">
+<h2 class="lbl">2. จุดจอดเครื่องจักร</h2>
+<div style="display: flex; gap: 10px; align-items: center">
+<div style="width: 72px; height: 56px; border-radius: 10px; background: #E4EDD8; position: relative; flex: none"><span style="position: absolute; left: 28px; top: 18px; width: 16px; height: 16px; border-radius: 50%; background: #1E5E3A; border: 3px solid #fff"></span></div>
+<div style="font-size: 16px; line-height: 1.4">บ้านทุ่งทอง ต.คลองขลุง<br><a href="AspPricing.dc.html" style="font-weight: 700">เปลี่ยนตำแหน่ง</a></div>
+</div>
+</section>
+
+<section class="card">
+<h2 class="lbl">3. ค่าเคลื่อนย้ายเครื่องจักร</h2>
+<div style="display: flex; gap: 4px; background: #E9EEE5; border-radius: 12px; padding: 4px">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+<button type="button" class="{{m.cls}}" onClick="{{m.pick}}">{{m.label}}</button>
+</sc-for>
+</div>
+<div style="font-size: 16px; line-height: 1.5; color: #475449">{{modeText}}</div>
+<sc-if value="{{isBand}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 4px; background: #F1F4EE; border-radius: 10px; padding: 10px 12px">
+<div class="ln"><span>0–5 กม.</span><b>ฟรี</b></div>
+<div class="ln"><span>5–15 กม.</span><b>300 บาท</b></div>
+<div class="ln"><span>15–25 กม.</span><b>500 บาท</b></div>
+<div class="ln"><span>เกิน 25 กม.</span><b>500 + 20 บาท/กม.</b></div>
+</div>
+</sc-if>
+<label style="display: flex; align-items: center; gap: 10px; font-size: 16px; min-height: 44px"><input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #1E5E3A">ไม่คิดค่าเคลื่อนย้าย ถ้างานรวม ≥ 30 ไร่ ในตำบลเดียวกัน</label>
+<div class="ln" style="font-size: 16px"><span>ค่าจ้างขั้นต่ำต่อครั้ง</span><b>1,500 บาท</b></div>
+</section>
+
+<section style="background: #154A2E; color: #fff; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 16px; opacity: 0.9">ตัวอย่างที่เกษตรกรเห็น · ไถดะ 15.6 ไร่</div>
+<div style="display: flex; align-items: center; gap: 10px">
+<button type="button" class="st" aria-label="ลดระยะทาง" onClick="{{kmDn}}" style="background: transparent; color: #fff; border-color: #fff">−</button>
+<div style="flex: 1; text-align: center"><span style="font-family: Mitr, sans-serif; font-weight: 600; font-size: 24px">{{km}} กม.</span><div style="font-size: 13px; opacity: 0.85">ระยะจากจุดจอดถึงแปลง</div></div>
+<button type="button" class="st" aria-label="เพิ่มระยะทาง" onClick="{{kmUp}}" style="background: transparent; color: #fff; border-color: #fff">+</button>
+</div>
+<div class="ln"><span>ค่าบริการ 15.6 × 320</span><b>4,992</b></div>
+<div class="ln"><span>ค่าเคลื่อนย้าย</span><b>{{feeText}}</b></div>
+<div style="height: 1px; background: rgba(255,255,255,0.25)"></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span>รวมประมาณ</span><span style="font-family: Mitr, sans-serif; font-weight: 600; font-size: 30px; color: #E8A317">{{total}} ฿</span></div>
+</section>
+
+<button type="button" style="min-height: 56px; border-radius: 14px; border: 0; background: #1E5E3A; color: #fff; font: 700 18px Sarabun, sans-serif; cursor: pointer">บันทึกราคา</button>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1440}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { mode: 'band', km: 8 }; }
+  renderVals() {
+    const s = this.state;
+    const k = s.km;
+    let fee = 0;
+    if (s.mode === 'free') fee = k <= 5 ? 0 : 300;
+    if (s.mode === 'band') fee = k <= 5 ? 0 : k <= 15 ? 300 : k <= 25 ? 500 : 500 + (k - 25) * 20;
+    if (s.mode === 'perkm') fee = Math.max(0, k - 5) * 20;
+    const total = Math.max(4992 + fee, 1500);
+    const texts = {
+      free: 'ฟรีในรัศมี 5 กม. นอกรัศมีคิดเหมา 300 บาท',
+      band: 'คิดเหมาตามช่วงระยะทาง (แนะนำ เกษตรกรเข้าใจง่าย)',
+      perkm: 'ฟรี 5 กม. แรก เกินจากนั้นคิด 20 บาท/กม.'
+    };
+    return {
+      modes: [{ id: 'free', label: 'ฟรีในรัศมี' }, { id: 'band', label: 'เหมาตามช่วง' }, { id: 'perkm', label: 'ต่อ กม.' }].map((m) => ({ label: m.label, cls: m.id === s.mode ? 'tab tabon' : 'tab', pick: () => this.setState({ mode: m.id }) })),
+      modeText: texts[s.mode],
+      isBand: s.mode === 'band',
+      km: k,
+      kmUp: () => this.setState({ km: k + 1 }),
+      kmDn: () => this.setState({ km: Math.max(0, k - 1) }),
+      feeText: fee === 0 ? 'ฟรี' : fee.toLocaleString('th-TH'),
+      total: total.toLocaleString('th-TH')
+    };
+  }
+}
+</script>
+</body>
+</html>

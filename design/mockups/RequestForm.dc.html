@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ส่งคำขอจ้าง</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F1F4EE}
+*{box-sizing:border-box}
+.lbl{font-family:Mitr,sans-serif;font-weight:500;font-size:18px}
+.pill{display:inline-flex;align-items:center;min-height:48px;padding:0 16px;border-radius:12px;border:2px solid #7B8978;background:#fff;font:600 16px Sarabun,sans-serif;color:#14241A;cursor:pointer}
+.sel{border-color:#1E5E3A;background:#E1F0E4;color:#154A2E}
+.step{width:52px;height:52px;border-radius:12px;border:2px solid #1E5E3A;background:#fff;color:#1E5E3A;font:700 24px Sarabun,sans-serif;cursor:pointer}
+.field{min-height:52px;border-radius:12px;border:1px solid #7B8978;background:#fff;padding:0 14px;font:17px Sarabun,sans-serif;color:#14241A;display:flex;align-items:center;justify-content:space-between}
+a{color:#1E5E3A}a:hover{color:#154A2E}
+.btn,.cat,.chip,button,a.card{transition:transform 120ms ease-out,background-color 200ms,border-color 200ms}
+.btn:active,.cat:active,button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid #1D5FD1;outline-offset:2px}
+.rc{position:relative;background:#154A2E;color:#fff;border-radius:24px;padding:26px 16px 16px}
+.rc:before{content:"";position:absolute;left:16px;right:16px;top:10px;height:6px;background:radial-gradient(circle at 3px 3px,#F1F4EE 3px,transparent 3.5px) 0 0/14px 6px repeat-x}
+.rc .r{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:17px;line-height:1.45}
+.rc .sub{font-size:16px;opacity:.88}
+.crop{border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.crop.ok{background:#fff;border:1px solid #D7DFD3}
+.crop.warn{background:#FBF0D2;border:2px solid #E8A317}
+.crop.edit{background:#fff;border:2px solid #1E5E3A}
+@media (prefers-reduced-motion: no-preference){.crop.edit{animation:up 280ms cubic-bezier(.2,.8,.2,1)}}
+@keyframes up{from{transform:translateY(12px);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1500px; display: flex; flex-direction: column; font-family: Sarabun, sans-serif; font-size: 17px; color: #14241A; background: #F1F4EE">
+<header style="background: #fff; border-bottom: 1px solid #D7DFD3; padding: 12px 16px; display: flex; align-items: center; gap: 8px">
+<a href="AspProfile.dc.html" aria-label="กลับ" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #14241A"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+<div style="display: flex; flex-direction: column">
+<h1 style="margin: 0; font-family: Mitr, sans-serif; font-weight: 600; font-size: 22px">ขอจ้างงาน</h1>
+<div style="font-size: 16px; color: #475449">ถึง กลุ่ม ASP บ้านทุ่งทอง</div>
+</div>
+</header>
+
+<main style="padding: 16px; display: flex; flex-direction: column; gap: 22px">
+<section style="display: flex; flex-direction: column; gap: 10px">
+<div class="lbl">1. แปลงไหน</div>
+<sc-for list="{{plots}}" as="p" hint-placeholder-count="2">
+<button type="button" class="{{p.cls}}" onClick="{{p.pick}}" style="justify-content: space-between; width: 100%; text-align: left"><span>{{p.label}}</span><span style="font-size: 16px; color: #475449">{{p.area}}</span></button>
+</sc-for>
+<a href="PlotList.dc.html" style="font-size: 16px; font-weight: 700">+ เพิ่มแปลงใหม่</a>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 10px">
+<div class="lbl">2. ตอนนี้แปลงนี้ปลูกอะไร</div>
+<sc-if value="{{cropOk}}" hint-placeholder-val="{{ true }}">
+<div class="crop ok"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><div style="font-weight:700;font-size:18px">{{cropLabel}}</div><div style="font-size:16px;color:#475449">{{cropMeta}}</div></div><span style="flex:none;background:#E1F0E4;color:#154A2E;border-radius:999px;padding:3px 12px;font-size:16px;font-weight:700">ยืนยันแล้ว</span></div>
+<button type="button" class="pill" onClick="{{openEdit}}" style="width:100%;justify-content:center">เปลี่ยนพืช</button></div>
+</sc-if>
+<sc-if value="{{cropAsk}}" hint-placeholder-val="{{ false }}">
+<div class="crop warn"><div style="font-size:16px;color:#3B2A00;font-weight:700">{{askReason}}</div>
+<div><div style="font-weight:700;font-size:18px">ปลูก {{cropLabel}} อยู่ใช่ไหม</div><div style="font-size:16px;color:#475449">{{cropMeta}}</div></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="pill sel" onClick="{{confirm}}" style="justify-content:center">ใช่ ยังปลูกอยู่</button><button type="button" class="pill" onClick="{{openEdit}}" style="justify-content:center">เปลี่ยนพืช</button></div></div>
+</sc-if>
+<sc-if value="{{cropEdit}}" hint-placeholder-val="{{ false }}">
+<div class="crop edit"><div style="font-weight:700">รอบนี้ปลูกพืชอะไร</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{crops}}" as="c" hint-placeholder-count="5"><button type="button" class="{{c.cls}}" onClick="{{c.pick}}">{{c.label}}</button></sc-for></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label style="display:flex;flex-direction:column;gap:4px;font-size:16px;color:#475449">ปลูกเดือน<span class="field" style="font-weight:700;color:#14241A">ธ.ค. 2569</span></label><label style="display:flex;flex-direction:column;gap:4px;font-size:16px;color:#475449">พื้นที่ที่ปลูก<span class="field" style="font-weight:700;color:#14241A">ทั้งแปลง</span></label></div>
+<button type="button" onClick="{{saveCrop}}" style="min-height:52px;border-radius:12px;border:0;background:#1E5E3A;color:#fff;font:700 18px Sarabun,sans-serif;cursor:pointer">บันทึกพืช {{newCrop}}</button>
+<div style="font-size:16px;color:#475449">พืชรอบเก่าเก็บไว้เป็นประวัติแปลง ไม่ถูกลบ</div></div>
+</sc-if>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 10px">
+<div class="lbl">3. บริการที่ต้องการ <span style="font-family:Sarabun,sans-serif;font-size:16px;font-weight:400;color:#475449">สำหรับ{{cropShort}}</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{services}}" as="s" hint-placeholder-count="4">
+<button type="button" class="{{s.cls}}" onClick="{{s.pick}}">{{s.label}}</button>
+</sc-for>
+</div>
+
+<div class="rc" aria-label="ราคาถึงแปลงโดยประมาณ">
+<div class="r"><span>{{svcLabel}} {{cropShort}} {{raiText}} ไร่<br><span class="sub">× {{rate}} บาท/ไร่</span></span><span>{{base}}</span></div>
+<div class="r"><span>ค่าเคลื่อนย้าย<br><span class="sub">{{feeWhy}}</span></span><span>{{feeText}}</span></div>
+<div style="border-top:1px dashed rgba(255,255,255,.45);margin:6px 0"></div>
+<div style="display:flex;justify-content:space-between;align-items:flex-end"><span>รวมถึงแปลง<br>ประมาณ</span><b style="font:600 32px/1.2 Mitr,sans-serif;color:#E8A317">{{estimate}} บาท</b></div>
+<div style="font-size:16px;opacity:.9;margin-top:6px">ราคาจริง ASP ยืนยันหลังดูแปลง</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 10px">
+<label class="lbl" for="d">4. วันที่ต้องการ</label>
+<div class="field" id="d"><span>ศ. 26 ธ.ค. 2569</span><span style="color: #475449; font-size: 16px">ยืดหยุ่น ± 2 วัน</span></div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 10px">
+<button type="button" onClick="{{toggleProxy}}" aria-pressed="{{proxyStr}}" class="pill" style="justify-content: space-between; width: 100%"><span>5. จ้างแทนผู้อื่น (ลูกหลาน / อกษ.)</span><span style="font-weight: 700; color: #154A2E">{{proxyText}}</span></button>
+<sc-if value="{{proxy}}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 16px; color: #475449">ชื่อเจ้าของแปลง<input class="field" value="นางบุญเรือน" style="font-weight: 700"></label>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 16px; color: #475449">เบอร์โทร<input class="field" value="08x-xxx-xxxx" inputmode="tel"></label>
+</div>
+</sc-if>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 10px">
+<label class="lbl" for="note">6. หมายเหตุ (ไม่บังคับ)</label>
+<textarea id="note" rows="2" placeholder="เช่น ทางเข้าแปลงอยู่ข้างโรงสี" style="border-radius: 12px; border: 1px solid #7B8978; padding: 12px 14px; font: 17px Sarabun, sans-serif; resize: none"></textarea>
+</section>
+
+<sc-if value="{{canSend}}" hint-placeholder-val="{{ true }}"><a href="MyJobs.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 58px; border-radius: 14px; background: #1E5E3A; color: #fff; font: 700 20px Sarabun, sans-serif; text-decoration: none">ส่งคำขอจ้าง</a></sc-if>
+<sc-if value="{{cantSend}}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;justify-content:center;min-height:58px;border-radius:14px;background:#D7DFD3;color:#475449;font:700 18px Sarabun,sans-serif;text-align:center;padding:0 12px">ยืนยันพืชในข้อ 2 ก่อนส่งคำขอ</div></sc-if>
+<div style="font-size: 16px; color: #475449; text-align: center; line-height: 1.5; margin-top: -10px">ASP จะได้รับแจ้งเตือนทาง LINE และตอบกลับภายใน 24 ชม.<br>ถ้าด่วน <a href="AfterCall.dc.html" style="font-weight: 700">โทรหา ASP ตอนนี้</a></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { svc: 'plow', plot: 'a', proxy: false, edit: false, pick: '', crops: { a: { crop: 'มันสำปะหลัง', meta: 'ปลูก พ.ค. 2569 · ยืนยันเมื่อ 2 ธ.ค. 2569', ok: true }, b: { crop: 'อ้อย', meta: 'ปลูก ธ.ค. 2568 · คาดว่าตัดได้ พ.ย. 2569', ok: false, why: 'เลยวันคาดว่าจะเก็บเกี่ยวแล้ว ช่วยยืนยันพืชอีกครั้ง' } } }; }
+  renderVals() {
+    const s = this.state;
+    const list = [{ id: 'plow', label: 'ไถดะ', price: 320 }, { id: 'harrow', label: 'ไถพรวน', price: 280 }, { id: 'ridge', label: 'ยกร่อง', price: 380 }, { id: 'plant', label: 'ปลูกด้วยเครื่อง', price: 430 }];
+    const plots = [{ id: 'a', label: 'แปลงหลังบ้าน', area: '15.6 ไร่ · 3.2 กม.', rai: 15.6, fee: 0, why: 'ระยะ 3.2 กม. ฟรีไม่เกิน 5 กม.' }, { id: 'b', label: 'แปลงริมคลอง', area: '8 ไร่ · 9.4 กม.', rai: 8, fee: 300, why: 'ระยะ 9.4 กม. (ช่วง 5–15 กม.)' }];
+    const cropList = ['มันสำปะหลัง', 'ข้าวโพด', 'ข้าว', 'อ้อย', 'พืชอื่น'];
+    const cur = list.find((x) => x.id === s.svc) || list[0];
+    const pl = plots.find((x) => x.id === s.plot) || plots[0];
+    const c = s.crops[pl.id];
+    const pick = s.pick || c.crop;
+    const base = Math.round(cur.price * pl.rai);
+    const setCrop = (patch) => this.setState({ crops: Object.assign({}, s.crops, { [pl.id]: Object.assign({}, c, patch) }) });
+    return {
+      plots: plots.map((p) => ({ label: p.label + ' · ' + (s.crops[p.id].crop), area: p.area, cls: p.id === s.plot ? 'pill sel' : 'pill', pick: () => this.setState({ plot: p.id, edit: false, pick: '' }) })),
+      cropOk: c.ok && !s.edit, cropAsk: !c.ok && !s.edit, cropEdit: s.edit,
+      cropLabel: c.crop, cropMeta: c.meta, askReason: c.why || '', cropShort: c.crop,
+      openEdit: () => this.setState({ edit: true, pick: c.crop }),
+      confirm: () => setCrop({ ok: true, meta: c.meta.split(' · ')[0] + ' · ยืนยันเมื่อ 19 ธ.ค. 2569' }),
+      crops: cropList.map((x) => ({ label: x, cls: x === pick ? 'pill sel' : 'pill', pick: () => this.setState({ pick: x }) })),
+      newCrop: pick,
+      saveCrop: () => { this.setState({ edit: false, pick: '', crops: Object.assign({}, s.crops, { [pl.id]: { crop: pick, meta: 'ปลูก ธ.ค. 2569 · ทั้งแปลง · ยืนยันเมื่อ 19 ธ.ค. 2569', ok: true } }) }); },
+      services: list.map((x) => ({ label: x.label, cls: x.id === s.svc ? 'pill sel' : 'pill', pick: () => this.setState({ svc: x.id }) })),
+      svcLabel: cur.label, rate: String(cur.price), base: base.toLocaleString('th-TH'),
+      raiText: String(pl.rai), feeWhy: pl.why,
+      feeText: pl.fee ? String(pl.fee) : 'ฟรี',
+      estimate: Math.max(1500, base + pl.fee).toLocaleString('th-TH'),
+      canSend: c.ok && !s.edit, cantSend: !(c.ok && !s.edit),
+      proxy: s.proxy, proxyStr: s.proxy ? 'true' : 'false', proxyText: s.proxy ? 'เปิด' : 'ปิด',
+      toggleProxy: () => this.setState({ proxy: !s.proxy })
+    };
+  }
+}
+</script>
+</body>
+</html>

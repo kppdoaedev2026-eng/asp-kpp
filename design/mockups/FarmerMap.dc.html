@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>แผนที่ ASP ใกล้ฉัน</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F1F4EE}
+*{box-sizing:border-box}
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0 10px;border-radius:12px;font:600 16px Sarabun,sans-serif;text-decoration:none;border:0;cursor:pointer}
+.call{background:#1E5E3A;color:#fff}
+.line{background:#fff;color:#154A2E;border:2px solid #06C755}
+.req{background:#fff;color:#1E5E3A;border:2px solid #1E5E3A}
+.chip{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #7B8978;background:#fff;font:600 16px Sarabun,sans-serif;color:#14241A;cursor:pointer;white-space:nowrap}
+.chipon{background:#1E5E3A;border-color:#1E5E3A;color:#fff}
+.pin{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font:600 16px Mitr,sans-serif;color:#fff;cursor:pointer;padding:0}
+a{color:#1E5E3A}a:hover{color:#154A2E}
+.btn,.cat,.chip,button,a.card{transition:transform 120ms ease-out,background-color 200ms,border-color 200ms}
+.btn:active,.cat:active,button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid #1D5FD1;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1000px; display: flex; flex-direction: column; font-family: Sarabun, sans-serif; font-size: 17px; color: #14241A; background: #F1F4EE">
+<header style="background: #fff; border-bottom: 1px solid #D7DFD3; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<h1 style="margin: 0; font-family: Mitr, sans-serif; font-weight: 600; font-size: 22px">ASP ใกล้แปลงของฉัน</h1>
+<div style="display: flex; background: #E9EEE5; border-radius: 12px; padding: 3px">
+<a href="AspList.dc.html" style="display: flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 10px; color: #475449; font-weight: 600; font-size: 16px; text-decoration: none">รายการ</a>
+<span style="display: flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 10px; background: #fff; color: #154A2E; font-weight: 700; font-size: 16px">แผนที่</span>
+</div>
+</div>
+<div style="display: flex; gap: 8px; align-items: center">
+<span style="font-size: 16px; color: #475449">รัศมี</span>
+<sc-for list="{{radii}}" as="r" hint-placeholder-count="3">
+<button type="button" class="{{r.cls}}" onClick="{{r.pick}}">{{r.label}}</button>
+</sc-for>
+</div>
+</header>
+
+<div style="position: relative; height: 560px; overflow: hidden; background: #E4EDD8">
+<svg width="390" height="560" viewBox="0 0 390 560" aria-hidden="true" style="position: absolute; inset: 0">
+<rect x="10" y="20" width="120" height="90" fill="#D3E4BF"/><rect x="140" y="10" width="110" height="120" fill="#FBF0D2"/><rect x="262" y="20" width="118" height="80" fill="#C9DDB2"/>
+<rect x="20" y="130" width="100" height="110" fill="#FBF0D2"/><rect x="250" y="150" width="130" height="100" fill="#D3E4BF"/><rect x="20" y="300" width="130" height="90" fill="#C9DDB2"/>
+<rect x="240" y="290" width="140" height="110" fill="#FBF0D2"/><rect x="30" y="420" width="150" height="120" fill="#D3E4BF"/><rect x="210" y="430" width="160" height="110" fill="#C9DDB2"/>
+<path d="M0 470 C 80 440, 150 500, 230 460 S 340 420, 390 450" stroke="#9CC3E0" stroke-width="16" fill="none"/>
+<path d="M0 270 H390" stroke="#F7F9F5" stroke-width="10"/><path d="M195 0 V560" stroke="#F7F9F5" stroke-width="8"/><path d="M60 0 L140 560" stroke="#F7F9F5" stroke-width="5"/>
+</svg>
+<div style="position: absolute; left: 195px; top: 270px; width: {{radiusD}}px; height: {{radiusD}}px; margin: {{radiusM}}px 0 0 {{radiusM}}px; border-radius: 50%; background: rgba(31,107,58,0.07); border: 2px dashed #1E5E3A"></div>
+<div style="position: absolute; left: 195px; top: 270px; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #1D5FD1; border: 4px solid #fff; box-shadow: 0 0 0 6px rgba(29,95,209,0.2)"></div>
+<div style="position: absolute; left: 150px; top: 290px; background: #fff; border-radius: 8px; padding: 2px 8px; font-size: 13px; font-weight: 700; color: #1D3F80">แปลงของคุณ</div>
+<sc-for list="{{pins}}" as="p" hint-placeholder-count="6">
+<button type="button" class="pin" aria-label="{{p.name}}" onClick="{{p.pick}}" style="left: {{p.x}}px; top: {{p.y}}px; background: {{p.bg}}; color: {{p.fg}}; border-color: {{p.bd}}; box-shadow: {{p.ring}}">{{p.letter}}</button>
+</sc-for>
+<div style="position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; background: rgba(255,255,255,0.94); border-radius: 12px; padding: 8px 10px; font-size: 13px">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #1E5E3A"></span>ว่างรับงาน</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #475449"></span>คิวเต็ม</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid #7B8978"></span>นอกรัศมี</span>
+</div>
+<div style="position: absolute; right: 12px; top: 12px; background: rgba(255,255,255,0.94); border-radius: 12px; padding: 8px 12px; font-size: 16px; font-weight: 700">{{countText}}</div>
+</div>
+
+<section style="margin: -36px 12px 16px; position: relative; background: #fff; border-radius: 18px; border: 1px solid #D7DFD3; box-shadow: 0 6px 20px rgba(20,36,26,0.14); padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="width: 40px; height: 4px; border-radius: 2px; background: #D7DFD3; align-self: center; margin-top: -6px"></div>
+<a href="AspProfile.dc.html" style="display: flex; flex-direction: column; gap: 3px; text-decoration: none; color: #14241A">
+<div style="font-weight: 700; font-size: 19px">{{sel.name}}</div>
+<div style="font-size: 16px; color: #475449">{{sel.svc}}</div>
+<div style="font-size: 16px; color: #475449">{{sel.meta}}</div>
+</a>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<a class="btn call" href="tel:0800000000">โทร</a>
+<a class="btn line" href="AspProfile.dc.html">LINE</a>
+<a class="btn req" href="RequestForm.dc.html">ขอจ้าง</a>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { km: 10, sel: 'a' }; }
+  renderVals() {
+    const all = [
+      { id: 'a', letter: 'ก', name: 'กลุ่ม ASP บ้านทุ่งทอง', svc: 'ไถ · ยกร่อง · ปลูกมันสำปะหลัง', km: 3.2, x: 225, y: 236, free: true, star: 4.8 },
+      { id: 'e', letter: 'ป', name: 'ประยุทธ์รถเกี่ยว', svc: 'รถเกี่ยวข้าวโพด · ข้าว', km: 4.1, x: 150, y: 234, free: true, star: 4.5 },
+      { id: 'b', letter: 'ว', name: 'วิชัยโดรนเกษตร', svc: 'โดรนพ่นยา · หว่านปุ๋ย', km: 5.6, x: 120, y: 290, free: true, star: 4.9 },
+      { id: 'c', letter: 'ส', name: 'สมพงษ์รับจ้างไถ', svc: 'ไถดะ · ไถพรวน', km: 7.9, x: 290, y: 327, free: true, star: 4.6 },
+      { id: 'd', letter: 'ช', name: 'วิสาหกิจชุมชนเกษตรก้าวหน้า', svc: 'ยกร่อง · ปลูก', km: 11, x: 70, y: 180, free: false, star: 4.7 },
+      { id: 'f', letter: 'ด', name: 'กลุ่มโดรนท่ามะเขือ', svc: 'โดรนพ่นยา', km: 14, x: 345, y: 143, free: true, star: 4.4 }
+    ];
+    const km = this.state.km;
+    const inR = all.filter((p) => p.km <= km);
+    const cur = all.find((p) => p.id === this.state.sel) || all[0];
+    return {
+      radiusD: km * 28, radiusM: -km * 14,
+      radii: [5, 10, 20].map((k) => ({ label: k + ' กม.', cls: k === km ? 'chip chipon' : 'chip', pick: () => this.setState({ km: k }) })),
+      pins: all.map((p) => ({
+        name: p.name, letter: p.letter, x: p.x, y: p.y,
+        bg: p.km > km ? '#FFFFFF' : (p.free ? '#1E5E3A' : '#475449'),
+        fg: p.km > km ? '#475449' : '#FFFFFF',
+        bd: p.km > km ? '#7B8978' : '#FFFFFF',
+        ring: p.id === cur.id ? '0 0 0 4px #E8A317' : '0 2px 6px rgba(0,0,0,0.3)',
+        pick: () => this.setState({ sel: p.id })
+      })),
+      countText: 'พบ ' + inR.length + ' ราย ในรัศมี ' + km + ' กม.',
+      sel: { name: cur.name, svc: cur.svc, meta: (cur.free ? 'ว่างรับงาน' : 'คิวเต็ม') + ' · ★ ' + cur.star + ' · ห่างจากแปลง ' + cur.km + ' กม. · ค่าเคลื่อนย้าย ' + (cur.km <= 5 ? 'ฟรี' : cur.km <= 15 ? '300 บาท' : '500 บาท') }
+    };
+  }
+}
+</script>
+</body>
+</html>
