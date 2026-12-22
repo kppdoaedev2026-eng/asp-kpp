@@ -15,6 +15,7 @@ window.ASP_JOBS = (function () {
     ctx.call("jobs.mine", {}).then(function (d) {
       var h = '<section class="card"><h2>งานของฉัน</h2><p>คำขอจ้างที่คุณส่งไว้ ASP จะตอบรับหรือเสนอราคา และสถานะจะแสดงที่นี่</p></section>';
       if (!d.jobs.length) h += '<section class="card"><p>ยังไม่มีคำขอ เลือก ASP จากหน้าแรก เปิดโปรไฟล์ แล้วกด “ส่งคำขอจ้าง”</p></section>';
+      var seenG = {};
       d.jobs.forEach(function (j) {
         h += '<section class="card" data-job="' + esc(j.job_id) + '"><h3>' + esc(j.service_name) + " · " + esc(j.provider_name) + ' <span class="chip ' + (j.status === "รอตอบ" ? "wait" : "ok") + '">' + esc(j.status) + "</span></h3>" +
           "<p>แปลง " + esc(j.plot_label) + " · " + esc(j.crop) + " · " + esc(j.area_rai) + " ไร่</p><p>วันที่ต้องการ " + esc(dateTh(j.wanted_date)) + "</p>" +
@@ -22,17 +23,56 @@ window.ASP_JOBS = (function () {
         if (j.crop_mismatch) h += notice("ASP แจ้งว่าพืชไม่ตรงกับที่แจ้ง กรุณายืนยันพืชของแปลงนี้อีกครั้ง ASP จึงจะเสนอราคาได้", "warn");
         if (j.quote) h += '<div class="asp-receipt"><div class="row"><span>ราคาต่อหน่วยที่ ASP เสนอ</span><span>' + baht(j.quote.unit_price) + "</span></div>" + (j.quote.travel_fee != null ? '<div class="row"><span>ค่าเคลื่อนย้าย</span><span>' + baht(j.quote.travel_fee) + "</span></div>" : "") +
           (Number(j.quote.discount) ? '<div class="row"><span>ส่วนลด</span><span>−' + baht(j.quote.discount) + "</span></div>" : "") + '<hr><div class="total"><span>ASP เสนอรวม</span><b>' + baht(j.quote.total) + ' บาท</b></div></div>';
-        if (j.quote) h += '<div class="actions"><button type="button" class="asp-btn asp-btn-primary asp-block btn-tap jb-confirm" data-total="' + esc(j.quote.total) + '">ยืนยันจ้าง ' + baht(j.quote.total) + ' บาท</button></div><p class="meta">กดยืนยันแล้ว ASP จะเห็นชื่อ เบอร์โทร และตำแหน่งแปลงของคุณเพื่อติดต่อนัดหมาย</p><div class="jb-cmsg" role="status" aria-live="polite"></div>';
+        if (j.group && j.group.count > 1) h += notice('จ้างรวมกลุ่ม ' + j.group.count + ' แปลง · ยอดรวมกลุ่ม <b>' + (j.group.quoted_total != null ? baht(j.group.quoted_total) + ' บาท (ASP เสนอแล้ว)' : baht(j.group.estimate_total) + ' บาท (ประมาณ)') + '</b> · แปลงนี้ ' + (j.quote ? baht(j.quote.total) : j.estimate_total == null ? 'ตามตกลง' : baht(j.estimate_total)) + ' บาท');
+        if (j.quote && j.group && j.group.count > 1) { if (!seenG[j.group_id] && j.group.quoted_total != null) { seenG[j.group_id] = 1; h += '<div class="actions"><button type="button" class="asp-btn asp-btn-primary asp-block btn-tap jb-confirm" data-group="1" data-total="' + esc(j.group.quoted_total) + '">ยืนยันจ้างทั้งกลุ่ม ' + baht(j.group.quoted_total) + ' บาท</button></div><p class="meta">กดแล้วยืนยันทุกแปลงในกลุ่มพร้อมกัน ASP จะเห็นชื่อ เบอร์โทร และตำแหน่งแปลงของคุณ</p><div class="jb-cmsg" role="status" aria-live="polite"></div>'; } else h += '<div class="jb-cmsg"></div>'; }
+        else if (j.quote) h += '<div class="actions"><button type="button" class="asp-btn asp-btn-primary asp-block btn-tap jb-confirm" data-total="' + esc(j.quote.total) + '">ยืนยันจ้าง ' + baht(j.quote.total) + ' บาท</button></div><p class="meta">กดยืนยันแล้ว ASP จะเห็นชื่อ เบอร์โทร และตำแหน่งแปลงของคุณเพื่อติดต่อนัดหมาย</p><div class="jb-cmsg" role="status" aria-live="polite"></div>';
         if (j.status === "ยืนยัน") h += notice("ยืนยันจ้างแล้ว ASP จะติดต่อกลับเพื่อนัดหมาย");
+        if (j.status === "กำลังทำ") h += notice("ASP กำลังทำงานให้คุณ");
+        if (j.status === "เสร็จ") h += notice("งานเสร็จแล้ว" + (j.pay_status === "จ่ายแล้ว" ? " · จ่ายเงินแล้ว" : ""));
+        if (j.review) h += '<div class="asp-receipt"><p><b>รีวิวของคุณ ' + "★".repeat(j.review.rating) + "</b></p>" + (j.review.comment ? "<p>“" + esc(j.review.comment) + "”</p>" : "") + (j.review.reply ? '<p class="meta">ASP ตอบ: ' + esc(j.review.reply) + "</p>" : "") + "</div>";
+        if (j.can_review) h += '<div class="jb-rv"><p><b>ให้ดาวงานนี้</b></p><div class="stars" role="radiogroup" aria-label="ให้ดาว 1 ถึง 5">' + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="asp-btn asp-btn-quiet btn-tap star" data-n="' + n + '" role="radio" aria-checked="false" aria-label="' + n + ' ดาว">' + n + "★</button>"; }).join("") + '</div>' +
+          '<label class="field-label">ประหยัดเวลากว่าเดิมไหม</label><select class="field rv-time"><option value="">ไม่ตอบ</option><option>ใช่</option><option>ไม่ใช่</option><option>ไม่แน่ใจ</option></select>' +
+          '<label class="field-label">ราคาเทียบกับที่เคยจ้าง</label><select class="field rv-price"><option value="">ไม่ตอบ</option><option>ดีกว่าเดิม</option><option>เท่าเดิม</option><option>แพงกว่าเดิม</option></select>' +
+          '<label class="field-label">ความเห็น (ไม่ต้องใส่ก็ได้)</label><textarea class="field rv-text" maxlength="300" rows="2"></textarea><div class="rv-msg" role="status" aria-live="polite"></div>' +
+          '<div class="actions"><button type="button" class="asp-btn asp-btn-primary asp-block btn-tap rv-go">ส่งรีวิว</button></div></div>';
+        if (j.status === "เสร็จ" || j.status === "กำลังทำ") h += '<details class="jb-issue"><summary>แจ้งปัญหางานนี้</summary><label class="field-label">เรื่องที่เกิด</label><select class="field is-type"><option>งานไม่เสร็จ</option><option>ราคาไม่ตรงที่ตกลง</option><option>พืชหรือแปลงเสียหาย</option><option>มารยาทหรือพฤติกรรม</option><option>อื่น ๆ</option></select>' +
+          '<label class="field-label">เล่าให้เจ้าหน้าที่ฟังสั้น ๆ</label><textarea class="field is-text" maxlength="500" rows="3"></textarea><div class="is-msg" role="status" aria-live="polite"></div><div class="actions"><button type="button" class="asp-btn asp-btn-quiet asp-block btn-tap is-go">ส่งเรื่องให้เจ้าหน้าที่</button></div></details>';
+        if (j.can_cancel) h += '<div class="actions"><button type="button" class="asp-btn asp-btn-quiet asp-block btn-tap jb-cancel">ยกเลิกคำขอนี้</button></div>';
         if (j.can_recrop) h += '<div class="actions"><button type="button" class="asp-btn asp-btn-quiet asp-block btn-tap jb-recrop">' + (j.crop_mismatch ? "ยืนยันพืชอีกครั้ง" : "ยืนยัน/เปลี่ยนพืช") + '</button></div><div class="jb-area" role="status"></div>';
         h += "</section>";
       });
       box.innerHTML = h;
       Array.prototype.forEach.call(box.querySelectorAll(".jb-confirm"), function (b) { b.addEventListener("click", function () {
         var card = b.closest("[data-job]"), m = card.querySelector(".jb-cmsg"); b.disabled = true; m.innerHTML = notice("กำลังยืนยัน…");
-        ctx.call("jobs.confirm", { job_id: card.getAttribute("data-job"), total: Number(b.getAttribute("data-total")) }).then(function () { renderList(box, ctx); })
+        ctx.call(b.getAttribute("data-group") ? "jobs.confirmGroup" : "jobs.confirm", { job_id: card.getAttribute("data-job"), total: Number(b.getAttribute("data-total")) }).then(function () { renderList(box, ctx); })
           .catch(function (e) { b.disabled = false; m.innerHTML = notice(esc(e.message), "err"); });
       }); });
+      Array.prototype.forEach.call(box.querySelectorAll(".jb-cancel"), function (b) { var armed = false; b.addEventListener("click", function () {
+        var card = b.closest("[data-job]"), m = card.querySelector(".jb-cmsg");
+        if (!armed) { armed = true; b.textContent = "กดอีกครั้งเพื่อยืนยัน: ยกเลิกคำขอนี้"; return; }
+        b.disabled = true; ctx.call("jobs.cancel", { job_id: card.getAttribute("data-job") }).then(function () { renderList(box, ctx); }).catch(function (e) { b.disabled = false; armed = false; m.innerHTML = notice(esc(e.message), "err"); });
+      }); });
+      Array.prototype.forEach.call(box.querySelectorAll(".jb-rv"), function (rv) {
+        var card = rv.closest("[data-job]"), n = 0, msg = rv.querySelector(".rv-msg");
+        Array.prototype.forEach.call(rv.querySelectorAll(".star"), function (s) { s.addEventListener("click", function () {
+          n = Number(s.getAttribute("data-n"));
+          Array.prototype.forEach.call(rv.querySelectorAll(".star"), function (x) { var on = Number(x.getAttribute("data-n")) <= n; x.setAttribute("aria-checked", Number(x.getAttribute("data-n")) === n ? "true" : "false"); x.classList.toggle("on", on); });
+        }); });
+        rv.querySelector(".rv-go").addEventListener("click", function () {
+          if (!n) { msg.innerHTML = notice("เลือกดาว 1 ถึง 5 ก่อน", "err"); return; }
+          this.disabled = true; var b = this;
+          ctx.call("reviews.create", { job_id: card.getAttribute("data-job"), rating: n, comment: rv.querySelector(".rv-text").value, saved_time: rv.querySelector(".rv-time").value, price_vs: rv.querySelector(".rv-price").value })
+            .then(function () { renderList(box, ctx); }).catch(function (e) { b.disabled = false; msg.innerHTML = notice(esc(e.message), "err"); });
+        });
+      });
+      Array.prototype.forEach.call(box.querySelectorAll(".jb-issue"), function (d) {
+        var card = d.closest("[data-job]"), msg = d.querySelector(".is-msg");
+        d.querySelector(".is-go").addEventListener("click", function () {
+          var b = this, text = d.querySelector(".is-text").value.trim(); if (!text) { msg.innerHTML = notice("เล่าเรื่องที่เกิดสั้น ๆ ก่อนส่ง", "err"); return; }
+          b.disabled = true; ctx.call("issues.create", { job_id: card.getAttribute("data-job"), type: d.querySelector(".is-type").value, detail: text })
+            .then(function () { msg.innerHTML = notice("ส่งเรื่องให้เจ้าหน้าที่แล้ว จะมีคนติดต่อกลับ"); d.querySelector(".is-text").value = ""; }).catch(function (e) { b.disabled = false; msg.innerHTML = notice(esc(e.message), "err"); });
+        });
+      });
       Array.prototype.forEach.call(box.querySelectorAll(".jb-recrop"), function (b) { b.addEventListener("click", function () { recrop(box, ctx, b.closest("[data-job]"), d.jobs); }); });
     }).catch(function (e) { box.innerHTML = notice(esc(e.message), "err"); });
   }
@@ -185,5 +225,40 @@ window.ASP_JOBS = (function () {
         '<a class="asp-btn asp-btn-quiet asp-block btn-tap" href="#home">กลับหน้าแรก</a></div></section>';
     }
   }
-  return { renderList: renderList, renderHire: renderHire };
+  // ---------- จ้างรวมกลุ่ม: หลายแปลงในตำบลเดียวกัน ส่งคำขอพร้อมกัน ----------
+  function renderGroup(box, ctx, providerId) {
+    var back = '<a class="back-link" href="#hire/' + esc(providerId) + '">‹ กลับไปส่งคำขอทีละแปลง</a>';
+    box.innerHTML = '<p role="status">กำลังโหลด…</p>';
+    Promise.all([ctx.call("asp.get", { provider_id: providerId }), ctx.call("plots.list", {})]).then(function (r) {
+      var prov = r[0], plots = r[1].plots.filter(function (p) { return p.current; });
+      var subs = {}; plots.forEach(function (p) { (subs[p.subdistrict] = subs[p.subdistrict] || []).push(p); });
+      var names = Object.keys(subs).filter(function (k) { return subs[k].length >= 2; });
+      if (!names.length) { box.innerHTML = back + '<section class="card"><h2>จ้างรวมกลุ่ม</h2><p>ต้องมีแปลงที่บอกพืชแล้วอย่างน้อย 2 แปลงในตำบลเดียวกัน ไปที่ “แปลงของฉัน” เพื่อเพิ่ม</p></section>'; return; }
+      var h = back + '<section class="card"><h2>จ้างรวมกลุ่ม · ' + esc(prov.name) + '</h2><p>ส่งคำขอหลายแปลงในตำบลเดียวกันพร้อมกัน ค่าเคลื่อนย้ายคิดเที่ยวเดียว แล้วแบ่งตามไร่</p>' +
+        '<label class="field-label" for="g-svc">บริการ</label><select id="g-svc" class="field">' + prov.services.map(function (s) { return '<option value="' + esc(s.service_id) + '">' + esc(s.name) + "</option>"; }).join("") + "</select>" +
+        '<label class="field-label" for="g-sub">ตำบล</label><select id="g-sub" class="field">' + names.map(function (n) { return "<option>" + esc(n) + "</option>"; }).join("") + '</select><div id="g-plots"></div>' +
+        '<label class="field-label" for="g-date">วันที่ต้องการให้ไปทำงาน</label><input id="g-date" class="field" type="date" min="' + todayStr() + '" value="' + todayStr(7) + '">' +
+        '<label class="field-label" for="g-note">หมายเหตุ (ถ้ามี)</label><input id="g-note" class="field" maxlength="200">' +
+        '<label class="check"><input type="checkbox" id="g-ok"> ยืนยันว่าตอนนี้ทุกแปลงที่เลือกปลูกพืชตามที่แสดง</label><div id="g-msg" role="status" aria-live="polite"></div>' +
+        '<div class="actions"><button type="button" id="g-go" class="asp-btn asp-btn-primary asp-block btn-tap">ส่งคำขอทุกแปลงที่เลือก</button></div></section>';
+      box.innerHTML = h;
+      function drawPlots() {
+        var sub = box.querySelector("#g-sub").value;
+        box.querySelector("#g-plots").innerHTML = '<p class="field-label">เลือกแปลง (อย่างน้อย 2)</p>' + subs[sub].map(function (p) {
+          return '<label class="check"><input type="checkbox" class="g-p" data-plot="' + esc(p.plot_id) + '" data-season="' + esc(p.current.season_id) + '"> ' + esc(p.label) + " · " + esc(p.current.crop) + " · " + esc(p.current.area_rai) + " ไร่</label>";
+        }).join("");
+      }
+      drawPlots(); box.querySelector("#g-sub").addEventListener("change", drawPlots);
+      box.querySelector("#g-go").addEventListener("click", function () {
+        var b = this, m = box.querySelector("#g-msg"), sel = Array.prototype.filter.call(box.querySelectorAll(".g-p"), function (x) { return x.checked; }).map(function (x) { return { plot_id: x.getAttribute("data-plot"), season_id: x.getAttribute("data-season") }; });
+        if (sel.length < 2) { m.innerHTML = notice("เลือกแปลงอย่างน้อย 2 แปลง", "err"); return; }
+        if (!box.querySelector("#g-ok").checked) { m.innerHTML = notice("ติ๊กยืนยันพืชของแปลงก่อนส่ง", "err"); return; }
+        b.disabled = true; m.innerHTML = notice("กำลังส่ง…");
+        ctx.call("jobs.createGroup", { provider_id: providerId, service_id: box.querySelector("#g-svc").value, plots: sel, crop_confirmed: true, wanted_date: box.querySelector("#g-date").value, note: box.querySelector("#g-note").value })
+          .then(function () { location.hash = "#jobs"; }).catch(function (e) { b.disabled = false; m.innerHTML = notice(esc(e.message), "err"); });
+      });
+    }).catch(function (e) { box.innerHTML = back + notice(esc(e.message), "err"); });
+  }
+
+  return { renderList: renderList, renderHire: renderHire, renderGroup: renderGroup };
 })();

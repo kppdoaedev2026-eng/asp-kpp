@@ -159,3 +159,7 @@ select.field{min-height:48px}
 .kv dt{font-weight:600}.kv dd{margin:0}
 .triple{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-3)}
 .triple label{display:block;font-weight:600}
+
+.stars{display:flex;gap:8px;flex-wrap:wrap}.star{min-width:48px}.star.on{background:var(--gold-100);border-color:var(--gold-ink)}
+.jb-rv,.jb-issue{margin-top:12px}
+.tbl-wrap{overflow-x:auto}.tbl{border-collapse:collapse;width:100%;font-size:1rem}.tbl th,.tbl td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}

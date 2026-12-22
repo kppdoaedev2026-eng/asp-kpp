@@ -45,6 +45,11 @@ window.ASP_STAFF = (function () {
       '<label class="check"><input type="checkbox" id="man-public"> ASP ยินยอมให้แสดงเบอร์โทรต่อสาธารณะ (ถามเจ้าตัวแล้ว)</label>' +
       '<div id="man-msg" role="status" aria-live="polite"></div>' +
       '<div class="actions"><button type="button" id="man-go" class="asp-btn asp-btn-quiet asp-block btn-tap">บันทึก ASP รายนี้</button></div></section>' +
+      '<section class="card"><h2>รายงานผลการส่งเสริม ASP</h2><p class="meta">นับตามเดือนที่เกษตรกรส่งคำขอ ไม่นับงานที่ยกเลิก ไร่และมูลค่านับเฉพาะงานที่เสร็จแล้ว</p>' +
+      '<label class="field-label" for="rp-from">ตั้งแต่เดือน</label><input id="rp-from" class="field" type="month"><label class="field-label" for="rp-to">ถึงเดือน</label><input id="rp-to" class="field" type="month">' +
+      '<div class="actions"><button type="button" id="rp-go" class="asp-btn asp-btn-primary asp-block btn-tap">ดูรายงาน</button><button type="button" id="rp-csv" class="asp-btn asp-btn-quiet asp-block btn-tap" disabled>ดาวน์โหลดเป็นตาราง (CSV)</button></div><div id="rp-out" role="status" aria-live="polite"></div></section>' +
+      '<section class="card"><h2>งานที่กำลังจะมา (พยากรณ์รายตำบล)</h2><div id="fc-out"><p role="status">กำลังโหลด…</p></div></section>' +
+      '<section class="card"><h2>เรื่องที่เกษตรกรแจ้งปัญหา</h2><div id="ilist"><p role="status">กำลังโหลด…</p></div></section>' +
       '<section class="card"><h2>รายชื่อ ASP ในพื้นที่ของคุณ</h2><div id="plist"><p role="status">กำลังโหลด…</p></div></section>';
     var msg = $(box, "#imp-msg"), go = $(box, "#imp-go"), rep = $(box, "#imp-report");
 
@@ -117,7 +122,47 @@ window.ASP_STAFF = (function () {
         });
       });
     }
-    loadList();
+    loadList(); loadIssues(); loadForecast(); bindReport();
+    function loadForecast() {
+      ctx.call("forecast.staff", {}).then(function (f) {
+        $(box, "#fc-out").innerHTML = f.items.length ? '<p class="meta">ครบอายุเก็บเกี่ยวใน ' + f.weeks + ' สัปดาห์ข้างหน้า รวมรายตำบล ตั้งแต่ ' + f.min_rai + ' ไร่ขึ้นไป</p>' + f.items.map(function (x) { return "<p><b>ต." + esc(x.subdistrict) + " อ." + esc(x.district) + "</b> · " + esc(x.crop) + " ~" + x.rai + " ไร่ · " + esc(x.harvest_from) + " ถึง " + esc(x.harvest_to) + "</p>"; }).join("") : "<p>ยังไม่มีตำบลที่เข้าเกณฑ์ในช่วงนี้</p>";
+      }).catch(function (e) { $(box, "#fc-out").innerHTML = notice(esc(e.message), "err"); });
+    }
+    function bindReport() {
+      var last = null, out = $(box, "#rp-out"), csvBtn = $(box, "#rp-csv");
+      $(box, "#rp-go").addEventListener("click", function () {
+        out.innerHTML = notice("กำลังสรุป…");
+        ctx.call("reports.summary", { from: $(box, "#rp-from").value, to: $(box, "#rp-to").value }).then(function (r) {
+          last = r; csvBtn.disabled = !r.rows.length;
+          out.innerHTML = '<p>รวม <b>' + r.total.jobs + "</b> งาน · เสร็จ <b>" + r.total.done + "</b> · " + r.total.rai + " ไร่ · มูลค่า <b>" + r.total.value.toLocaleString("th-TH") + "</b> บาท</p>" +
+            (r.rows.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>เดือน</th><th>อำเภอ</th><th>งาน</th><th>เสร็จ</th><th>ไร่</th><th>มูลค่า</th><th>เกษตรกร</th><th>ASP</th></tr></thead><tbody>' + r.rows.map(function (x) { return "<tr><td>" + esc(x.month) + "</td><td>" + esc(x.district) + "</td><td>" + x.jobs + "</td><td>" + x.done + "</td><td>" + x.rai + "</td><td>" + x.value.toLocaleString("th-TH") + "</td><td>" + x.farmers + "</td><td>" + x.asps + "</td></tr>"; }).join("") + "</tbody></table></div>" : "<p>ไม่มีงานในช่วงนี้</p>") + '<p class="meta">' + esc(r.note) + "</p>";
+        }).catch(function (e) { out.innerHTML = notice(esc(e.message), "err"); });
+      });
+      csvBtn.addEventListener("click", function () {
+        if (!last) return;
+        var head = ["เดือน", "อำเภอ", "จำนวนงาน", "งานเสร็จ", "ไร่ที่ให้บริการ", "มูลค่าบริการ(บาท)", "รายได้ ASP(บาท)", "เกษตรกรที่ได้รับบริการ", "ASP ที่ให้บริการ", "ประหยัดเวลา(ตอบใช่)", "ตอบข้อประหยัดเวลา", "ราคาดีกว่าเดิม", "ตอบข้อราคา"];
+        function q(v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+        var lines = [head].concat(last.rows.map(function (x) { return [x.month, x.district, x.jobs, x.done, x.rai, x.value, x.asp_income, x.farmers, x.asps, x.saved_yes, x.saved_answers, x.price_better, x.price_answers]; }));
+        var url = URL.createObjectURL(new Blob(["\ufeff" + lines.map(function (r) { return r.map(q).join(","); }).join("\r\n")], { type: "text/csv;charset=utf-8" }));
+        var a = document.createElement("a"); a.href = url; a.download = "รายงานผลส่งเสริม-ASP.csv"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      });
+    }
+    function loadIssues() {
+      ctx.call("issues.list", {}).then(function (r) {
+        var el = $(box, "#ilist");
+        if (!r.issues.length) { el.innerHTML = "<p>ยังไม่มีเรื่องแจ้งปัญหาในพื้นที่ของคุณ</p>"; return; }
+        el.innerHTML = r.issues.map(function (i) {
+          return '<article class="asp-item" data-issue="' + esc(i.issue_id) + '"><h3>' + esc(i.type) + ' <span class="chip ' + (i.status === "ปิดเรื่อง" ? "ok" : "wait") + '">' + esc(i.status) + "</span></h3>" +
+            "<p>" + esc(i.detail) + '</p><p class="meta">อ.' + esc(i.district) + " · ASP: " + esc(i.provider_name) + " · " + esc(i.service_name) + " · " + esc(String(i.created_at).slice(0, 10)) + (i.handled_by ? " · ดูแลโดย " + esc(i.handled_by) : "") + "</p>" +
+            '<label class="field-label">เปลี่ยนสถานะ</label><select class="field is-st">' + ["ใหม่", "กำลังดำเนินการ", "ปิดเรื่อง"].map(function (x) { return "<option" + (x === i.status ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select>" +
+            '<div class="actions"><button type="button" class="asp-btn asp-btn-quiet asp-block btn-tap is-save">บันทึกสถานะ</button></div></article>';
+        }).join("");
+        Array.prototype.forEach.call(el.querySelectorAll(".is-save"), function (b) { b.addEventListener("click", function () {
+          var a = b.closest("[data-issue]"); b.disabled = true;
+          ctx.call("issues.update", { issue_id: a.getAttribute("data-issue"), status: a.querySelector(".is-st").value }).then(loadIssues).catch(function (e) { b.disabled = false; alert(e.message); });
+        }); });
+      }).catch(function (e) { $(box, "#ilist").innerHTML = notice(esc(e.message), "err"); });
+    }
   }
 
   function reportHtml(r) {
