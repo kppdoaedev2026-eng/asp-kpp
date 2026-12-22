@@ -38,6 +38,7 @@ function publicProvider_(p, svcs) {
     machine_count: p.machine_count === '' ? null : p.machine_count,
     phone: p.show_public === 'ใช่' ? String(p.phone) : null,
     lat: pinOk_(p) ? Number(p.base_lat) : null, lng: pinOk_(p) ? Number(p.base_lng) : null, // จุดจอดแสดงเฉพาะ ASP ที่ยินยอม (show_public)
+    trained: hasTraining_(p), // ป้าย "ผ่านการอบรมจาก สนง.เกษตร" มาจากบันทึกของเจ้าหน้าที่เท่านั้น
     verified: true, verified_by_office: true, rating_avg: p.rating_avg === '' ? null : p.rating_avg,
     services: svcs.map(publicService_)
   };

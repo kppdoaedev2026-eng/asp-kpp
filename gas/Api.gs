@@ -5,7 +5,7 @@
  * (text/plain เลี่ยง CORS preflight — D10) ตอบเป็น JSON {ok:true,data} หรือ {ok:false,error:{code,message}}
  * action 3 กลุ่ม: สาธารณะ (อ่านอย่างเดียว) · ผู้ใช้ LINE (ต้องส่ง idToken ตรวจกับ LINE ทุกครั้ง) · เจ้าหน้าที่ (ขั้นถัดไป)
  */
-var API_VERSION = '1.6';
+var API_VERSION = '1.7';
 
 var PUBLIC_ACTIONS = {
   ping: function () { return { name: 'ASP กำแพงเพชร', version: API_VERSION, time: new Date().toISOString() }; },
@@ -33,7 +33,8 @@ var STAFF_ACTIONS = {
   'providers.import': { minLevel: 'อำเภอ', run: function (ctx, staff, p) { return providersImport_(ctx, staff, p); } },
   'providers.list': { minLevel: 'อำเภอ', run: function (ctx, staff) { return providersList_(staff); } },
   'providers.verify': { minLevel: 'อำเภอ', run: function (ctx, staff, p) { return providersVerify_(ctx, staff, p); } },
-  'providers.setBase': { minLevel: 'อำเภอ', run: function (ctx, staff, p) { return providersSetBase_(ctx, staff, p); } }
+  'providers.setBase': { minLevel: 'อำเภอ', run: function (ctx, staff, p) { return providersSetBase_(ctx, staff, p); } },
+  'providers.develop': { minLevel: 'อำเภอ', run: function (ctx, staff, p) { return providersDevelop_(ctx, staff, p); } }
 };
 
 function doGet(e) {

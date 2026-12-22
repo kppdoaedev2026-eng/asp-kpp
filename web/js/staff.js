@@ -30,6 +30,7 @@ window.ASP_STAFF = (function () {
   }
 
   function renderStaff(box, ctx) {
+    devCtx = ctx;
     var CSV = window.ASP_CSV, parsed = null;
     box.innerHTML =
       '<section class="card"><h2>นำเข้ารายชื่อ ASP</h2>' +
@@ -104,6 +105,7 @@ window.ASP_STAFF = (function () {
           ctx.call("providers.verify", { provider_id: b.getAttribute("data-verify"), show_public: !!(pub && pub.checked) }).then(loadList).catch(function (e) { b.disabled = false; alert(e.message); });
         });
       });
+      Array.prototype.forEach.call(box.querySelectorAll(".dev-box"), bindDev);
       Array.prototype.forEach.call(box.querySelectorAll("[data-base]"), function (b) {
         b.addEventListener("click", function () {
           var id = b.getAttribute("data-base"), item = b.closest(".asp-item"), out = item.querySelector(".base-msg");
@@ -133,6 +135,37 @@ window.ASP_STAFF = (function () {
     return h + "</section>";
   }
 
+  function trRow(t) {
+    return '<div class="tr-row"><input class="field tr-course" type="text" maxlength="120" aria-label="ชื่อหลักสูตร" placeholder="ชื่อหลักสูตร" value="' + esc(t.course) + '">' +
+      '<input class="field tr-date" type="date" aria-label="วันที่อบรม" value="' + esc(t.date) + '">' +
+      '<input class="field tr-org" type="text" maxlength="120" aria-label="ผู้จัด" placeholder="ผู้จัด เช่น สนง.เกษตรจังหวัด" value="' + esc(t.organizer) + '">' +
+      '<button type="button" class="asp-btn asp-btn-quiet tr-del" aria-label="ลบการอบรมนี้">ลบ</button></div>';
+  }
+  function devHtml(p) {
+    var lv = ["เริ่มต้น", "พร้อมรับงาน", "เต็มรูปแบบ"], tr = p.trainings || [];
+    return '<details class="dev-box" data-pid="' + esc(p.provider_id) + '"><summary>ทะเบียนพัฒนา ASP' + (tr.length ? " · อบรมแล้ว " + tr.length + " หลักสูตร" : " · ยังไม่มีบันทึกอบรม") + '</summary>' +
+      '<label class="field-label">ระดับความพร้อม</label><select class="field dev-level"><option value="">ยังไม่ประเมิน</option>' + lv.map(function (x) { return "<option" + (x === p.readiness_level ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select>" +
+      '<label class="field-label">จำนวนเครื่องจักร (เครื่อง)</label><input class="field dev-mc" type="text" inputmode="numeric" value="' + esc(p.machine_count) + '">' +
+      '<p class="meta">ประวัติการอบรม (มีอย่างน้อย 1 รายการ ป้าย “ผ่านการอบรมจาก สนง.เกษตร” จะขึ้นบนการ์ด ASP)</p><div class="tr-rows">' + tr.map(trRow).join("") + '</div>' +
+      '<div class="actions"><button type="button" class="asp-btn asp-btn-quiet asp-block btn-tap tr-add">+ เพิ่มการอบรม</button>' +
+      '<div class="dev-msg" role="status" aria-live="polite"></div><button type="button" class="asp-btn asp-btn-primary asp-block btn-tap dev-save">บันทึกทะเบียนพัฒนา</button></div></details>';
+  }
+  function bindDev(d) {
+    var rows = d.querySelector(".tr-rows"), msg = d.querySelector(".dev-msg");
+    d.querySelector(".tr-add").addEventListener("click", function () { rows.insertAdjacentHTML("beforeend", trRow({ course: "", date: "", organizer: "" })); });
+    d.addEventListener("click", function (e) { if (e.target.classList.contains("tr-del")) e.target.closest(".tr-row").remove(); });
+    d.querySelector(".dev-save").addEventListener("click", function () {
+      var b = this, tr = Array.prototype.map.call(rows.querySelectorAll(".tr-row"), function (r) {
+        return { course: r.querySelector(".tr-course").value.trim(), date: r.querySelector(".tr-date").value, organizer: r.querySelector(".tr-org").value.trim() };
+      });
+      b.disabled = true; msg.innerHTML = notice("กำลังบันทึก…");
+      devCtx.call("providers.develop", { provider_id: d.getAttribute("data-pid"), readiness_level: d.querySelector(".dev-level").value, machine_count: d.querySelector(".dev-mc").value.trim(), trainings: tr })
+        .then(function () { b.disabled = false; msg.innerHTML = notice("บันทึกแล้ว"); d.querySelector("summary").textContent = "ทะเบียนพัฒนา ASP · " + (tr.length ? "อบรมแล้ว " + tr.length + " หลักสูตร" : "ยังไม่มีบันทึกอบรม"); })
+        .catch(function (er) { b.disabled = false; msg.innerHTML = notice(esc(er.message), "err"); });
+    });
+  }
+  var devCtx = null;
+
   function listHtml(list) {
     if (!list.length) return "<p>ยังไม่มี ASP ในพื้นที่ของคุณ นำเข้าไฟล์ด้านบนเพื่อเริ่มต้น</p>";
     return list.map(function (p) {
@@ -143,7 +176,7 @@ window.ASP_STAFF = (function () {
         (hasBase ? "<p>จุดจอด: " + esc(p.base_lat) + ", " + esc(p.base_lng) + "</p>" : '<p class="warn-text">ยังไม่ได้ตั้งพิกัดจุดจอด</p>') +
         '<div class="coord-row"><div><label>ละติจูด</label><input class="field in-lat" inputmode="decimal" placeholder="16.4827" value="' + (hasBase ? esc(p.base_lat) : "") + '"></div>' +
         '<div><label>ลองจิจูด</label><input class="field in-lng" inputmode="decimal" placeholder="99.5226" value="' + (hasBase ? esc(p.base_lng) : "") + '"></div></div>' +
-        '<div class="base-msg" role="status" aria-live="polite"></div>' +
+        '<div class="base-msg" role="status" aria-live="polite"></div>' + devHtml(p) +
         '<div class="actions"><button type="button" class="asp-btn asp-btn-quiet asp-block btn-tap" data-base="' + esc(p.provider_id) + '">บันทึกพิกัดจุดจอด</button>' +
         (ok ? "" : '<label class="check"><input type="checkbox" class="v-public"' + (p.show_public === "ใช่" ? " checked" : "") + '> ASP ยินยอมให้แสดงเบอร์โทรต่อสาธารณะ</label>' + (p.self_registered ? '<p class="meta">ASP สมัครเอง ตรวจชื่อ เบอร์ และบริการก่อนกดยืนยัน</p>' : "") +
         '<button type="button" class="asp-btn asp-btn-primary asp-block btn-tap" data-verify="' + esc(p.provider_id) + '">ยืนยันตัวตน ASP รายนี้</button>') + "</div></article>";

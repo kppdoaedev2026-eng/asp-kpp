@@ -25,12 +25,14 @@ window.ASP_SEARCH = (function () {
       (p.phone ? "" : '<p class="meta pad">ASP รายนี้ยังไม่เปิดเบอร์ต่อสาธารณะ ดูโปรไฟล์เพื่อดูรายละเอียด</p>');
   }
 
+  function trainedBadge(p) { return p.trained ? ' <span class="asp-chip asp-chip-trained">ผ่านการอบรมจาก สนง.เกษตร</span>' : ""; }
+
   function cardHtml(p, cat) {
     var shown = p.services.slice(0, 2), first = shown[0];
     var c = cat || (first && first.cat_id) || "soil";
     return '<article class="asp-card c-' + esc(c) + '"><div class="asp-card-top"><div><h3>' + esc(p.name) + "</h3>" +
       '<p class="meta">' + esc(p.type) + " · " + esc(p.districts.join(", ")) + "</p>" +
-      '<span class="asp-chip ' + (p.available ? "asp-chip-free" : "asp-chip-full") + '">' + (p.available ? "ว่างรับงาน" : "คิวเต็ม") + "</span></div></div>" +
+      '<span class="asp-chip ' + (p.available ? "asp-chip-free" : "asp-chip-full") + '">' + (p.available ? "ว่างรับงาน" : "คิวเต็ม") + "</span>" + trainedBadge(p) + "</div></div>" +
       '<div class="rate">' + shown.map(function (s) { return "<b>" + esc(s.name) + " · " + priceLine(s) + "</b>"; }).join("") +
       "<small>ราคาเบื้องต้น ไม่รวมค่าเดินทาง · ปักหมุดแปลงเพื่อดูราคารวม</small></div>" + actsHtml(p, cat) + "</article>";
   }
@@ -129,7 +131,7 @@ window.ASP_SEARCH = (function () {
       box.innerHTML = '<a class="back-link" href="#home">‹ กลับไปค้นหา</a>' +
         '<section class="card"><h2>' + esc(p.name) + '</h2><p>' + esc(p.type) + " · " + esc(p.districts.join(", ")) + (p.subdistrict ? " (ฐาน ต." + esc(p.subdistrict) + ")" : "") + "</p>" +
         '<span class="asp-chip ' + (p.available ? "asp-chip-free" : "asp-chip-full") + '">' + (p.available ? "ว่างรับงาน" : "คิวเต็ม") + "</span>" +
-        '<p class="verified">✓ ยืนยันตัวตนโดย สนง.เกษตรจังหวัดกำแพงเพชร</p></section>' +
+        '<p class="verified">✓ ยืนยันตัวตนโดย สนง.เกษตรจังหวัดกำแพงเพชร</p>' + trainedBadge(p) + '</section>' +
         '<section class="card"><h2>ราคาเบื้องต้น</h2><p class="meta">ไม่รวมค่าเดินทาง · ASP เป็นผู้ตั้ง ราคาจริงคือราคาที่ ASP เสนอ</p>' +
         p.services.map(function (s) {
           return '<div class="price-row"><span>' + esc(s.name) + '<small>' + esc(catName(s.cat_id)) + (s.crops.length ? " · " + esc(s.crops.join(", ")) : " · ทุกพืช") + "</small></span><b>" + priceLine(s) + "</b></div>";

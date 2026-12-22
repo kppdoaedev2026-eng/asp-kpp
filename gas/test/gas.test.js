@@ -29,7 +29,7 @@ sandbox.SpreadsheetApp = { openById: () => ({ getSheetByName: (n) => store.sheet
 sandbox.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
 sandbox.ContentService = { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ getContent: () => t, setMimeType() { return this; } }) };
 
-for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
 const S = vm.runInContext('ASP_SCHEMA', sandbox);
 
 // 1) โครงสร้าง 12 แผ่นงานตามแนวคิด
@@ -67,7 +67,7 @@ store.sheets.AuditLog = mkSheet('AuditLog', [['time','actor','sheet','record_id'
 store.sheets.Reviews = mkSheet('Reviews', [['review_id','job_id','rating','comment','provider_reply','created_at','replied_at']]);
 const get = (q) => JSON.parse(sandbox.doGet({ parameter: q }).getContent());
 const post = (b) => JSON.parse(sandbox.doPost({ postData: { contents: typeof b === 'string' ? b : JSON.stringify(b) } }).getContent());
-assert.strictEqual(get({}).data.version, '1.6');                       // ไม่ระบุ action = ping
+assert.strictEqual(get({}).data.version, '1.7');                       // ไม่ระบุ action = ping
 assert.strictEqual(post({ action: 'categories.list' }).data.length, 2);
 assert.strictEqual(post({ action: 'nope' }).error.code, 'UNKNOWN_ACTION');
 assert.strictEqual(post('ไม่ใช่ json').error.code, 'BAD_REQUEST');
@@ -395,4 +395,27 @@ assert.strictEqual(save({ fee: okFee, services: [{ service_id: store.sheets.Serv
 r = save({ fee: okFee, services: [{ service_id: sid, unit: 'ไร่', prices: { 'ทุกพืช': 320, 'ข้าว': '350' } }] }).data;
 assert.strictEqual(r.fee.mode, 'ช่วงระยะ'); assert.strictEqual(r.fee.bands.length, 2); assert.deepStrictEqual(r.services[0].prices, { 'ทุกพืช': 320, 'ข้าว': 350 }); assert.strictEqual(r.fee.min_charge, 1500);
 assert.ok(!JSON.stringify(store.sheets.AuditLog.rows).includes('0855555551'));
+
+// ===== 11) ขั้น 1.7: ทะเบียนพัฒนา ASP =====
+const tProv = store.sheets.Providers.rows[1][0];
+const dev = (tok, b) => post({ action: 'providers.develop', idToken: tok, payload: b });
+const okTr = [{ course: 'ช่างซ่อมเครื่องจักรกลเกษตรเบื้องต้น', date: '2026-11-20', organizer: 'สนง.เกษตรจังหวัด' }];
+assert.strictEqual(dev(farmer, { provider_id: tProv }).error.code, 'FORBIDDEN'); // เกษตรกรทั่วไปทำไม่ได้
+assert.strictEqual(dev(pT, { provider_id: tProv }).error.code, 'FORBIDDEN');     // ASP ตั้งป้ายเองไม่ได้
+assert.strictEqual(dev(prT, { provider_id: 'p_nope' }).error.code, 'NOT_FOUND');
+assert.strictEqual(dev(prT, { provider_id: tProv, readiness_level: 'เทพ' }).error.code, 'BAD_REQUEST');
+assert.strictEqual(dev(prT, { provider_id: tProv, machine_count: -1 }).error.code, 'BAD_REQUEST');
+assert.strictEqual(dev(prT, { provider_id: tProv, machine_count: 2.5 }).error.code, 'BAD_REQUEST');
+assert.strictEqual(dev(prT, { provider_id: tProv, trainings: [{ course: '', date: '2026-11-20' }] }).error.code, 'BAD_REQUEST');
+assert.strictEqual(dev(prT, { provider_id: tProv, trainings: [{ course: 'x', date: '20/11/2569' }] }).error.code, 'BAD_REQUEST');
+assert.strictEqual(dev(prT, { provider_id: tProv, trainings: [{ course: 'x', date: '2999-01-01' }] }).error.code, 'BAD_REQUEST');
+assert.strictEqual(dev(prT, { provider_id: tProv, trainings: new Array(21).fill(okTr[0]) }).error.code, 'BAD_REQUEST');
+// ก่อนบันทึก: ไม่มีป้าย
+assert.ok(!sandbox.hasTraining_(store.sheets.Providers.rows[1].reduce((o, v, i) => (o[store.sheets.Providers.rows[0][i]] = v, o), {})));
+assert.strictEqual(dev(prT, { provider_id: tProv, readiness_level: 'พร้อมรับงาน', machine_count: 3, trainings: okTr }).data.trainings.length, 1);
+const lst = post({ action: 'providers.list', idToken: prT }).data.filter(x => x.provider_id === tProv)[0];
+assert.strictEqual(lst.readiness_level, 'พร้อมรับงาน'); assert.strictEqual(lst.machine_count, 3); assert.strictEqual(lst.trainings[0].course, okTr[0].course);
+// ลบการอบรมทั้งหมด = ป้ายหาย
+dev(prT, { provider_id: tProv, trainings: [] });
+assert.strictEqual(post({ action: 'providers.list', idToken: prT }).data.filter(x => x.provider_id === tProv)[0].trainings.length, 0);
 console.log('ผ่านทั้งหมด: โครงสร้าง 12 แผ่นงาน, API, สิทธิ์, AuditLog, ตรวจ LINE token, ความยินยอม PDPA, ผูกบัญชีเจ้าหน้าที่, นำเข้า ASP, สมัครเอง, ค้นหา, ความเป็นส่วนตัวของเบอร์');

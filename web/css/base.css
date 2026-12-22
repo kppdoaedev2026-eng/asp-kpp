@@ -134,3 +134,11 @@ select.field{min-height:48px}
 .pr-row .asp-btn{min-height:48px}
 .pr-rows,.bd-rows{margin:var(--space-2) 0}
 #fe-free,#fe-perkm,#fe-bands{margin:var(--space-3) 0}
+
+/* ขั้น 1.7: ทะเบียนพัฒนา ASP + ป้ายอบรม */
+.asp-chip-trained{background:var(--gold-100);color:var(--gold-ink);margin-left:var(--space-1)}
+.dev-box{margin:var(--space-3) 0;border:1px solid var(--line);border-radius:var(--radius-md);padding:var(--space-2) var(--space-3)}
+.dev-box summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.tr-row{display:grid;gap:var(--space-2);margin-bottom:var(--space-3);padding-bottom:var(--space-3);border-bottom:1px dashed var(--line)}
+.tr-row .field{width:100%}
+.tr-row .asp-btn{min-height:48px}
