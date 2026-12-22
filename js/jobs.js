@@ -22,10 +22,17 @@ window.ASP_JOBS = (function () {
         if (j.crop_mismatch) h += notice("ASP แจ้งว่าพืชไม่ตรงกับที่แจ้ง กรุณายืนยันพืชของแปลงนี้อีกครั้ง ASP จึงจะเสนอราคาได้", "warn");
         if (j.quote) h += '<div class="asp-receipt"><div class="row"><span>ราคาต่อหน่วยที่ ASP เสนอ</span><span>' + baht(j.quote.unit_price) + "</span></div>" + (j.quote.travel_fee != null ? '<div class="row"><span>ค่าเคลื่อนย้าย</span><span>' + baht(j.quote.travel_fee) + "</span></div>" : "") +
           (Number(j.quote.discount) ? '<div class="row"><span>ส่วนลด</span><span>−' + baht(j.quote.discount) + "</span></div>" : "") + '<hr><div class="total"><span>ASP เสนอรวม</span><b>' + baht(j.quote.total) + ' บาท</b></div></div>';
+        if (j.quote) h += '<div class="actions"><button type="button" class="asp-btn asp-btn-primary asp-block btn-tap jb-confirm" data-total="' + esc(j.quote.total) + '">ยืนยันจ้าง ' + baht(j.quote.total) + ' บาท</button></div><p class="meta">กดยืนยันแล้ว ASP จะเห็นชื่อ เบอร์โทร และตำแหน่งแปลงของคุณเพื่อติดต่อนัดหมาย</p><div class="jb-cmsg" role="status" aria-live="polite"></div>';
+        if (j.status === "ยืนยัน") h += notice("ยืนยันจ้างแล้ว ASP จะติดต่อกลับเพื่อนัดหมาย");
         if (j.can_recrop) h += '<div class="actions"><button type="button" class="asp-btn asp-btn-quiet asp-block btn-tap jb-recrop">' + (j.crop_mismatch ? "ยืนยันพืชอีกครั้ง" : "ยืนยัน/เปลี่ยนพืช") + '</button></div><div class="jb-area" role="status"></div>';
         h += "</section>";
       });
       box.innerHTML = h;
+      Array.prototype.forEach.call(box.querySelectorAll(".jb-confirm"), function (b) { b.addEventListener("click", function () {
+        var card = b.closest("[data-job]"), m = card.querySelector(".jb-cmsg"); b.disabled = true; m.innerHTML = notice("กำลังยืนยัน…");
+        ctx.call("jobs.confirm", { job_id: card.getAttribute("data-job"), total: Number(b.getAttribute("data-total")) }).then(function () { renderList(box, ctx); })
+          .catch(function (e) { b.disabled = false; m.innerHTML = notice(esc(e.message), "err"); });
+      }); });
       Array.prototype.forEach.call(box.querySelectorAll(".jb-recrop"), function (b) { b.addEventListener("click", function () { recrop(box, ctx, b.closest("[data-job]"), d.jobs); }); });
     }).catch(function (e) { box.innerHTML = notice(esc(e.message), "err"); });
   }
