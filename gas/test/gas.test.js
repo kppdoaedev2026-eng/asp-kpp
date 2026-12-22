@@ -29,7 +29,7 @@ sandbox.SpreadsheetApp = { openById: () => ({ getSheetByName: (n) => store.sheet
 sandbox.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
 sandbox.ContentService = { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ getContent: () => t, setMimeType() { return this; } }) };
 
-for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Plots.gs', 'Jobs.gs', 'Notify.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Plots.gs', 'Jobs.gs', 'Notify.gs', 'Lifecycle.gs', 'Group.gs', 'Reports.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
 const S = vm.runInContext('ASP_SCHEMA', sandbox);
 
 // 1) โครงสร้าง 12 แผ่นงานตามแนวคิด
@@ -64,10 +64,11 @@ store.sheets.Services = mkSheet('Services', [S.find(x => x.name === 'Services').
 store.sheets.Staff = mkSheet('Staff', [S.find(x => x.name === 'Staff').headers.slice(),
   ['prov@x','จ','จังหวัด','ทุกอำเภอ','ใช่','','Uprov','',''],['amp@x','อ','อำเภอ','คลองขลุง, ลานกระบือ','ใช่','','Uamp','',''],['off@x','ออก','จังหวัด','ทุกอำเภอ','ไม่','','Uoff','','']]);
 store.sheets.AuditLog = mkSheet('AuditLog', [['time','actor','sheet','record_id','action','old_value','new_value']]);
+store.sheets.Issues = mkSheet('Issues', [S.find(x => x.name === 'Issues').headers.slice()]);
 store.sheets.Reviews = mkSheet('Reviews', [['review_id','job_id','rating','comment','provider_reply','created_at','replied_at']]);
 const get = (q) => JSON.parse(sandbox.doGet({ parameter: q }).getContent());
 const post = (b) => JSON.parse(sandbox.doPost({ postData: { contents: typeof b === 'string' ? b : JSON.stringify(b) } }).getContent());
-assert.strictEqual(get({}).data.version, '2.4');                       // ไม่ระบุ action = ping
+assert.strictEqual(get({}).data.version, '2.7');                       // ไม่ระบุ action = ping
 assert.strictEqual(post({ action: 'categories.list' }).data.length, 2);
 assert.strictEqual(post({ action: 'nope' }).error.code, 'UNKNOWN_ACTION');
 assert.strictEqual(post('ไม่ใช่ json').error.code, 'BAD_REQUEST');
@@ -656,6 +657,104 @@ const noLine = vm.runInContext('notifyJob_', sandbox)(J3, '', { type: 'text', te
 // ปุ่ม confirm ของหน้าเว็บมีอยู่ และ token ไม่อยู่ในซอร์ส
 assert.ok(fs.readFileSync(path.join(dir, '..', 'web', 'js', 'jobs.js'), 'utf8').includes('jobs.confirm'));
 ['Notify.gs', 'Jobs.gs', 'Api.gs'].forEach(f => assert.ok(!/Bearer [A-Za-z0-9+\/=]{20,}/.test(fs.readFileSync(path.join(dir, f), 'utf8')), 'token ในซอร์ส ' + f));
+// ===== 16) ขั้น 2.5: วงจรงาน รีวิว แจ้งปัญหา =====
+const L1 = newJob(mkPlot('แปลงเจ็ด')).data.job_id;
+assert.strictEqual(A('jobs.start', { job_id: L1 }).error.code, 'BAD_STATE'); // ข้ามขั้นไม่ได้ (ยังรอตอบ)
+A('jobs.offer', { job_id: L1, unit_price: 300 });
+assert.strictEqual(A('jobs.start', { job_id: L1 }).error.code, 'BAD_STATE'); // ยังไม่ยืนยันจ้าง
+assert.strictEqual(jb('jobs.confirm', fm2, { job_id: L1 }).data.status, 'ยืนยัน');
+assert.strictEqual(A('jobs.finish', { job_id: L1 }).error.code, 'BAD_STATE'); // ต้องเริ่มงานก่อน
+assert.strictEqual(jb('jobs.start', other, { job_id: L1 }).error.code !== undefined, true); // ASP คนอื่นทำไม่ได้
+assert.strictEqual(A('jobs.start', { job_id: L1 }).data.status, 'กำลังทำ');
+assert.strictEqual(jb('jobs.cancel', fm2, { job_id: L1 }).error.code, 'BAD_STATE'); // เริ่มแล้วยกเลิกเองไม่ได้
+assert.strictEqual(jb('reviews.create', fm2, { job_id: L1, rating: 5 }).error.code, 'BAD_STATE'); // ยังไม่เสร็จให้ดาวไม่ได้
+fetchCalls.length = 0;
+assert.strictEqual(A('jobs.finish', { job_id: L1, final_total: 1450 }).data.status, 'เสร็จ');
+assert.strictEqual(pushes().length, 0); /* ครบโควตา 4 ข้อความต่องานแล้ว ไม่ส่ง LINE ตอนงานเสร็จ */ assert.strictEqual(rowOf('Jobs', 'job_id', L1).r[rowOf('Jobs', 'job_id', L1).h.indexOf('pay_status')], 'ยังไม่จ่าย');
+assert.strictEqual(A('jobs.paid', { job_id: L1 }).data.pay_status, 'จ่ายแล้ว');
+// รีวิว
+assert.strictEqual(jb('reviews.create', fm2, { job_id: L1, rating: 9 }).error.code, 'BAD_REQUEST');
+assert.strictEqual(jb('reviews.create', fm3, { job_id: L1, rating: 5 }).error.code, 'NOT_FOUND'); // ไม่ใช่เจ้าของงาน
+assert.ok(jb('reviews.create', fm2, { job_id: L1, rating: 4, comment: 'ทำเรียบร้อย', saved_time: 'ใช่', price_vs: 'ดีกว่าเดิม' }).ok);
+assert.strictEqual(jb('reviews.create', fm2, { job_id: L1, rating: 5 }).error.code, 'DUPLICATE');
+assert.strictEqual(A('reviews.reply', { job_id: L1, reply: 'ขอบคุณครับ' }).ok, true);
+assert.strictEqual(A('reviews.reply', { job_id: L1, reply: 'อีกครั้ง' }).error.code, 'DUPLICATE');
+const rv = jb('jobs.mine', fm2).data.jobs.filter(x => x.job_id === L1)[0]; assert.strictEqual(rv.review.rating, 4); assert.strictEqual(rv.review.reply, 'ขอบคุณครับ'); assert.strictEqual(rv.can_review, false);
+assert.strictEqual(rowOf('Providers', 'provider_id', selfId).r[rowOf('Providers', 'provider_id', selfId).h.indexOf('rating_avg')] > 0, true);
+const pub = jb('asp.get', fm2, { provider_id: selfId }).data; assert.ok(pub.reviews.length >= 1); assert.ok(!JSON.stringify(pub.reviews).includes('ลุงสอง'));
+// ยกเลิก
+const C1 = newJob(mkPlot('แปลงแปด')).data.job_id; assert.strictEqual(jb('jobs.cancel', fm3, { job_id: C1 }).error.code, 'NOT_FOUND');
+assert.strictEqual(jb('jobs.cancel', fm2, { job_id: C1 }).data.status, 'ยกเลิก'); assert.strictEqual(jb('jobs.cancel', fm2, { job_id: C1 }).error.code, 'BAD_STATE');
+// แจ้งปัญหา
+assert.strictEqual(jb('issues.create', fm2, { job_id: L1, type: 'ไม่มีประเภทนี้', detail: 'x' }).error.code, 'BAD_REQUEST');
+assert.strictEqual(jb('issues.create', fm3, { job_id: L1, type: 'งานไม่เสร็จ', detail: 'x' }).error.code, 'NOT_FOUND');
+const is1 = jb('issues.create', fm2, { job_id: L1, type: 'ราคาไม่ตรงที่ตกลง', detail: 'เก็บเกินที่ตกลง' }); assert.ok(is1.ok);
+assert.strictEqual(rowOf('Issues', 'issue_id', is1.data.issue_id).r[rowOf('Issues', 'issue_id', is1.data.issue_id).h.indexOf('district')], 'คลองขลุง');
+// ขั้น 2.6: เจ้าหน้าที่เห็นเรื่องแจ้งปัญหาเฉพาะอำเภอตัวเอง
+const tAmp2 = asLine('Uamp', 'อ'), tProv2 = asLine('Uprov', 'จ'), tOther2 = asLine('Uk', 'อ2');
+assert.ok(jb('issues.list', tAmp2).data.issues.some(x => x.issue_id === is1.data.issue_id));
+assert.ok(jb('issues.list', tProv2).data.issues.some(x => x.issue_id === is1.data.issue_id));
+assert.ok(!jb('issues.list', tOther2).data.issues.some(x => x.issue_id === is1.data.issue_id)); // อำเภอไทรงามไม่เห็นเรื่องของคลองขลุง
+assert.strictEqual(jb('issues.update', tOther2, { issue_id: is1.data.issue_id, status: 'ปิดเรื่อง' }).error.code, 'NOT_FOUND');
+assert.strictEqual(jb('issues.update', tAmp2, { issue_id: is1.data.issue_id, status: 'มั่ว' }).error.code, 'BAD_REQUEST');
+assert.strictEqual(jb('issues.update', tAmp2, { issue_id: is1.data.issue_id, status: 'กำลังดำเนินการ' }).data.status, 'กำลังดำเนินการ');
+assert.strictEqual(jb('issues.list', farmer).error.code !== undefined, true); // เกษตรกรเรียกไม่ได้
+assert.ok(store.sheets.AuditLog.rows.some(r => r[2] === 'Issues' && r[3] === is1.data.issue_id && String(r[4]).length)); // มีรอยแก้ใน AuditLog
+// ===== 17) ขั้น 2.7: จ้างรวมกลุ่ม =====
+const sOf = (id) => ({ plot_id: id, season_id: jb('jobs.quote', fm2, { provider_id: selfId, service_id: svcId, plot_id: id }).data.season.season_id });
+const gp = [mkPlot('กลุ่ม ก'), mkPlot('กลุ่ม ข'), mkPlot('กลุ่ม ค')].map(sOf);
+const gBase = { provider_id: selfId, service_id: svcId, crop_confirmed: true, wanted_date: addD(6) };
+assert.strictEqual(jb('jobs.createGroup', fm2, Object.assign({}, gBase, { plots: [gp[0]] })).error.code, 'BAD_REQUEST'); // ต้องมีอย่างน้อย 2 แปลง
+assert.strictEqual(jb('jobs.createGroup', fm2, Object.assign({}, gBase, { plots: [gp[0], gp[0]] })).error.code, 'BAD_REQUEST'); // ซ้ำ
+assert.strictEqual(jb('jobs.createGroup', fm3, Object.assign({}, gBase, { plots: [gp[0], gp[1]] })).error.code !== undefined, true); // แปลงของคนอื่น
+// ต่างตำบล → ปฏิเสธ
+const farP = pl('plots.save', fm2, { label: 'ไกล', district: 'คลองขลุง', subdistrict: 'ตำบลอื่น', method: 'กรอกเอง', rai: 5, ngan: 0, wa: 0, lat: 16.5, lng: 99.5 }).data.plot_id; jb('plots.season', fm2, { plot_id: farP, crop: 'มันสำปะหลัง', plant_month: thisYm });
+assert.strictEqual(jb('jobs.createGroup', fm2, Object.assign({}, gBase, { plots: [gp[0], sOf(farP)] })).error.code, 'BAD_REQUEST');
+fetchCalls.length = 0;
+const gr = jb('jobs.createGroup', fm2, Object.assign({}, gBase, { plots: gp })); assert.ok(gr.ok, JSON.stringify(gr)); assert.strictEqual(gr.data.job_ids.length, 3);
+assert.strictEqual(pushes().length, 1); // แจ้ง ASP ครั้งเดียวต่อกลุ่ม ไม่ใช่ 3 ครั้ง
+let gm = jb('jobs.mine', fm2).data.jobs.filter(x => x.group_id === gr.data.group_id); assert.strictEqual(gm.length, 3); assert.strictEqual(gm[0].group.count, 3);
+const travelSum = gm.reduce((a, x) => a + (x.estimate_total == null ? 0 : 1), 0);
+// ASP เสนอราคาทั้งกลุ่ม: ค่าเคลื่อนย้ายรวม 300 แบ่งตามไร่ (แปลงละ 5 ไร่ → 100 ต่อแปลง) ส่วนลดรวม 30 → 10 ต่อแปลง
+fetchCalls.length = 0;
+const og = A('jobs.offerGroup', { job_id: gr.data.job_ids[0], unit_price: 100, travel_fee: 300, discount: 30 });
+assert.ok(og.ok, JSON.stringify(og)); assert.strictEqual(og.data.count, 3); assert.deepStrictEqual(og.data.totals, [590, 590, 590]); assert.strictEqual(og.data.total, 1770);
+assert.strictEqual(pushes().length, 1);
+gm = jb('jobs.mine', fm2).data.jobs.filter(x => x.group_id === gr.data.group_id); assert.ok(gm.every(x => x.status === 'เสนอราคา')); assert.strictEqual(gm[0].group.quoted_total, 1770);
+assert.strictEqual(jb('jobs.confirmGroup', fm2, { job_id: gr.data.job_ids[1], total: 999 }).error.code, 'STALE');
+assert.strictEqual(jb('jobs.confirmGroup', fm3, { job_id: gr.data.job_ids[1] }).error.code, 'NOT_FOUND');
+assert.strictEqual(jb('jobs.confirmGroup', fm2, { job_id: gr.data.job_ids[1], total: 1770 }).data.count, 3);
+gm = jb('jobs.mine', fm2).data.jobs.filter(x => x.group_id === gr.data.group_id); assert.ok(gm.every(x => x.status === 'ยืนยัน'));
+assert.strictEqual(A('jobs.incoming').data.jobs.filter(x => x.group_id === gr.data.group_id)[0].group_count, 3);
+// ===== 18) ขั้น 2.8 รายงานผล + 2.9 พยากรณ์ =====
+const rp = jb('reports.summary', tProv2, {}).data, rpA = jb('reports.summary', tAmp2, {}).data, rpO = jb('reports.summary', tOther2, {}).data;
+(function () {
+  // นับมือจากแผ่นงาน Jobs แล้วเทียบกับรายงาน (จังหวัดเห็นทุกอำเภอ)
+  const hj = store.sheets.Jobs.rows[0], rowsJ = store.sheets.Jobs.rows.slice(1).filter(r => r[0] !== '');
+  const col = (r, n) => r[hj.indexOf(n)];
+  const live = rowsJ.filter(r => col(r, 'status') !== 'ยกเลิก' && String(col(r, 'requested_at') || col(r, 'confirmed_at')).length);
+  const done = live.filter(r => col(r, 'status') === 'เสร็จ');
+  assert.strictEqual(rp.total.jobs, live.length); assert.strictEqual(rp.total.done, done.length);
+  assert.strictEqual(rp.total.value, done.reduce((a, r) => a + (Number(col(r, 'agreed_total')) || 0), 0));
+  assert.strictEqual(Math.round(rp.total.rai * 100), Math.round(done.reduce((a, r) => a + (Number(col(r, 'area_rai')) || 0), 0) * 100));
+  assert.strictEqual(rp.rows.reduce((a, r) => a + r.jobs, 0), rp.total.jobs);
+})();
+assert.ok(rp.total.done >= 1); assert.ok(rp.rows.some(r => r.saved_yes >= 1 && r.price_better >= 1)); // คำตอบหลังงานเสร็จถูกนับ
+assert.ok(rpA.rows.every(r => ['คลองขลุง', 'ลานกระบือ'].includes(r.district)));               // อำเภอเห็นเฉพาะของตัวเอง
+assert.ok(rpO.rows.every(r => r.district === 'ไทรงาม')); assert.ok(rpA.total.jobs <= rp.total.jobs);
+assert.strictEqual(jb('reports.summary', tProv2, { from: '2030-05', to: '2030-01' }).error.code, 'BAD_REQUEST');
+assert.strictEqual(jb('reports.summary', farmer, {}).error.code !== undefined, true);          // เกษตรกรเรียกไม่ได้
+assert.ok(!JSON.stringify(rp).includes('0822222222') && !JSON.stringify(rp).includes('ลุงสอง')); // ไม่มีข้อมูลส่วนตัว
+// พยากรณ์: 3 แปลง × 20 ไร่ ในตำบลเดียวที่ครบเก็บเกี่ยวใน 10 วัน → รวม 60 ไร่ แสดงเป็นยอดรวมเท่านั้น
+const fp = [1, 2, 3].map(i => { const o = pl('plots.save', fm2, { label: 'พยากรณ์' + i, district: 'ลานกระบือ', subdistrict: 'ตำบลพยากรณ์', method: 'กรอกเอง', rai: 20, ngan: 0, wa: 0, lat: 16.5, lng: 99.5 }).data; jb('plots.season', fm2, { plot_id: o.plot_id, crop: 'มันสำปะหลัง', plant_month: thisYm, expected_harvest: addD(10) }); return o.plot_id; });
+const fa = A('forecast.get').data; const fr = fa.items.filter(x => x.subdistrict === 'ตำบลพยากรณ์')[0];
+assert.ok(fr, JSON.stringify(fa)); assert.strictEqual(fr.rai, 60); assert.strictEqual(fr.crop, 'มันสำปะหลัง');
+assert.ok(!JSON.stringify(fa).includes(fp[0]) && !JSON.stringify(fa).includes('plot_id') && !JSON.stringify(fa).includes('ลุงสอง')); // ไม่เปิดเผยแปลงรายตัว/เจ้าของ
+assert.ok(jb('forecast.staff', tAmp2).data.items.some(x => x.subdistrict === 'ตำบลพยากรณ์'));
+assert.ok(!jb('forecast.staff', tOther2).data.items.some(x => x.subdistrict === 'ตำบลพยากรณ์')); // ไทรงามไม่เห็นของลานกระบือ
+// ต่ำกว่าเกณฑ์ (2 แปลง/น้อยกว่า 50 ไร่) ไม่แสดง
+const fl = pl('plots.save', fm2, { label: 'เล็ก', district: 'ลานกระบือ', subdistrict: 'ตำบลเล็ก', method: 'กรอกเอง', rai: 10, ngan: 0, wa: 0, lat: 16.5, lng: 99.5 }).data; jb('plots.season', fm2, { plot_id: fl.plot_id, crop: 'มันสำปะหลัง', plant_month: thisYm, expected_harvest: addD(5) });
+assert.ok(!A('forecast.get').data.items.some(x => x.subdistrict === 'ตำบลเล็ก'));
 // หน้าเว็บคำนวณพื้นที่ตรงกับหลังบ้าน
 const plSb = { window: {}, Math, Number, Object, String, isFinite, Date }; vm.createContext(plSb); vm.runInContext(fs.readFileSync(path.join(dir, '..', 'web', 'js', 'plots.js'), 'utf8'), plSb);
 const wp = plSb.window.ASP_PLOTS;

@@ -28,6 +28,11 @@ window.ASP_INBOX = (function () {
       });
       if (!jobs.length) h += '<section class="card"><p>เมื่อเกษตรกรส่งคำขอจ้าง จะขึ้นที่นี่</p></section>';
       box.innerHTML = h;
+      ctx.call("forecast.get", {}).then(function (f) {
+        if (!f.items.length) return;
+        box.insertAdjacentHTML("beforeend", '<section class="card"><h2>งานที่กำลังจะมา</h2><p class="meta">พื้นที่ในอำเภอของคุณที่จะครบอายุเก็บเกี่ยวใน ' + f.weeks + ' สัปดาห์ข้างหน้า (รวมรายตำบล ตั้งแต่ ' + f.min_rai + ' ไร่ขึ้นไป ไม่มีข้อมูลรายแปลง)</p>' +
+          f.items.map(function (x) { return '<p><b>ต.' + esc(x.subdistrict) + " อ." + esc(x.district) + "</b> · " + esc(x.crop) + " ~" + baht(x.rai) + " ไร่ · เก็บเกี่ยว " + esc(dateTh(x.harvest_from)) + (x.harvest_to !== x.harvest_from ? " – " + esc(dateTh(x.harvest_to)) : "") + "</p>"; }).join("") + "</section>");
+      }).catch(function () {});
     }).catch(function (e) { box.innerHTML = notice(esc(e.message), "err"); });
   }
 
@@ -51,14 +56,22 @@ window.ASP_INBOX = (function () {
       } else h += '<p class="meta">เบอร์โทรและตำแหน่งแปลงจะแสดงหลังเกษตรกรกดยืนยันจ้าง</p>';
       h += "</section>";
       if (j.crop_mismatch && !j.crop_confirmed_at) h += notice("คุณแจ้งว่าพืชไม่ตรง รอเกษตรกรยืนยันพืชใหม่ก่อน จึงจะเสนอราคาได้", "warn");
+      if (canOffer && j.group_count > 1) h += notice('งานนี้เป็นการจ้างรวมกลุ่ม ' + j.group_count + ' แปลง ติ๊กด้านล่างเพื่อเสนอราคาทั้งกลุ่มพร้อมกัน ระบบแบ่งค่าเคลื่อนย้ายและส่วนลดตามไร่ให้');
       if (canOffer) {
         h += '<section class="card"><h3>เสนอราคา</h3><p class="meta">' + (j.estimate_total != null ? "ราคาประมาณที่เกษตรกรเห็น " + baht(j.estimate_total) + " บาท" : "") + "</p>" +
           '<label class="field-label" for="of-price">ราคาต่อ' + esc(j.unit || "หน่วย") + ' (บาท)</label><input id="of-price" class="field" inputmode="decimal" value="' + esc(j.unit_price) + '">' +
           (needQty ? '<label class="field-label" for="of-qty">จำนวน' + esc(j.unit) + '</label><input id="of-qty" class="field" inputmode="decimal">' : "") +
           '<label class="field-label" for="of-travel">ค่าเคลื่อนย้าย (บาท)</label><input id="of-travel" class="field" inputmode="decimal" value="' + esc(j.travel_fee == null ? 0 : j.travel_fee) + '">' + (j.travel_fee == null ? '<p class="meta">แปลงอยู่นอกระยะที่คุณตั้งไว้ ใส่ค่าเคลื่อนย้ายที่ตกลงกัน</p>' : "") +
           '<label class="field-label" for="of-disc">ส่วนลด (บาท ถ้ามี)</label><input id="of-disc" class="field" inputmode="decimal" value="' + esc(j.discount || 0) + '"><div id="of-sum"></div>' +
-          '<div id="of-msg" role="status" aria-live="polite"></div><div class="actions"><button type="button" id="of-send" class="asp-btn asp-btn-primary asp-block btn-tap">ส่งราคา</button></div></section>';
+          (j.group_count > 1 ? '<label class="check"><input type="checkbox" id="of-group" checked> เสนอราคาทั้งกลุ่ม ' + j.group_count + ' แปลง (ค่าเคลื่อนย้ายและส่วนลดที่กรอกคือยอดรวมทั้งกลุ่ม จำนวนหน่วยก็รวมทั้งกลุ่ม)</label>' : "") + '<div id="of-msg" role="status" aria-live="polite"></div><div class="actions"><button type="button" id="of-send" class="asp-btn asp-btn-primary asp-block btn-tap">ส่งราคา</button></div></section>';
       }
+      var life = "";
+      if (j.status === "ยืนยัน") life += '<div class="actions"><button type="button" id="lf-start" class="asp-btn asp-btn-primary asp-block btn-tap">เริ่มงาน</button></div>';
+      if (j.status === "กำลังทำ") life += '<label class="field-label" for="lf-total">ยอดที่ได้จริง (บาท) ถ้าต่างจากที่เสนอ</label><input id="lf-total" class="field" inputmode="decimal" placeholder="' + esc(j.agreed_total == null ? "" : j.agreed_total) + '"><div class="actions"><button type="button" id="lf-finish" class="asp-btn asp-btn-primary asp-block btn-tap">งานเสร็จแล้ว</button></div>';
+      if ((j.status === "กำลังทำ" || j.status === "เสร็จ") && j.pay_status !== "จ่ายแล้ว") life += '<div class="actions"><button type="button" id="lf-paid" class="asp-btn asp-btn-quiet asp-block btn-tap">รับเงินแล้ว</button></div><p class="meta">ระบบแค่จดว่าได้รับเงินแล้ว ไม่ได้รับโอนเงินแทนคุณ</p>';
+      if (j.pay_status === "จ่ายแล้ว") life += '<p class="notice">บันทึกแล้ว: รับเงินแล้ว</p>';
+      if (j.review) life += '<div class="asp-receipt"><p><b>รีวิวจากเกษตรกร ' + "★".repeat(j.review.rating) + "</b></p>" + (j.review.comment ? "<p>“" + esc(j.review.comment) + "”</p>" : "") + (j.review.reply ? '<p class="meta">คำตอบของคุณ: ' + esc(j.review.reply) + "</p>" : '<label class="field-label" for="lf-reply">ตอบรีวิว (ไม่เกิน 300 ตัวอักษร)</label><textarea id="lf-reply" class="field" maxlength="300" rows="2"></textarea><div class="actions"><button type="button" id="lf-replygo" class="asp-btn asp-btn-quiet asp-block btn-tap">ส่งคำตอบ</button></div>') + "</div>";
+      if (life) h += '<section class="card"><h3>ความคืบหน้างาน</h3>' + life + '<div id="lf-msg" role="status" aria-live="polite"></div></section>';
       var more = [];
       if (["รอตอบ", "เสนอราคา", "ยืนยัน", "กำลังทำ"].indexOf(j.status) >= 0) more.push('<button type="button" id="jb-mismatch" class="asp-btn asp-btn-quiet asp-block btn-tap">พืชไม่ตรงกับที่แจ้ง</button><p class="meta">“พืชไม่ตรง” ขอให้เกษตรกรยืนยันพืชใหม่ ไม่นับเป็นการปฏิเสธงาน</p>');
       if (j.status === "รอตอบ" || j.status === "เสนอราคา") more.push('<button type="button" id="jb-decline" class="asp-btn asp-btn-quiet asp-block btn-tap">ปฏิเสธงานนี้</button>');
@@ -78,7 +91,7 @@ window.ASP_INBOX = (function () {
       var send = box.querySelector("#of-send");
       if (send) send.addEventListener("click", function () {
         var m = box.querySelector("#of-msg"); send.disabled = true; m.innerHTML = notice("กำลังส่ง…");
-        ctx.call("jobs.offer", { job_id: j.job_id, unit_price: box.querySelector("#of-price").value, travel_fee: box.querySelector("#of-travel").value, discount: box.querySelector("#of-disc").value, qty: box.querySelector("#of-qty") ? box.querySelector("#of-qty").value : "" })
+        ctx.call(box.querySelector("#of-group") && box.querySelector("#of-group").checked ? "jobs.offerGroup" : "jobs.offer", { job_id: j.job_id, unit_price: box.querySelector("#of-price").value, travel_fee: box.querySelector("#of-travel").value, discount: box.querySelector("#of-disc").value, qty: box.querySelector("#of-qty") ? box.querySelector("#of-qty").value : "" })
           .then(function (r) { box.innerHTML = back("#inbox", "กลับงานเข้า") + '<section class="card"><h2>ส่งราคาแล้ว</h2><p>เกษตรกรจะเห็นราคา <b>' + baht(r.total) + ' บาท</b> ในหน้า “งานของฉัน” ตอนนี้ระบบแจ้งเตือนทาง LINE ยังกำลังสร้าง ถ้าต้องการให้ตอบเร็ว โทรบอกเกษตรกรอีกทาง</p><div class="actions"><a class="asp-btn asp-btn-primary asp-block btn-tap" href="#inbox">กลับงานเข้า</a></div></section>'; })
           .catch(function (e) { send.disabled = false; m.innerHTML = notice(esc(e.message), "err"); });
       });
@@ -91,6 +104,16 @@ window.ASP_INBOX = (function () {
           ctx.call(action, { job_id: j.job_id }).then(function () { location.hash = "#inbox"; }).catch(function (e) { b.disabled = false; armed = false; m.innerHTML = notice(esc(e.message), "err"); });
         });
       }
+      function lf(sel, action, extra) {
+        var b = box.querySelector(sel); if (!b) return;
+        b.addEventListener("click", function () {
+          var m = box.querySelector("#lf-msg"), p = { job_id: j.job_id }; if (extra) extra(p);
+          b.disabled = true; m.innerHTML = notice("กำลังบันทึก…");
+          ctx.call(action, p).then(function () { renderJob(box, ctx, id); }).catch(function (e) { b.disabled = false; m.innerHTML = notice(esc(e.message), "err"); });
+        });
+      }
+      lf("#lf-start", "jobs.start"); lf("#lf-finish", "jobs.finish", function (p) { p.final_total = box.querySelector("#lf-total").value; }); lf("#lf-paid", "jobs.paid");
+      lf("#lf-replygo", "reviews.reply", function (p) { p.reply = box.querySelector("#lf-reply").value; });
       twoTap("#jb-mismatch", "jobs.cropMismatch", "พืชไม่ตรงกับที่แจ้ง"); twoTap("#jb-decline", "jobs.decline", "ปฏิเสธงานนี้");
     }
   }

@@ -73,7 +73,8 @@ function jobsQuote_(ctx, payload) {
   return out;
 }
 
-function jobsCreate_(ctx, payload) {
+function jobsCreate_(ctx, payload, opts) {
+  opts = opts || {};
   payload = payload || {};
   var c = jobContext_(ctx, payload);
   if (clean_(payload.season_id) !== c.season.season_id) throw apiError_('STALE', 'ข้อมูลพืชของแปลงเปลี่ยนไปแล้ว กรุณาเปิดฟอร์มใหม่แล้วยืนยันพืชอีกครั้ง');
@@ -102,24 +103,26 @@ function jobsCreate_(ctx, payload) {
       job_id: newId_('j'), farmer_id: c.f.farmer_id, plot_id: c.plot.plot_id, season_id: c.season.season_id, crop_at_request: c.season.crop, crop_confirmed_at: now,
       provider_id: c.prov.provider_id, service_id: c.svc.service_id, booked_by: bookedBy, wanted_date: date, area_rai: c.season.area_rai,
       unit_price: est.unit_price, travel_fee: est.travel === null ? '' : est.travel, discount: 0, estimate_total: est.out_of_range ? '' : est.total,
-      status: 'รอตอบ', channel: 'ระบบ', pay_status: '', note: note, requested_at: now, owner_name: ownerName, owner_phone: ownerPhone
+      status: 'รอตอบ', channel: 'ระบบ', pay_status: '', note: note, requested_at: now, owner_name: ownerName, owner_phone: ownerPhone, group_id: opts.group_id || ''
     }, actor);
     dbUpdateNoLock_('PlotSeasons', c.season.season_id, { confirmed_at: now, updated_by: actor }, actor);
   });
-  notifyNewJob_(job);
+  if (!opts.silent) notifyNewJob_(job);
   return { job_id: job.job_id, estimate: est };
 }
 
 /** รายการคำขอของฉัน (ไม่ส่งเบอร์/พิกัดใคร) */
 function jobsMine_(ctx) {
-  var f = farmerOf_(ctx), provs = {}, svcs = {}, plots = {};
+  var f = farmerOf_(ctx), provs = {}, svcs = {}, plots = {}, revs = {};
+  dbAll_('Reviews').forEach(function (r) { revs[r.job_id] = r; });
   dbAll_('Providers').forEach(function (p) { provs[p.provider_id] = p; });
   dbAll_('Services').forEach(function (s) { svcs[s.service_id] = s; });
   dbAll_('Plots').forEach(function (p) { if (p.farmer_id === f.farmer_id) plots[p.plot_id] = p; });
   var out = dbAll_('Jobs').filter(function (j) { return j.farmer_id === f.farmer_id; }).map(function (j) {
     return { job_id: j.job_id, provider_name: provs[j.provider_id] ? provs[j.provider_id].name : '', service_name: svcs[j.service_id] ? svcs[j.service_id].name : '', plot_label: plots[j.plot_id] ? plots[j.plot_id].label : '',
       crop: j.crop_at_request, area_rai: j.area_rai, wanted_date: j.wanted_date, status: j.status, estimate_total: j.estimate_total === '' ? null : j.estimate_total, booked_by: j.booked_by, requested_at: j.requested_at,
-      plot_id: j.plot_id, crop_mismatch: !!j.crop_mismatch_at, can_recrop: j.status === 'รอตอบ' || j.status === 'เสนอราคา',
+      group_id: j.group_id || '', group: groupSummary_(j), plot_id: j.plot_id, provider_id: j.provider_id, service_id: j.service_id, pay_status: j.pay_status || '', crop_mismatch: !!j.crop_mismatch_at,
+      can_cancel: ['รอตอบ', 'เสนอราคา', 'ยืนยัน'].indexOf(j.status) >= 0, can_review: j.status === 'เสร็จ' && !revs[j.job_id], review: revs[j.job_id] ? { rating: Number(revs[j.job_id].rating), comment: revs[j.job_id].comment, reply: revs[j.job_id].provider_reply || '' } : null, can_recrop: j.status === 'รอตอบ' || j.status === 'เสนอราคา',
       quote: j.status === 'เสนอราคา' && j.agreed_total !== '' ? { unit_price: j.unit_price, travel_fee: j.travel_fee === '' ? null : j.travel_fee, discount: j.discount || 0, total: j.agreed_total } : null };
   });
   out.sort(function (a, b) { return a.requested_at < b.requested_at ? 1 : -1; });
@@ -150,10 +153,10 @@ function jobForAsp_(j, p) {
   var hasBase = p.base_lat !== '' && p.base_lng !== '' && isFinite(Number(p.base_lat)) && plot.lat !== '' && plot.lat != null && isFinite(Number(plot.lat));
   var km = hasBase ? Math.round(distKm_(Number(p.base_lat), Number(p.base_lng), Number(plot.lat), Number(plot.lng)) * DETOUR * 10) / 10 : null;
   var reveal = REVEAL_STATUSES.indexOf(j.status) >= 0, proxy = j.booked_by === 'แทน';
-  var out = { job_id: j.job_id, status: j.status, channel: j.channel, service_id: j.service_id, service_name: svc.name || '', unit: svc.unit || '', crop: j.crop_at_request, crop_confirmed_at: j.crop_confirmed_at,
+  var out = { job_id: j.job_id, group_id: j.group_id || '', group_count: j.group_id ? groupJobs_(j.group_id, function (x) { return x.provider_id === j.provider_id && x.status !== 'ยกเลิก'; }).length : 0, status: j.status, channel: j.channel, service_id: j.service_id, service_name: svc.name || '', unit: svc.unit || '', crop: j.crop_at_request, crop_confirmed_at: j.crop_confirmed_at,
     plant_month: season.plant_month || '', crop_age_months: monthsSince_(season.plant_month), area_rai: j.area_rai, wanted_date: j.wanted_date, district: plot.district || '', subdistrict: plot.subdistrict || '',
     km: km, note: j.note, requested_at: j.requested_at, estimate_total: j.estimate_total === '' ? null : j.estimate_total, unit_price: j.unit_price, travel_fee: j.travel_fee === '' ? null : j.travel_fee,
-    discount: j.discount || 0, agreed_total: j.agreed_total === '' ? null : j.agreed_total, crop_mismatch: !!j.crop_mismatch_at, booked_by: j.booked_by,
+    discount: j.discount || 0, agreed_total: j.agreed_total === '' ? null : j.agreed_total, pay_status: j.pay_status || '', review: (function () { var r = reviewOf_(j.job_id); return r ? { rating: Number(r.rating), comment: r.comment, reply: r.provider_reply || '' } : null; })(), crop_mismatch: !!j.crop_mismatch_at, booked_by: j.booked_by,
     farmer_name: j.farmer_id ? (proxy ? j.owner_name : f.name) : j.owner_name, revealed: reveal || !j.farmer_id };
   if (out.revealed) { out.phone = proxy || !j.farmer_id ? j.owner_phone : f.phone; if (plot.lat !== '' && plot.lat != null) { out.lat = Number(plot.lat); out.lng = Number(plot.lng); } }
   out.farmer_name = reveal || !j.farmer_id ? out.farmer_name : '';   // ก่อนยืนยันจ้าง ไม่เปิดชื่อ

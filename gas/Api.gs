@@ -5,7 +5,7 @@
  * (text/plain เลี่ยง CORS preflight — D10) ตอบเป็น JSON {ok:true,data} หรือ {ok:false,error:{code,message}}
  * action 3 กลุ่ม: สาธารณะ (อ่านอย่างเดียว) · ผู้ใช้ LINE (ต้องส่ง idToken ตรวจกับ LINE ทุกครั้ง) · เจ้าหน้าที่ (ขั้นถัดไป)
  */
-var API_VERSION = '2.4';
+var API_VERSION = '2.7';
 
 var PUBLIC_ACTIONS = {
   ping: function () { return { name: 'ASP กำแพงเพชร', version: API_VERSION, time: new Date().toISOString() }; },
@@ -33,6 +33,17 @@ var USER_ACTIONS = {
   'jobs.mine': function (ctx) { return jobsMine_(requireConsented_(ctx)); },
   'jobs.recrop': function (ctx, payload) { return jobsRecrop_(requireConsented_(ctx), payload); },
   'jobs.confirm': function (ctx, payload) { return jobsConfirm_(requireConsented_(ctx), payload); },
+  'jobs.start': function (ctx, payload) { return jobsStart_(requireConsented_(ctx), payload); },
+  'jobs.finish': function (ctx, payload) { return jobsFinish_(requireConsented_(ctx), payload); },
+  'jobs.paid': function (ctx, payload) { return jobsPaid_(requireConsented_(ctx), payload); },
+  'jobs.cancel': function (ctx, payload) { return jobsCancel_(requireConsented_(ctx), payload); },
+  'reviews.create': function (ctx, payload) { return reviewsCreate_(requireConsented_(ctx), payload); },
+  'reviews.reply': function (ctx, payload) { return reviewsReply_(requireConsented_(ctx), payload); },
+  'issues.create': function (ctx, payload) { return issuesCreate_(requireConsented_(ctx), payload); },
+  'jobs.createGroup': function (ctx, payload) { return jobsCreateGroup_(requireConsented_(ctx), payload); },
+  'jobs.offerGroup': function (ctx, payload) { return jobsOfferGroup_(requireConsented_(ctx), payload); },
+  'jobs.confirmGroup': function (ctx, payload) { return jobsConfirmGroup_(requireConsented_(ctx), payload); },
+  'forecast.get': function (ctx) { return forecastAsp_(requireConsented_(ctx)); },
   'jobs.incoming': function (ctx) { return jobsIncoming_(requireConsented_(ctx)); },
   'jobs.aspGet': function (ctx, payload) { return jobsAspGet_(requireConsented_(ctx), payload); },
   'jobs.offer': function (ctx, payload) { return jobsOffer_(requireConsented_(ctx), payload); },
@@ -49,6 +60,10 @@ var STAFF_ACTIONS = {
   'providers.list': { minLevel: 'อำเภอ', run: function (ctx, staff) { return providersList_(staff); } },
   'providers.verify': { minLevel: 'อำเภอ', run: function (ctx, staff, p) { return providersVerify_(ctx, staff, p); } },
   'providers.setBase': { minLevel: 'อำเภอ', run: function (ctx, staff, p) { return providersSetBase_(ctx, staff, p); } },
+  'reports.summary': { minLevel: 'อำเภอ', run: function (ctx, staff, p) { return reportSummary_(staff, p); } },
+  'forecast.staff': { minLevel: 'อำเภอ', run: function (ctx, staff) { return forecastStaff_(staff); } },
+  'issues.list': { minLevel: 'อำเภอ', run: function (ctx, staff) { return issuesList_(staff); } },
+  'issues.update': { minLevel: 'อำเภอ', run: function (ctx, staff, p) { return issuesUpdate_(ctx, staff, p); } },
   'providers.develop': { minLevel: 'อำเภอ', run: function (ctx, staff, p) { return providersDevelop_(ctx, staff, p); } }
 };
 

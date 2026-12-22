@@ -20,6 +20,7 @@
   PAGES.job = { nav: "คำขอจ้าง", title: "คำขอจ้าง", custom: "job", hidden: true };
   PAGES.calc = { nav: "คำนวณค่าจ้าง", title: "คำนวณค่าจ้าง", custom: "calc", hidden: true };
   PAGES.joblog = { nav: "บันทึกงาน", title: "บันทึกงานทางโทรศัพท์", custom: "joblog", hidden: true };
+  PAGES.hiregroup = { nav: "จ้างรวมกลุ่ม", title: "จ้างรวมกลุ่ม", custom: "hiregroup", hidden: true };
   PAGES.hire = { nav: "ขอจ้าง", title: "ขอจ้าง ASP", custom: "hire", hidden: true };
   PAGES.asp = { nav: "โปรไฟล์ ASP", title: "โปรไฟล์ ASP", custom: "asp", hidden: true };
   PAGES.status = { nav: "ตรวจการเชื่อมต่อ", title: "ตรวจการเชื่อมต่อ", cards: [["ระบบหลังบ้าน", "กำลังตรวจ…"]], hidden: true };
@@ -39,6 +40,7 @@
     var key = location.hash.replace("#", ""), arg = "";
     if (key.indexOf("asp/") === 0) { arg = decodeURIComponent(key.slice(4)); key = "asp"; }
     else if (key.indexOf("inbox/") === 0) { arg = decodeURIComponent(key.slice(6)); key = "job"; }
+    else if (key.indexOf("hiregroup/") === 0) { arg = decodeURIComponent(key.slice(10)); key = "hiregroup"; }
     else if (key.indexOf("hire/") === 0) { arg = decodeURIComponent(key.slice(5)); key = "hire"; }
     if (!PAGES[key]) key = "home";
     if (key !== "status" && gate.state !== "open") return renderGate(first);
@@ -60,6 +62,7 @@
       else if (p.custom === "calc") window.ASP_INBOX.renderCalc($("page"), ctx);
       else if (p.custom === "joblog") window.ASP_INBOX.renderLog($("page"), ctx);
       else if (p.custom === "hire") window.ASP_JOBS.renderHire($("page"), ctx, arg);
+      else if (p.custom === "hiregroup") window.ASP_JOBS.renderGroup($("page"), ctx, arg);
       else if (p.custom === "plots") window.ASP_PLOTS.render($("page"), ctx);
       else if (p.custom === "pricing") window.ASP_PRICE.render($("page"), ctx);
       else if (p.custom === "asp") window.ASP_SEARCH.renderProfile($("page"), ctx, arg);
@@ -71,7 +74,7 @@
     }
     document.title = (key === "home" ? "" : p.nav + " – ") + BASE_TITLE;
     Array.prototype.forEach.call($("nav").querySelectorAll("a"), function (a) {
-      if (a.getAttribute("data-page") === (key === "asp" || key === "register" || key === "pricing" || key === "hire" ? "home" : key === "job" || key === "calc" || key === "joblog" ? "inbox" : key)) a.setAttribute("aria-current", "page");
+      if (a.getAttribute("data-page") === (key === "asp" || key === "register" || key === "pricing" || key === "hire" || key === "hiregroup" ? "home" : key === "job" || key === "calc" || key === "joblog" ? "inbox" : key)) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
     if (key === "status") checkBackend();

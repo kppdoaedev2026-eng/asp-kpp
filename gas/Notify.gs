@@ -87,3 +87,4 @@ function jobsConfirm_(ctx, payload) {
   j.status = 'ยืนยัน'; notifyConfirmed_(j);
   return { job_id: j.job_id, status: 'ยืนยัน' };
 }
+

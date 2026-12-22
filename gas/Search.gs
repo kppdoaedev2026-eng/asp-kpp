@@ -91,5 +91,5 @@ function aspGet_(ctx, payload) {
   var p = verifiedProviders_().filter(function (x) { return x.provider_id === id; })[0];
   if (!p) throw apiError_('NOT_FOUND', 'ไม่พบ ASP รายนี้ หรือยังไม่ได้รับการยืนยัน');
   var svcs = dbAll_('Services').filter(function (s) { return s.provider_id === id && s.active === 'ใช่'; });
-  return publicProvider_(p, svcs);
+  var out = publicProvider_(p, svcs); out.reviews = recentReviews_(id); return out;
 }
