@@ -54,7 +54,7 @@ var ASP_SCHEMA = [
       'unit_price', 'travel_fee', 'discount', 'estimate_total', 'agreed_total',
       'status', 'channel', 'pay_status', 'repeat_of', 'group_id',
       'after_saved_time', 'after_price_vs_before', 'note',
-      'requested_at', 'quoted_at', 'confirmed_at', 'started_at', 'done_at', 'cancelled_at', 'owner_name', 'owner_phone'],
+      'requested_at', 'quoted_at', 'confirmed_at', 'started_at', 'done_at', 'cancelled_at', 'owner_name', 'owner_phone', 'crop_mismatch_at'],
     validations: [
       { col: 'status', values: JOB_STATUSES },
       { col: 'channel', values: ['ระบบ', 'โทร', 'LINE'] },

@@ -2,7 +2,7 @@
 var STALE_DAYS = 120, MAX_PENDING_JOBS = 10, MAX_NOTE = 300, DETOUR = 1.3;
 
 /** Jobs ต้องมีคอลัมน์ผู้ว่าจ้างแทน (owner_name, owner_phone) · ถ้าชีตเก่ายังไม่มี เติมให้เองครั้งเดียว ไม่ต้องรัน setupSystem ซ้ำ */
-var JOBS_EXTRA = ['owner_name', 'owner_phone'];
+var JOBS_EXTRA = ['owner_name', 'owner_phone', 'crop_mismatch_at'];
 function ensureJobColumns_() {
   var sheet = ss_().getSheetByName('Jobs');
   if (!sheet) throw new Error('ไม่พบแผ่นงาน Jobs');
@@ -117,8 +117,129 @@ function jobsMine_(ctx) {
   dbAll_('Plots').forEach(function (p) { if (p.farmer_id === f.farmer_id) plots[p.plot_id] = p; });
   var out = dbAll_('Jobs').filter(function (j) { return j.farmer_id === f.farmer_id; }).map(function (j) {
     return { job_id: j.job_id, provider_name: provs[j.provider_id] ? provs[j.provider_id].name : '', service_name: svcs[j.service_id] ? svcs[j.service_id].name : '', plot_label: plots[j.plot_id] ? plots[j.plot_id].label : '',
-      crop: j.crop_at_request, area_rai: j.area_rai, wanted_date: j.wanted_date, status: j.status, estimate_total: j.estimate_total === '' ? null : j.estimate_total, booked_by: j.booked_by, requested_at: j.requested_at };
+      crop: j.crop_at_request, area_rai: j.area_rai, wanted_date: j.wanted_date, status: j.status, estimate_total: j.estimate_total === '' ? null : j.estimate_total, booked_by: j.booked_by, requested_at: j.requested_at,
+      plot_id: j.plot_id, crop_mismatch: !!j.crop_mismatch_at, can_recrop: j.status === 'รอตอบ' || j.status === 'เสนอราคา',
+      quote: j.status === 'เสนอราคา' && j.agreed_total !== '' ? { unit_price: j.unit_price, travel_fee: j.travel_fee === '' ? null : j.travel_fee, discount: j.discount || 0, total: j.agreed_total } : null };
   });
   out.sort(function (a, b) { return a.requested_at < b.requested_at ? 1 : -1; });
   return { jobs: out.slice(0, 100) };
+}
+
+// ===== ขั้น 2.3: ฝั่ง ASP =====
+var REVEAL_STATUSES = ['ยืนยัน', 'กำลังทำ', 'เสร็จ'];   // D32: เบอร์/พิกัดถึง ASP หลังเกษตรกรยืนยันจ้างเท่านั้น
+function monthsSince_(ym) {
+  if (!/^\d{4}-\d{2}/.test(String(ym || ''))) return null;
+  var t = todayBkk_(); return (Number(t.slice(0, 4)) - Number(ym.slice(0, 4))) * 12 + Number(t.slice(5, 7)) - Number(ym.slice(5, 7));
+}
+function ownJob_(p, id) {
+  var j = dbAll_('Jobs').filter(function (x) { return x.job_id === clean_(id) && x.provider_id === p.provider_id; })[0];
+  if (!j) throw apiError_('NOT_FOUND', 'ไม่พบงานนี้');
+  return j;
+}
+function activeProvider_(ctx) {
+  var p = ownProvider_(ctx);
+  if (p.status !== 'ใช้งาน') throw apiError_('NOT_VERIFIED', 'บัญชี ASP ของคุณยังไม่ได้รับการยืนยันจากเจ้าหน้าที่');
+  return p;
+}
+function jobForAsp_(j, p) {
+  var f = dbAll_('Farmers').filter(function (x) { return x.farmer_id === j.farmer_id; })[0] || {};
+  var plot = dbAll_('Plots').filter(function (x) { return x.plot_id === j.plot_id; })[0] || {};
+  var season = dbAll_('PlotSeasons').filter(function (x) { return x.season_id === j.season_id; })[0] || {};
+  var svc = dbAll_('Services').filter(function (x) { return x.service_id === j.service_id; })[0] || {};
+  var hasBase = p.base_lat !== '' && p.base_lng !== '' && isFinite(Number(p.base_lat)) && plot.lat !== '' && plot.lat != null && isFinite(Number(plot.lat));
+  var km = hasBase ? Math.round(distKm_(Number(p.base_lat), Number(p.base_lng), Number(plot.lat), Number(plot.lng)) * DETOUR * 10) / 10 : null;
+  var reveal = REVEAL_STATUSES.indexOf(j.status) >= 0, proxy = j.booked_by === 'แทน';
+  var out = { job_id: j.job_id, status: j.status, channel: j.channel, service_id: j.service_id, service_name: svc.name || '', unit: svc.unit || '', crop: j.crop_at_request, crop_confirmed_at: j.crop_confirmed_at,
+    plant_month: season.plant_month || '', crop_age_months: monthsSince_(season.plant_month), area_rai: j.area_rai, wanted_date: j.wanted_date, district: plot.district || '', subdistrict: plot.subdistrict || '',
+    km: km, note: j.note, requested_at: j.requested_at, estimate_total: j.estimate_total === '' ? null : j.estimate_total, unit_price: j.unit_price, travel_fee: j.travel_fee === '' ? null : j.travel_fee,
+    discount: j.discount || 0, agreed_total: j.agreed_total === '' ? null : j.agreed_total, crop_mismatch: !!j.crop_mismatch_at, booked_by: j.booked_by,
+    farmer_name: j.farmer_id ? (proxy ? j.owner_name : f.name) : j.owner_name, revealed: reveal || !j.farmer_id };
+  if (out.revealed) { out.phone = proxy || !j.farmer_id ? j.owner_phone : f.phone; if (plot.lat !== '' && plot.lat != null) { out.lat = Number(plot.lat); out.lng = Number(plot.lng); } }
+  out.farmer_name = reveal || !j.farmer_id ? out.farmer_name : '';   // ก่อนยืนยันจ้าง ไม่เปิดชื่อ
+  return out;
+}
+
+function jobsIncoming_(ctx) {
+  var p = activeProvider_(ctx);
+  var mine = dbAll_('Jobs').filter(function (j) { return j.provider_id === p.provider_id; });
+  mine.sort(function (a, b) { return a.requested_at < b.requested_at ? 1 : -1; });
+  return { jobs: mine.slice(0, 100).map(function (j) { return jobForAsp_(j, p); }) };
+}
+function jobsAspGet_(ctx, payload) {
+  var p = activeProvider_(ctx); return jobForAsp_(ownJob_(p, (payload || {}).job_id), p);
+}
+
+/** ASP ส่งราคา: คิดยอดรวมที่หลังบ้านเอง = จำนวน × ราคาต่อหน่วย + ค่าเคลื่อนย้าย (ไม่ต่ำกว่าค่าจ้างขั้นต่ำ) − ส่วนลด */
+function jobsOffer_(ctx, payload) {
+  payload = payload || {};
+  var p = activeProvider_(ctx), j = ownJob_(p, payload.job_id);
+  if (j.status !== 'รอตอบ' && j.status !== 'เสนอราคา') throw apiError_('BAD_STATE', 'งานนี้อยู่ในสถานะ "' + j.status + '" เสนอราคาไม่ได้แล้ว');
+  if (!j.crop_confirmed_at) throw apiError_('BAD_STATE', 'รอเกษตรกรยืนยันพืชใหม่ก่อน จึงจะเสนอราคาได้');
+  var svc = dbAll_('Services').filter(function (s) { return s.service_id === j.service_id; })[0];
+  var price = num_(payload.unit_price, 1, PRICE_MAX, 'ราคาต่อหน่วย'), disc = payload.discount === '' || payload.discount == null ? 0 : num_(payload.discount, 0, PRICE_MAX, 'ส่วนลด');
+  var travel = payload.travel_fee === '' || payload.travel_fee == null ? (j.travel_fee === '' ? 0 : Number(j.travel_fee)) : num_(payload.travel_fee, 0, PRICE_MAX, 'ค่าเคลื่อนย้าย');
+  var qty = svc.unit === 'ไร่' ? Number(j.area_rai) : svc.unit === 'เหมาแปลง' ? 1 : num_(payload.qty, 0.01, 100000, 'จำนวน' + svc.unit);
+  var sub = Math.round(price * qty) + travel, minC = Number(p.min_charge) || 0;
+  if (minC > sub) sub = minC;
+  var total = Math.max(0, sub - disc), now = new Date().toISOString(), actor = actorOf_(ctx);
+  withLock_(function () { dbUpdateNoLock_('Jobs', j.job_id, { unit_price: price, travel_fee: travel, discount: disc, agreed_total: total, status: 'เสนอราคา', quoted_at: now }, actor); });
+  return { job_id: j.job_id, status: 'เสนอราคา', total: total };
+}
+function jobsDecline_(ctx, payload) {
+  var p = activeProvider_(ctx), j = ownJob_(p, (payload || {}).job_id);
+  if (j.status !== 'รอตอบ' && j.status !== 'เสนอราคา') throw apiError_('BAD_STATE', 'งานนี้อยู่ในสถานะ "' + j.status + '" ปฏิเสธไม่ได้แล้ว');
+  withLock_(function () { dbUpdateNoLock_('Jobs', j.job_id, { status: 'ยกเลิก', cancelled_at: new Date().toISOString() }, actorOf_(ctx)); });
+  return { job_id: j.job_id, status: 'ยกเลิก' };
+}
+/** "พืชไม่ตรงกับที่แจ้ง": กลับไปรอเกษตรกรยืนยันพืช ไม่นับเป็นการปฏิเสธงาน */
+function jobsCropMismatch_(ctx, payload) {
+  var p = activeProvider_(ctx), j = ownJob_(p, (payload || {}).job_id);
+  if (['รอตอบ', 'เสนอราคา', 'ยืนยัน', 'กำลังทำ'].indexOf(j.status) < 0) throw apiError_('BAD_STATE', 'งานนี้อยู่ในสถานะ "' + j.status + '" แล้ว');
+  withLock_(function () { dbUpdateNoLock_('Jobs', j.job_id, { status: 'รอตอบ', crop_mismatch_at: new Date().toISOString(), crop_confirmed_at: '', agreed_total: '', quoted_at: '', confirmed_at: '', started_at: '' }, actorOf_(ctx)); });
+  return { job_id: j.job_id, status: 'รอตอบ' };
+}
+/** เกษตรกรยืนยัน/เปลี่ยนพืชในคำขอที่ส่งไปแล้ว · พืชเปลี่ยนหลังเสนอราคา = กลับไปรอเสนอราคา (D15) */
+function jobsRecrop_(ctx, payload) {
+  payload = payload || {};
+  var f = farmerOf_(ctx), j = dbAll_('Jobs').filter(function (x) { return x.job_id === clean_(payload.job_id) && x.farmer_id === f.farmer_id; })[0];
+  if (!j) throw apiError_('NOT_FOUND', 'ไม่พบงานนี้');
+  if (j.status !== 'รอตอบ' && j.status !== 'เสนอราคา') throw apiError_('BAD_STATE', 'งานนี้ยืนยันจ้างหรือปิดไปแล้ว เปลี่ยนพืชไม่ได้ ยกเลิกแล้วขอใหม่ หรือโทรคุยกับ ASP');
+  if (payload.crop_confirmed !== true) throw apiError_('CROP_CONFIRM_REQUIRED', 'กรุณายืนยันพืชของแปลงนี้');
+  var plot = ownPlot_(f, j.plot_id), svc = dbAll_('Services').filter(function (s) { return s.service_id === j.service_id; })[0], prov = dbAll_('Providers').filter(function (x) { return x.provider_id === j.provider_id; })[0];
+  var seasons = dbAll_('PlotSeasons').filter(function (s) { return s.plot_id === plot.plot_id && s.status === 'กำลังปลูก'; });
+  if (!seasons.length) throw apiError_('NO_SEASON', 'แปลงนี้ยังไม่ได้บอกว่าปลูกอะไร ไปที่ "แปลงของฉัน" แล้วบันทึกพืชก่อน');
+  seasons.sort(function (a, b) { return a.plant_month < b.plant_month ? 1 : -1; });
+  var season = seasons[0];
+  if (!serviceFitsCrop_(svc, season.crop)) throw apiError_('CROP_MISMATCH', 'บริการนี้ไม่ได้ทำ' + season.crop + ' ยกเลิกคำขอนี้แล้วเลือกบริการอื่น');
+  var now = new Date().toISOString(), patch = { season_id: season.season_id, crop_at_request: season.crop, area_rai: season.area_rai, crop_confirmed_at: now, crop_mismatch_at: '' };
+  var changed = season.season_id !== j.season_id || season.crop !== j.crop_at_request;
+  if (changed) {
+    if (j.status === 'เสนอราคา') { patch.status = 'รอตอบ'; patch.agreed_total = ''; patch.quoted_at = ''; }
+    if (svc.unit === 'ไร่' || svc.unit === 'เหมาแปลง') {
+      var est = estimate_(prov, svc, plot, season, 1); patch.unit_price = est.unit_price; patch.travel_fee = est.travel === null ? '' : est.travel; patch.estimate_total = est.out_of_range ? '' : est.total;
+    }
+  }
+  withLock_(function () { dbUpdateNoLock_('Jobs', j.job_id, patch, actorOf_(ctx)); dbUpdateNoLock_('PlotSeasons', season.season_id, { confirmed_at: now, updated_by: actorOf_(ctx) }, actorOf_(ctx)); });
+  return { job_id: j.job_id, status: patch.status || j.status, crop: season.crop };
+}
+/** ASP บันทึกงานที่ตกลงกันทางโทรศัพท์ (ไม่มีบัญชีเกษตรกร) */
+function jobsLog_(ctx, payload) {
+  payload = payload || {};
+  var p = activeProvider_(ctx);
+  var svc = dbAll_('Services').filter(function (s) { return s.service_id === clean_(payload.service_id) && s.provider_id === p.provider_id && s.active === 'ใช่'; })[0];
+  if (!svc) throw apiError_('NOT_FOUND', 'ไม่พบบริการนี้ของคุณ');
+  var name = clean_(payload.customer_name), crop = clean_(payload.crop), phone = payload.customer_phone ? normalizePhone_(payload.customer_phone) : '';
+  if (!name || name.length > 60) throw apiError_('BAD_REQUEST', 'ใส่ชื่อผู้ว่าจ้าง');
+  if (payload.customer_phone && !phone) throw apiError_('BAD_REQUEST', 'เบอร์โทรต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0 หรือเว้นว่างไว้');
+  if (!crop || crop.length > 40) throw apiError_('BAD_REQUEST', 'ใส่ชื่อพืช');
+  var rai = num_(payload.area_rai, 0.01, 10000, 'พื้นที่ (ไร่)'), total = num_(payload.agreed_total, 0, PRICE_MAX, 'ราคาที่ตกลง');
+  var date = clean_(payload.wanted_date); if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(new Date(date).getTime())) throw apiError_('BAD_REQUEST', 'เลือกวันที่ทำงาน');
+  var note = clean_(payload.note); if (note.length > MAX_NOTE) throw apiError_('BAD_REQUEST', 'หมายเหตุยาวเกิน ' + MAX_NOTE + ' ตัวอักษร');
+  ensureJobColumns_();
+  var now = new Date().toISOString(), job;
+  withLock_(function () {
+    job = dbInsertNoLock_('Jobs', { job_id: newId_('j'), farmer_id: '', plot_id: '', season_id: '', crop_at_request: crop, provider_id: p.provider_id, service_id: svc.service_id, booked_by: 'ASP บันทึก',
+      wanted_date: date, area_rai: rai, agreed_total: total, status: 'ยืนยัน', channel: 'โทร', note: note, requested_at: now, confirmed_at: now, owner_name: name, owner_phone: phone }, actorOf_(ctx));
+  });
+  return { job_id: job.job_id };
 }

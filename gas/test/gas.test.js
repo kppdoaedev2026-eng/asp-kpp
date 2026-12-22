@@ -67,7 +67,7 @@ store.sheets.AuditLog = mkSheet('AuditLog', [['time','actor','sheet','record_id'
 store.sheets.Reviews = mkSheet('Reviews', [['review_id','job_id','rating','comment','provider_reply','created_at','replied_at']]);
 const get = (q) => JSON.parse(sandbox.doGet({ parameter: q }).getContent());
 const post = (b) => JSON.parse(sandbox.doPost({ postData: { contents: typeof b === 'string' ? b : JSON.stringify(b) } }).getContent());
-assert.strictEqual(get({}).data.version, '2.2');                       // ไม่ระบุ action = ping
+assert.strictEqual(get({}).data.version, '2.3');                       // ไม่ระบุ action = ping
 assert.strictEqual(post({ action: 'categories.list' }).data.length, 2);
 assert.strictEqual(post({ action: 'nope' }).error.code, 'UNKNOWN_ACTION');
 assert.strictEqual(post('ไม่ใช่ json').error.code, 'BAD_REQUEST');
@@ -553,6 +553,67 @@ const mj = jb('jobs.mine', fm2, {}).data.jobs; assert.strictEqual(mj.length, 2);
 ['0811111111', 'owner_phone', 'lat', 'lng', 'line_user_id'].forEach(k => assert.ok(!JSON.stringify(mj).includes(k), 'jobs.mine รั่ว ' + k));
 // หน่วยชั่วโมงต้องระบุจำนวน
 setCell('Services', 'service_id', svcId, 'unit', 'ชั่วโมง'); assert.strictEqual(q({}).error.code, 'BAD_REQUEST'); assert.strictEqual(q({ qty: 3 }).data.estimate.base, 960);
+// ===== 14) ขั้น 2.3: ฝั่ง ASP งานเข้า เสนอราคา =====
+setCell('Services', 'service_id', svcId, 'unit', 'ไร่'); setCell('Services', 'service_id', svcId, 'price_by_crop', JSON.stringify({ 'ทุกพืช': 320 }));
+setCell('Farmers', 'line_user_id', 'Ufarm2_0123456789', 'phone', '0822222222');
+const asp = tNew, A = (a, p2, tok) => post({ action: a, idToken: tok || asp, payload: p2 || {} });
+assert.strictEqual(A('jobs.incoming', {}, farmer).error.code, 'NOT_PROVIDER');
+post({ action: 'me.consent', idToken: tNew, payload: { accept: true, version: sandbox.CONSENT_VERSION, name: 'ลุงสมหมาย', district: 'คลองขลุง', subdistrict: 'ที่อื่น' } });
+let inc = A('jobs.incoming').data.jobs; assert.strictEqual(inc.length, 2);
+const j1 = inc.find(x => x.job_id === ok.job_id), j2 = inc.find(x => x.job_id === jo.data.job_id);
+assert.strictEqual(j1.status, 'รอตอบ'); assert.strictEqual(j1.subdistrict, 'ท่ามะเขือ'); assert.ok(j1.km > 7.8 && j1.km < 8.0); assert.strictEqual(j1.revealed, false); assert.strictEqual(j1.farmer_name, '');
+// ก่อนยืนยันจ้าง ไม่มีเบอร์/พิกัด/ชื่อ ทั้งงานตนเองและจ้างแทน
+['0822222222', '0811111111', 'ลุงเอก', 'ลุงสอง', '"lat"', '"lng"', 'phone'].forEach(k => assert.ok(!JSON.stringify(inc).includes(k), 'รั่วก่อนยืนยันจ้าง: ' + k));
+// ASP คนอื่นเห็นไม่ได้
+const other = asLine('Uasp2_0123456789', 'ASP อื่น'); post({ action: 'me.consent', idToken: other, payload: { accept: true, version: sandbox.CONSENT_VERSION, name: 'อื่น', district: 'คลองขลุง', subdistrict: 'ท่ามะเขือ' } });
+assert.strictEqual(A('jobs.incoming', {}, other).error.code, 'NOT_PROVIDER');
+assert.strictEqual(A('jobs.aspGet', { job_id: ok.job_id }, other).error.code, 'NOT_PROVIDER');
+// เสนอราคา: คิดที่หลังบ้าน ไม่เชื่อยอดจากหน้าเว็บ
+assert.strictEqual(A('jobs.offer', { job_id: 'j_nope', unit_price: 300 }).error.code, 'NOT_FOUND');
+assert.strictEqual(A('jobs.offer', { job_id: ok.job_id, unit_price: 0 }).error.code, 'BAD_REQUEST');
+assert.strictEqual(A('jobs.offer', { job_id: ok.job_id, unit_price: 300, discount: -5 }).error.code, 'BAD_REQUEST');
+let of = A('jobs.offer', { job_id: ok.job_id, unit_price: 300, discount: 100, total: 1 }).data; assert.strictEqual(of.status, 'เสนอราคา'); assert.strictEqual(of.total, 15.6 * 300 + 300 - 100);
+let mjq = jb('jobs.mine', fm2, {}).data.jobs.find(x => x.job_id === ok.job_id); assert.strictEqual(mjq.status, 'เสนอราคา'); assert.strictEqual(mjq.quote.total, 4880); assert.strictEqual(mjq.quote.discount, 100); assert.strictEqual(mjq.can_recrop, true);
+assert.strictEqual(rowOf('Jobs', 'job_id', ok.job_id).r[rowOf('Jobs', 'job_id', ok.job_id).h.indexOf('quoted_at')] !== '', true);
+// ค่าจ้างขั้นต่ำ (1500) ใช้เมื่อยอดต่ำกว่า · เสนอซ้ำได้ทับของเดิม
+assert.strictEqual(A('jobs.offer', { job_id: ok.job_id, unit_price: 10, travel_fee: 0 }).data.total, 1500);
+// เกษตรกรเปลี่ยนพืชหลังเสนอราคา → กลับไปรอตอบ ราคาเสนอหาย
+assert.strictEqual(jb('jobs.recrop', fm2, { job_id: ok.job_id }).error.code, 'CROP_CONFIRM_REQUIRED');
+assert.strictEqual(jb('jobs.recrop', fm3, { job_id: ok.job_id, crop_confirmed: true }).error.code, 'NOT_FOUND');
+const keepTotal = A('jobs.aspGet', { job_id: ok.job_id }).data.agreed_total; assert.strictEqual(keepTotal, 1500);
+let rc = jb('jobs.recrop', fm2, { job_id: ok.job_id, crop_confirmed: true }).data; assert.strictEqual(rc.status, 'เสนอราคา', 'พืชเดิม ยืนยันซ้ำ ไม่ล้างราคา');
+assert.ok(jb('plots.season', fm2, { plot_id: pm.plot_id, crop: 'ข้าว', plant_month: thisYm }).ok);
+rc = jb('jobs.recrop', fm2, { job_id: ok.job_id, crop_confirmed: true }); assert.ok(rc.ok, JSON.stringify(rc)); assert.strictEqual(rc.data.status, 'รอตอบ'); assert.strictEqual(rc.data.crop, 'ข้าว');
+let gg = A('jobs.aspGet', { job_id: ok.job_id }).data; assert.strictEqual(gg.status, 'รอตอบ'); assert.strictEqual(gg.agreed_total, null); assert.strictEqual(gg.crop, 'ข้าว');
+assert.strictEqual(jb('jobs.mine', fm2, {}).data.jobs.find(x => x.job_id === ok.job_id).quote, null);
+// พืชไม่ตรงกับที่แจ้ง: กลับไปรอตอบ ต้องยืนยันพืชใหม่ก่อนเสนอราคา
+A('jobs.offer', { job_id: ok.job_id, unit_price: 320 });
+let mm = A('jobs.cropMismatch', { job_id: ok.job_id }).data; assert.strictEqual(mm.status, 'รอตอบ');
+gg = A('jobs.aspGet', { job_id: ok.job_id }).data; assert.strictEqual(gg.crop_mismatch, true); assert.strictEqual(gg.agreed_total, null);
+assert.strictEqual(A('jobs.offer', { job_id: ok.job_id, unit_price: 320 }).error.code, 'BAD_STATE');
+assert.strictEqual(jb('jobs.mine', fm2, {}).data.jobs.find(x => x.job_id === ok.job_id).crop_mismatch, true);
+assert.ok(jb('jobs.recrop', fm2, { job_id: ok.job_id, crop_confirmed: true }).ok);
+gg = A('jobs.aspGet', { job_id: ok.job_id }).data; assert.strictEqual(gg.crop_mismatch, false); assert.strictEqual(A('jobs.offer', { job_id: ok.job_id, unit_price: 320 }).data.total, 5292);
+// ปฏิเสธงาน
+assert.strictEqual(A('jobs.decline', { job_id: jo.data.job_id }).data.status, 'ยกเลิก'); assert.strictEqual(A('jobs.decline', { job_id: jo.data.job_id }).error.code, 'BAD_STATE');
+assert.strictEqual(A('jobs.offer', { job_id: jo.data.job_id, unit_price: 100 }).error.code, 'BAD_STATE');
+// หลังเกษตรกรยืนยันจ้าง (ขั้น 2.4 จะเป็นผู้เปลี่ยนสถานะ) → ASP เห็นเบอร์/พิกัด/ชื่อ · เปลี่ยนพืชโดยเกษตรกรไม่ได้แล้ว
+setCell('Jobs', 'job_id', ok.job_id, 'status', 'ยืนยัน');
+gg = A('jobs.aspGet', { job_id: ok.job_id }).data; assert.strictEqual(gg.revealed, true); assert.strictEqual(gg.phone, '0822222222'); assert.strictEqual(gg.farmer_name, 'ลุงสอง'); assert.strictEqual(gg.lat, 16.5);
+assert.strictEqual(jb('jobs.recrop', fm2, { job_id: ok.job_id, crop_confirmed: true }).error.code, 'BAD_STATE');
+setCell('Jobs', 'job_id', jo.data.job_id, 'status', 'ยืนยัน'); gg = A('jobs.aspGet', { job_id: jo.data.job_id }).data; assert.strictEqual(gg.phone, '0811111111'); assert.strictEqual(gg.farmer_name, 'ลุงเอก');
+assert.strictEqual(A('jobs.cropMismatch', { job_id: ok.job_id }).data.status, 'รอตอบ'); // ไปถึงแปลงแล้วพบพืชไม่ตรง
+// บันทึกงานที่ตกลงทางโทรศัพท์
+const lg = (b) => A('jobs.log', Object.assign({ service_id: svcId, customer_name: 'ป้าแดง', customer_phone: '0833333333', crop: 'อ้อย', area_rai: 8, wanted_date: addD(5), agreed_total: 3000 }, b));
+assert.strictEqual(lg({ customer_name: '' }).error.code, 'BAD_REQUEST'); assert.strictEqual(lg({ customer_phone: '123' }).error.code, 'BAD_REQUEST');
+assert.strictEqual(lg({ area_rai: 0 }).error.code, 'BAD_REQUEST'); assert.strictEqual(lg({ service_id: 's_nope' }).error.code, 'NOT_FOUND'); assert.strictEqual(lg({ wanted_date: 'x' }).error.code, 'BAD_REQUEST');
+assert.strictEqual(A('jobs.log', {}, other).error.code, 'NOT_PROVIDER');
+const lgr = lg({}); assert.ok(lgr.ok, JSON.stringify(lgr)); const lgj = rowOf('Jobs', 'job_id', lgr.data.job_id);
+assert.strictEqual(lgj.r[lgj.h.indexOf('channel')], 'โทร'); assert.strictEqual(lgj.r[lgj.h.indexOf('status')], 'ยืนยัน'); assert.strictEqual(lgj.r[lgj.h.indexOf('agreed_total')], 3000);
+assert.ok(A('jobs.incoming').data.jobs.find(x => x.job_id === lgr.data.job_id).revealed);
+assert.ok(!JSON.stringify(store.sheets.AuditLog.rows).includes('0833333333') && !JSON.stringify(store.sheets.AuditLog.rows).includes('0822222222'), 'เบอร์รั่วลง AuditLog');
+// เกษตรกรไม่เห็นเบอร์ ASP ผ่าน jobs.mine
+assert.ok(!JSON.stringify(jb('jobs.mine', fm2, {}).data).includes('0833333333'));
 // หน้าเว็บคำนวณพื้นที่ตรงกับหลังบ้าน
 const plSb = { window: {}, Math, Number, Object, String, isFinite, Date }; vm.createContext(plSb); vm.runInContext(fs.readFileSync(path.join(dir, '..', 'web', 'js', 'plots.js'), 'utf8'), plSb);
 const wp = plSb.window.ASP_PLOTS;

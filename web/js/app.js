@@ -4,6 +4,7 @@
     home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
     plots: '<path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13"/>',
     staff: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+    inbox: '<path d="M4 13h4l1 3h6l1-3h4"/><path d="M5 13 7 5h10l2 8v6H5z"/>',
     jobs: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>'
   };
   var PAGES = {
@@ -15,6 +16,10 @@
   PAGES.staff = { nav: "เจ้าหน้าที่", title: "งานเจ้าหน้าที่", custom: "staff", hidden: true };
   PAGES.register = { nav: "สมัครเป็น ASP", title: "สมัครเป็น ASP", custom: "register", hidden: true };
   PAGES.pricing = { nav: "ราคาของฉัน", title: "ราคาของฉัน", custom: "pricing", hidden: true };
+  PAGES.inbox = { nav: "งานเข้า", title: "งานเข้า", custom: "inbox" };
+  PAGES.job = { nav: "คำขอจ้าง", title: "คำขอจ้าง", custom: "job", hidden: true };
+  PAGES.calc = { nav: "คำนวณค่าจ้าง", title: "คำนวณค่าจ้าง", custom: "calc", hidden: true };
+  PAGES.joblog = { nav: "บันทึกงาน", title: "บันทึกงานทางโทรศัพท์", custom: "joblog", hidden: true };
   PAGES.hire = { nav: "ขอจ้าง", title: "ขอจ้าง ASP", custom: "hire", hidden: true };
   PAGES.asp = { nav: "โปรไฟล์ ASP", title: "โปรไฟล์ ASP", custom: "asp", hidden: true };
   PAGES.status = { nav: "ตรวจการเชื่อมต่อ", title: "ตรวจการเชื่อมต่อ", cards: [["ระบบหลังบ้าน", "กำลังตรวจ…"]], hidden: true };
@@ -25,7 +30,7 @@
 
   function buildNav() {
     var isStaff = !!(gate && gate.me && gate.me.staff);
-    $("nav").innerHTML = ORDER.concat(isStaff ? ["staff"] : []).map(function (k) {
+    $("nav").innerHTML = ORDER.concat(gate && gate.me && gate.me.provider ? ["inbox"] : [], isStaff ? ["staff"] : []).map(function (k) {
       return '<a href="#' + k + '" data-page="' + k + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[k] + "</svg>" + esc(PAGES[k].nav) + "</a>";
     }).join("");
   }
@@ -33,6 +38,7 @@
   function render(first) {
     var key = location.hash.replace("#", ""), arg = "";
     if (key.indexOf("asp/") === 0) { arg = decodeURIComponent(key.slice(4)); key = "asp"; }
+    else if (key.indexOf("inbox/") === 0) { arg = decodeURIComponent(key.slice(6)); key = "job"; }
     else if (key.indexOf("hire/") === 0) { arg = decodeURIComponent(key.slice(5)); key = "hire"; }
     if (!PAGES[key]) key = "home";
     if (key !== "status" && gate.state !== "open") return renderGate(first);
@@ -49,6 +55,10 @@
       if (p.custom === "staff") window.ASP_STAFF.render($("page"), ctx);
       else if (p.custom === "register") window.ASP_REGISTER.render($("page"), ctx);
       else if (p.custom === "jobs") window.ASP_JOBS.renderList($("page"), ctx);
+      else if (p.custom === "inbox") window.ASP_INBOX.renderInbox($("page"), ctx);
+      else if (p.custom === "job") window.ASP_INBOX.renderJob($("page"), ctx, arg);
+      else if (p.custom === "calc") window.ASP_INBOX.renderCalc($("page"), ctx);
+      else if (p.custom === "joblog") window.ASP_INBOX.renderLog($("page"), ctx);
       else if (p.custom === "hire") window.ASP_JOBS.renderHire($("page"), ctx, arg);
       else if (p.custom === "plots") window.ASP_PLOTS.render($("page"), ctx);
       else if (p.custom === "pricing") window.ASP_PRICE.render($("page"), ctx);
@@ -61,7 +71,7 @@
     }
     document.title = (key === "home" ? "" : p.nav + " – ") + BASE_TITLE;
     Array.prototype.forEach.call($("nav").querySelectorAll("a"), function (a) {
-      if (a.getAttribute("data-page") === (key === "asp" || key === "register" || key === "pricing" || key === "hire" ? "home" : key)) a.setAttribute("aria-current", "page");
+      if (a.getAttribute("data-page") === (key === "asp" || key === "register" || key === "pricing" || key === "hire" ? "home" : key === "job" || key === "calc" || key === "joblog" ? "inbox" : key)) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
     if (key === "status") checkBackend();
