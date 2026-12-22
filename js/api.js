@@ -22,7 +22,7 @@ window.ASP_API = (function () {
     }).then(function (body) {
       if (!body.ok) {
         var err = new Error((body.error && body.error.message) || "เกิดข้อผิดพลาด ลองใหม่อีกครั้ง");
-        err.code = body.error && body.error.code;
+        err.code = body.error && body.error.code; err.detail = body.error && body.error.detail;
         throw err;
       }
       return body.data;
