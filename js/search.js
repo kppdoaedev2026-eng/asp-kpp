@@ -138,7 +138,7 @@ window.ASP_SEARCH = (function () {
         }).join("") + "</section>" +
         (p.services.some(function (s) { return s.machine; }) ? '<section class="card"><h2>เครื่องจักร</h2><p>' + esc(p.services.map(function (s) { return s.machine; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(" · ")) + (p.machine_count ? " · รวม " + esc(p.machine_count) + " เครื่อง" : "") + "</p></section>" : "") +
         '<section class="card"><h2>พื้นที่รับงาน</h2><p>' + esc(p.districts.join(" · ")) + "</p></section>" +
-        '<div class="actions">' + (p.phone ? '<a class="asp-btn asp-btn-call asp-block btn-tap" href="tel:' + esc(p.phone) + '" data-call="' + esc(p.provider_id) + '" data-name="' + esc(p.name) + '" data-cat="' + esc(p.services[0] ? p.services[0].cat_id : "") + '">โทร ' + esc(p.phone) + "</a>" : notice("ASP รายนี้ยังไม่เปิดเบอร์ต่อสาธารณะ การส่งคำขอจ้างผ่านระบบจะเปิดใช้เร็ว ๆ นี้")) + "</div>";
+        '<div class="actions"><a class="asp-btn asp-btn-primary asp-block btn-tap" href="#hire/' + esc(p.provider_id) + '">ส่งคำขอจ้าง</a>' + (p.phone ? '<a class="asp-btn asp-btn-call asp-block btn-tap" href="tel:' + esc(p.phone) + '" data-call="' + esc(p.provider_id) + '" data-name="' + esc(p.name) + '" data-cat="' + esc(p.services[0] ? p.services[0].cat_id : "") + '">โทร ' + esc(p.phone) + "</a>" : notice("ASP รายนี้ยังไม่เปิดเบอร์ต่อสาธารณะ การส่งคำขอจ้างผ่านระบบจะเปิดใช้เร็ว ๆ นี้")) + "</div>";
     }).catch(function (e) { box.innerHTML = '<a class="back-link" href="#home">‹ กลับไปค้นหา</a>' + notice(esc(e.message), "err"); });
   }
   return { renderHome: renderHome, renderProfile: renderProfile };
