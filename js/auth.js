@@ -34,17 +34,22 @@ window.ASP_AUTH = (function () {
     return inited;
   }
 
+  // ล้างโทเค็นเก่าที่ค้างในเบราว์เซอร์ก่อนขอใหม่ (ถ้าไม่ล้าง LIFF จะส่งโทเค็นหมดอายุตัวเดิมซ้ำ แล้ววนไม่จบ)
   function login() {
     return init().then(function () {
+      if (window.liff.isLoggedIn()) window.liff.logout();
       window.liff.login({ redirectUri: location.origin + location.pathname });
     });
+  }
+  function expired(t) {
+    try { var p = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); return !p.exp || p.exp * 1000 < Date.now() + 60000; } catch (e) { return false; }
   }
 
   // ID token สดทุกครั้ง (หมดอายุเร็ว) ถ้าไม่มี = ยังไม่ได้ล็อกอิน
   function token() {
     return init().then(function () {
       var t = window.liff.isLoggedIn() ? window.liff.getIDToken() : null;
-      if (!t) { var e = new Error("กรุณาเข้าสู่ระบบด้วย LINE ก่อน"); e.code = "LOGIN_REQUIRED"; throw e; }
+      if (!t || expired(t)) { var e = new Error("กรุณาเข้าสู่ระบบด้วย LINE ก่อน"); e.code = "LOGIN_REQUIRED"; e.detail = t ? "โทเค็นหมดอายุ ขอใหม่อัตโนมัติ" : ""; throw e; }
       return t;
     });
   }
