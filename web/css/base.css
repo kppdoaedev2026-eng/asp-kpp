@@ -147,3 +147,8 @@ select.field{min-height:48px}
 .area-live{font-size:18px;font-weight:700;margin:var(--space-2) 0}
 .plot-card h3{margin:0 0 var(--space-1);font-family:var(--font-display);font-size:19px;line-height:28px;font-weight:600}
 .plot-card .actions{margin:var(--space-3) 0}
+
+/* ขั้น 2.2: ขอจ้าง */
+.type-opt.is-off{opacity:.6;cursor:not-allowed}
+.notice.warn{background:var(--gold-100);color:var(--gold-ink);border-color:var(--gold-500)}
+.card textarea.field{min-height:96px;resize:vertical}

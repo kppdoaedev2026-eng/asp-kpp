@@ -29,7 +29,7 @@ sandbox.SpreadsheetApp = { openById: () => ({ getSheetByName: (n) => store.sheet
 sandbox.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
 sandbox.ContentService = { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ getContent: () => t, setMimeType() { return this; } }) };
 
-for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Plots.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Plots.gs', 'Jobs.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
 const S = vm.runInContext('ASP_SCHEMA', sandbox);
 
 // 1) โครงสร้าง 12 แผ่นงานตามแนวคิด
@@ -67,7 +67,7 @@ store.sheets.AuditLog = mkSheet('AuditLog', [['time','actor','sheet','record_id'
 store.sheets.Reviews = mkSheet('Reviews', [['review_id','job_id','rating','comment','provider_reply','created_at','replied_at']]);
 const get = (q) => JSON.parse(sandbox.doGet({ parameter: q }).getContent());
 const post = (b) => JSON.parse(sandbox.doPost({ postData: { contents: typeof b === 'string' ? b : JSON.stringify(b) } }).getContent());
-assert.strictEqual(get({}).data.version, '2.1');                       // ไม่ระบุ action = ping
+assert.strictEqual(get({}).data.version, '2.2');                       // ไม่ระบุ action = ping
 assert.strictEqual(post({ action: 'categories.list' }).data.length, 2);
 assert.strictEqual(post({ action: 'nope' }).error.code, 'UNKNOWN_ACTION');
 assert.strictEqual(post('ไม่ใช่ json').error.code, 'BAD_REQUEST');
@@ -481,6 +481,78 @@ assert.strictEqual(pl('plots.endSeason', fm3, { season_id: s2.season_id }).error
 assert.strictEqual(pl('plots.endSeason', fm2, { season_id: s2.season_id }).data.ended, true); assert.strictEqual(mine().current, null);
 // ไม่รั่วพิกัดลง AuditLog
 assert.ok(!JSON.stringify(store.sheets.AuditLog.rows).includes('boundary_geojson":"{'), 'AuditLog ต้องไม่เก็บขอบแปลง');
+// ===== 13) ขั้น 2.2: ส่งคำขอจ้าง + ยืนยันพืช =====
+store.sheets.Jobs = mkSheet('Jobs', [S.find(x => x.name === 'Jobs').headers.slice()]);
+const jb = (a, tok, p) => post({ action: a, idToken: tok, payload: p });
+const rowOf = (sheet, key, val) => { const h = store.sheets[sheet].rows[0]; return { h, r: store.sheets[sheet].rows.filter((x, i) => i > 0 && x[h.indexOf(key)] === val)[0] }; };
+const setCell = (sheet, key, val, col, v) => { const o = rowOf(sheet, key, val); o.r[o.h.indexOf(col)] = v; };
+// ASP ที่ยืนยันแล้ว (selfId): จุดจอดห่างแปลงนา (16.5, 99.5) เส้นตรง ~6.08 กม. × 1.3 ≈ 7.9 กม. · ฟรี 5 กม. · ช่วง 5–15 กม. = 300 บาท · ราคา 320/ไร่
+setCell('Providers', 'provider_id', selfId, 'base_lat', 16.5 + 6.0769 / 110.574); setCell('Providers', 'provider_id', selfId, 'base_lng', 99.5);
+setCell('Providers', 'provider_id', selfId, 'base_subdistrict', 'ที่อื่น');
+setCell('Providers', 'provider_id', selfId, 'fee_mode', 'ช่วงระยะ'); setCell('Providers', 'provider_id', selfId, 'free_km', 5);
+setCell('Providers', 'provider_id', selfId, 'fee_bands', JSON.stringify([{ to: 15, fee: 300 }, { to: 25, fee: 500 }])); setCell('Providers', 'provider_id', selfId, 'min_charge', 1500);
+const svc = rowOf('Services', 'provider_id', selfId), svcId = svc.r[0];
+setCell('Services', 'service_id', svcId, 'unit', 'ไร่'); setCell('Services', 'service_id', svcId, 'price_by_crop', JSON.stringify({ 'ทุกพืช': 320 })); setCell('Services', 'service_id', svcId, 'crops', '');
+const thisYm = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7);
+// ฟาร์มลุงสอง (fm2) + แปลงนา pm ตั้งกลับเป็น 15-2-40 ไร่ (15.6 ไร่)
+pl('plots.save', fm2, { plot_id: pm.plot_id, label: 'แปลงนาหน้าบ้าน', district: 'คลองขลุง', subdistrict: 'ท่ามะเขือ', method: 'กรอกเอง', rai: 15, ngan: 2, wa: 40, lat: 16.5, lng: 99.5 });
+assert.strictEqual(jb('plots.season', fm2, { plot_id: pm.plot_id, crop: 'มันสำปะหลัง', plant_month: thisYm }).ok, true);
+const q = (b) => jb('jobs.quote', fm2, Object.assign({ provider_id: selfId, service_id: svcId, plot_id: pm.plot_id }, b));
+let qq = q({}).data; assert.strictEqual(qq.estimate.total, 5292); assert.strictEqual(qq.estimate.base, 4992); assert.strictEqual(qq.estimate.travel, 300); assert.strictEqual(qq.reasons.length, 0);
+assert.ok(qq.estimate.km > 7.8 && qq.estimate.km < 8.0, 'ระยะ ' + qq.estimate.km);
+const mkJob = (b) => jb('jobs.create', fm2, Object.assign({ provider_id: selfId, service_id: svcId, plot_id: pm.plot_id, season_id: qq.season.season_id, crop_confirmed: true, wanted_date: addD(7) }, b));
+function addD(n) { return new Date(Date.now() + 7 * 3600e3 + n * 86400e3).toISOString().slice(0, 10); }
+assert.strictEqual(jb('jobs.quote', fm3, { provider_id: selfId, service_id: svcId, plot_id: pm.plot_id }).error.code, 'NOT_FOUND');   // แปลงคนอื่น
+assert.strictEqual(jb('jobs.quote', tNew, {}).error.code, 'CONSENT_REQUIRED');
+assert.strictEqual(q({ provider_id: 'p_nope' }).error.code, 'NOT_FOUND');
+assert.strictEqual(q({ service_id: 's_nope' }).error.code, 'NOT_FOUND');
+// กฎ: ต้องยืนยันพืชเสมอ
+assert.strictEqual(mkJob({ crop_confirmed: false }).error.code, 'CROP_CONFIRM_REQUIRED');
+assert.strictEqual(mkJob({ crop_confirmed: undefined }).error.code, 'CROP_CONFIRM_REQUIRED');
+assert.strictEqual(mkJob({ season_id: 's_old' }).error.code, 'STALE');
+assert.strictEqual(mkJob({ wanted_date: addD(-1) }).error.code, 'BAD_REQUEST');
+assert.strictEqual(mkJob({ wanted_date: 'พรุ่งนี้' }).error.code, 'BAD_REQUEST');
+assert.strictEqual(mkJob({ note: 'x'.repeat(301) }).error.code, 'BAD_REQUEST');
+assert.strictEqual(store.sheets.Jobs.rows.length, 1); // ยังไม่มีคำขอเข้า
+// กฎ 3: บริการไม่เข้ากับพืช
+setCell('Services', 'service_id', svcId, 'crops', 'ข้าว');
+assert.ok(q({}).data.reasons.includes('MISMATCH')); assert.strictEqual(q({}).data.estimate, null);
+assert.strictEqual(mkJob({}).error.code, 'CROP_MISMATCH');
+setCell('Services', 'service_id', svcId, 'crops', 'มันสำปะหลัง, ข้าว'); assert.strictEqual(q({}).data.reasons.length, 0);
+// ไม่มีราคาสำหรับพืชนี้
+setCell('Services', 'service_id', svcId, 'price_by_crop', JSON.stringify({ 'ข้าว': 350 }));
+assert.strictEqual(q({}).error.code, 'NO_PRICE'); setCell('Services', 'service_id', svcId, 'price_by_crop', JSON.stringify({ 'ทุกพืช': 100, 'มันสำปะหลัง': 320 }));
+assert.strictEqual(q({}).data.estimate.unit_price, 320); // ราคาตามพืชชนะ "ทุกพืช"
+// กฎ 1: เลยวันเก็บเกี่ยว · กฎ 2: ไม่อัปเดตเกิน 4 เดือน
+setCell('PlotSeasons', 'season_id', qq.season.season_id, 'expected_harvest', '2020-01-01'); assert.ok(q({}).data.reasons.includes('PAST_HARVEST'));
+setCell('PlotSeasons', 'season_id', qq.season.season_id, 'expected_harvest', addD(200));
+setCell('PlotSeasons', 'season_id', qq.season.season_id, 'created_at', new Date(Date.now() - 130 * 86400e3).toISOString()); assert.ok(q({}).data.reasons.includes('STALE'));
+// ขอจ้างจ้างแทน: ต้องมีชื่อ เบอร์ถูก และติ๊กแจ้งเจ้าของแปลง
+assert.strictEqual(mkJob({ for_other: { name: '', phone: '0811111111' }, owner_informed: true }).error.code, 'BAD_REQUEST');
+assert.strictEqual(mkJob({ for_other: { name: 'ลุงเอก', phone: '12345' }, owner_informed: true }).error.code, 'BAD_REQUEST');
+assert.strictEqual(mkJob({ for_other: { name: 'ลุงเอก', phone: '0811111111' } }).error.code, 'BAD_REQUEST');
+// ส่งสำเร็จ (ยืนยันพืชแล้ว แม้เคยเลย 4 เดือน)
+const ok = mkJob({ note: 'ขอมาช่วงเช้า' }).data; assert.ok(ok.job_id); assert.strictEqual(ok.estimate.total, 5292);
+const jr = rowOf('Jobs', 'job_id', ok.job_id);
+['status', 'season_id', 'crop_at_request', 'estimate_total', 'unit_price', 'travel_fee', 'booked_by', 'channel'].forEach(() => {});
+const J = k => jr.r[jr.h.indexOf(k)];
+assert.strictEqual(J('status'), 'รอตอบ'); assert.strictEqual(J('season_id'), qq.season.season_id); assert.strictEqual(J('crop_at_request'), 'มันสำปะหลัง');
+assert.strictEqual(J('estimate_total'), 5292); assert.strictEqual(J('unit_price'), 320); assert.strictEqual(J('travel_fee'), 300); assert.strictEqual(J('booked_by'), 'ตนเอง'); assert.strictEqual(J('channel'), 'ระบบ');
+assert.ok(J('crop_confirmed_at')); assert.strictEqual(J('owner_phone'), '');
+assert.ok(rowOf('PlotSeasons', 'season_id', qq.season.season_id).r[rowOf('PlotSeasons', 'season_id', qq.season.season_id).h.indexOf('confirmed_at')], 'บันทึกวันยืนยันพืช');
+assert.ok(!q({}).data.reasons.includes('STALE')); // ยืนยันแล้ว ไม่ค้างเตือน
+assert.strictEqual(mkJob({}).error.code, 'DUPLICATE');
+// จ้างแทน บนแปลงที่สอง
+let ps = jb('plots.season', fm2, { plot_id: pr.plot_id, crop: 'ข้าว', plant_month: thisYm }).data; setCell('Services', 'service_id', svcId, 'crops', '');
+const jo = jb('jobs.create', fm2, { provider_id: selfId, service_id: svcId, plot_id: pr.plot_id, season_id: ps.season_id, crop_confirmed: true, wanted_date: addD(3), for_other: { name: 'ลุงเอก', phone: '081-111-1111' }, owner_informed: true });
+assert.ok(jo.ok, JSON.stringify(jo)); const jr2 = rowOf('Jobs', 'job_id', jo.data.job_id);
+assert.strictEqual(jr2.r[jr2.h.indexOf('booked_by')], 'แทน'); assert.strictEqual(jr2.r[jr2.h.indexOf('owner_name')], 'ลุงเอก'); assert.strictEqual(jr2.r[jr2.h.indexOf('owner_phone')], '0811111111');
+assert.ok(!JSON.stringify(store.sheets.AuditLog.rows).includes('0811111111'), 'เบอร์เจ้าของแปลงรั่วลง AuditLog');
+// งานของฉัน: เห็นเฉพาะของตัวเอง ไม่มีเบอร์/พิกัด
+const mj = jb('jobs.mine', fm2, {}).data.jobs; assert.strictEqual(mj.length, 2); assert.strictEqual(jb('jobs.mine', fm3, {}).data.jobs.length, 0);
+['0811111111', 'owner_phone', 'lat', 'lng', 'line_user_id'].forEach(k => assert.ok(!JSON.stringify(mj).includes(k), 'jobs.mine รั่ว ' + k));
+// หน่วยชั่วโมงต้องระบุจำนวน
+setCell('Services', 'service_id', svcId, 'unit', 'ชั่วโมง'); assert.strictEqual(q({}).error.code, 'BAD_REQUEST'); assert.strictEqual(q({ qty: 3 }).data.estimate.base, 960);
 // หน้าเว็บคำนวณพื้นที่ตรงกับหลังบ้าน
 const plSb = { window: {}, Math, Number, Object, String, isFinite, Date }; vm.createContext(plSb); vm.runInContext(fs.readFileSync(path.join(dir, '..', 'web', 'js', 'plots.js'), 'utf8'), plSb);
 const wp = plSb.window.ASP_PLOTS;

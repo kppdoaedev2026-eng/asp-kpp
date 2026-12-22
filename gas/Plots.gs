@@ -73,7 +73,7 @@ function plotView_(p, seasons) {
     plot_id: p.plot_id, label: p.label, district: p.district, subdistrict: p.subdistrict, lat: Number(p.lat), lng: Number(p.lng),
     polygon: poly, area_sqm: sq, area: toRaiNganWa_(sq), method: p.measure_method, area_confirmed: p.area_confirmed === 'ใช่',
     current: mine.filter(function (s) { return s.status === 'กำลังปลูก'; })[0] || null,
-    seasons: mine.map(function (s) { return { season_id: s.season_id, crop: s.crop, variety: s.variety, plant_month: s.plant_month, expected_harvest: s.expected_harvest, area_rai: s.area_rai, status: s.status }; })
+    seasons: mine.map(function (s) { return { season_id: s.season_id, crop: s.crop, variety: s.variety, plant_month: s.plant_month, expected_harvest: s.expected_harvest, area_rai: s.area_rai, status: s.status, confirmed_at: s.confirmed_at, created_at: s.created_at }; })
   };
 }
 

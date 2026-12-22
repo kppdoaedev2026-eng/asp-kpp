@@ -26,7 +26,7 @@ function priceOf_(service) {
 }
 
 function publicService_(s) {
-  return { cat_id: s.cat_id, name: s.name, crops: String(s.crops || '').split(',').map(clean_).filter(Boolean), unit: s.unit, price: priceOf_(s), machine: s.machine || '' };
+  return { service_id: s.service_id, cat_id: s.cat_id, name: s.name, crops: String(s.crops || '').split(',').map(clean_).filter(Boolean), unit: s.unit, price: priceOf_(s), machine: s.machine || '' };
 }
 
 /** รูปแบบ ASP ที่ส่งไปหน้าเว็บ: เบอร์โทรเฉพาะที่ ASP ยินยอมแสดง ไม่ส่งพิกัด/รหัส LINE/ข้อมูลภายใน */

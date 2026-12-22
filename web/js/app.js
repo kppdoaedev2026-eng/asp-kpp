@@ -9,13 +9,13 @@
   var PAGES = {
     home: { nav: "หน้าแรก", title: "วันนี้ต้องการจ้างงานอะไร?", custom: "home" },
     plots: { nav: "แปลงของฉัน", title: "แปลงของฉัน", custom: "plots" },
-    jobs: { nav: "งานของฉัน", title: "งานของฉัน", cards: [
-      ["งานที่จ้างไว้", "กำลังสร้าง เร็ว ๆ นี้จะดูสถานะงานได้ที่นี่"]] }
+    jobs: { nav: "งานของฉัน", title: "งานของฉัน", custom: "jobs" }
   };
   var ORDER = ["home", "plots", "jobs"];
   PAGES.staff = { nav: "เจ้าหน้าที่", title: "งานเจ้าหน้าที่", custom: "staff", hidden: true };
   PAGES.register = { nav: "สมัครเป็น ASP", title: "สมัครเป็น ASP", custom: "register", hidden: true };
   PAGES.pricing = { nav: "ราคาของฉัน", title: "ราคาของฉัน", custom: "pricing", hidden: true };
+  PAGES.hire = { nav: "ขอจ้าง", title: "ขอจ้าง ASP", custom: "hire", hidden: true };
   PAGES.asp = { nav: "โปรไฟล์ ASP", title: "โปรไฟล์ ASP", custom: "asp", hidden: true };
   PAGES.status = { nav: "ตรวจการเชื่อมต่อ", title: "ตรวจการเชื่อมต่อ", cards: [["ระบบหลังบ้าน", "กำลังตรวจ…"]], hidden: true };
   var BASE_TITLE = "ASP กำแพงเพชร";
@@ -33,6 +33,7 @@
   function render(first) {
     var key = location.hash.replace("#", ""), arg = "";
     if (key.indexOf("asp/") === 0) { arg = decodeURIComponent(key.slice(4)); key = "asp"; }
+    else if (key.indexOf("hire/") === 0) { arg = decodeURIComponent(key.slice(5)); key = "hire"; }
     if (!PAGES[key]) key = "home";
     if (key !== "status" && gate.state !== "open") return renderGate(first);
     $("nav").hidden = false;
@@ -47,6 +48,8 @@
       };
       if (p.custom === "staff") window.ASP_STAFF.render($("page"), ctx);
       else if (p.custom === "register") window.ASP_REGISTER.render($("page"), ctx);
+      else if (p.custom === "jobs") window.ASP_JOBS.renderList($("page"), ctx);
+      else if (p.custom === "hire") window.ASP_JOBS.renderHire($("page"), ctx, arg);
       else if (p.custom === "plots") window.ASP_PLOTS.render($("page"), ctx);
       else if (p.custom === "pricing") window.ASP_PRICE.render($("page"), ctx);
       else if (p.custom === "asp") window.ASP_SEARCH.renderProfile($("page"), ctx, arg);
@@ -58,7 +61,7 @@
     }
     document.title = (key === "home" ? "" : p.nav + " – ") + BASE_TITLE;
     Array.prototype.forEach.call($("nav").querySelectorAll("a"), function (a) {
-      if (a.getAttribute("data-page") === (key === "asp" || key === "register" || key === "pricing" ? "home" : key)) a.setAttribute("aria-current", "page");
+      if (a.getAttribute("data-page") === (key === "asp" || key === "register" || key === "pricing" || key === "hire" ? "home" : key)) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
     if (key === "status") checkBackend();

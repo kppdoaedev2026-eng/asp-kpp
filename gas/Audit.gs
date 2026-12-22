@@ -32,7 +32,7 @@ function withLock_(fn) {
 function maskForAudit_(obj) {
   if (!obj || typeof obj !== 'object') return obj;
   var o = {};
-  Object.keys(obj).forEach(function (k) { o[k] = (k === 'line_user_id' || k === 'phone' || k === 'bind_code' || k === 'boundary_geojson' || k === 'lat' || k === 'lng') ? '***' : obj[k]; });
+  Object.keys(obj).forEach(function (k) { o[k] = (k === 'line_user_id' || k === 'phone' || k === 'owner_phone' || k === 'bind_code' || k === 'boundary_geojson' || k === 'lat' || k === 'lng') ? '***' : obj[k]; });
   return o;
 }
 
