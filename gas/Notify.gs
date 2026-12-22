@@ -69,17 +69,33 @@ function followupUnanswered() {
   });
   return n;
 }
-/** รันครั้งเดียวใน GAS editor เพื่อตั้งตัวตั้งเวลา (ไม่สร้างซ้ำ) */
+/** คำเสนอราคามีอายุ QUOTE_DAYS วัน (D39): เกินแล้วงานเปลี่ยนเป็น "ยกเลิก" เหตุผล "เสนอราคาหมดอายุ" · เช็กทุกครั้งที่เปิดรายการงาน/กดยืนยัน และทุกชั่วโมงจากตัวตั้งเวลา · ไม่ส่ง LINE (รักษาโควตา 4 ข้อความ) */
+var QUOTE_DAYS = 7;
+function quoteExpiry_(j) { var t = Date.parse(j.quoted_at); return isNaN(t) ? null : new Date(t + QUOTE_DAYS * 86400000).toISOString(); }
+function expireQuotes_() {
+  var now = Date.now(), jobs;
+  try { jobs = dbAll_('Jobs'); } catch (e) { return 0; }
+  var old = jobs.filter(function (j) { var e = j.status === 'เสนอราคา' ? quoteExpiry_(j) : null; return e && Date.parse(e) < now; });
+  if (!old.length) return 0;
+  ensureJobColumns_();
+  withLock_(function () { old.forEach(function (j) { dbUpdateNoLock_('Jobs', j.job_id, { status: 'ยกเลิก', cancelled_at: new Date().toISOString(), cancel_reason: 'เสนอราคาหมดอายุ' }, 'system'); }); });
+  return old.length;
+}
+function expireQuotesTrigger() { return expireQuotes_(); }
+
+/** รันครั้งเดียวใน GAS editor เพื่อตั้งตัวตั้งเวลา (ไม่สร้างซ้ำ) · รันซ้ำได้เมื่อเพิ่มตัวตั้งเวลาใหม่ */
 function installTriggers() {
-  var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'followupUnanswered'; });
-  if (!has) ScriptApp.newTrigger('followupUnanswered').timeBased().everyHours(1).create();
-  return has ? 'มีตัวตั้งเวลาอยู่แล้ว' : 'ตั้งตัวตั้งเวลาแล้ว';
+  var have = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); }), made = [];
+  ['followupUnanswered', 'expireQuotesTrigger'].forEach(function (fn) { if (have.indexOf(fn) < 0) { ScriptApp.newTrigger(fn).timeBased().everyHours(1).create(); made.push(fn); } });
+  return made.length ? 'ตั้งตัวตั้งเวลาเพิ่ม: ' + made.join(', ') : 'มีตัวตั้งเวลาครบแล้ว';
 }
 
 /** เกษตรกรกด "ยืนยันจ้าง" หลัง ASP เสนอราคา · หลังนี้ ASP เห็นชื่อ เบอร์ และพิกัดแปลง (D32) */
 function jobsConfirm_(ctx, payload) {
+  expireQuotes_();
   var f = farmerOf_(ctx), j = dbAll_('Jobs').filter(function (x) { return x.job_id === clean_((payload || {}).job_id) && x.farmer_id === f.farmer_id; })[0];
   if (!j) throw apiError_('NOT_FOUND', 'ไม่พบงานนี้');
+  if (j.cancel_reason === 'เสนอราคาหมดอายุ' && j.status === 'ยกเลิก') throw apiError_('EXPIRED', 'ราคาที่ ASP เสนอหมดอายุแล้ว (เกิน ' + QUOTE_DAYS + ' วัน) กรุณาส่งคำขอใหม่หรือติดต่อ ASP');
   if (j.status !== 'เสนอราคา' || j.agreed_total === '' || !j.crop_confirmed_at) throw apiError_('BAD_STATE', 'งานนี้ยังไม่มีราคาที่ ASP เสนอ หรือถูกเปลี่ยนแล้ว โหลดหน้าใหม่แล้วดูอีกครั้ง');
   if (payload.total != null && Number(payload.total) !== Number(j.agreed_total)) throw apiError_('STALE', 'ราคาที่ ASP เสนอเปลี่ยนไปแล้ว กรุณาดูราคาใหม่ก่อนยืนยัน');
   var now = new Date().toISOString();

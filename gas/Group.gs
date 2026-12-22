@@ -65,6 +65,7 @@ function jobsOfferGroup_(ctx, payload) {
 
 /** เกษตรกรยืนยันจ้างทั้งกลุ่ม */
 function jobsConfirmGroup_(ctx, payload) {
+  expireQuotes_();
   payload = payload || {};
   var f = farmerOf_(ctx), j0 = dbAll_('Jobs').filter(function (x) { return x.job_id === clean_(payload.job_id) && x.farmer_id === f.farmer_id; })[0];
   if (!j0 || !j0.group_id) throw apiError_('NOT_FOUND', 'ไม่พบงานกลุ่มนี้');

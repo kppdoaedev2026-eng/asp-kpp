@@ -769,6 +769,18 @@ assert.ok(srch({}).data.items.some(x => x.provider_id.startsWith('demo_')));
 assert.ok(jb('reports.summary', tProv2, {}).data.total.done > 20);
 const cd = vm.runInContext('cleanDemo', sandbox)();
 assert.deepStrictEqual(cntAll(), before); // ลบแล้วกลับเท่าเดิมทุกแผ่นงาน
+// ===== 20) ขั้น (D39): คำเสนอราคามีอายุ 7 วัน =====
+const X1 = newJob(mkPlot('แปลงหมดอายุ')).data.job_id; A('jobs.offer', { job_id: X1, unit_price: 300 });
+let xm = jb('jobs.mine', fm2).data.jobs.filter(x => x.job_id === X1)[0]; assert.strictEqual(xm.status, 'เสนอราคา'); assert.ok(xm.quote.expires_at > new Date().toISOString());
+setCell('Jobs', 'job_id', X1, 'quoted_at', new Date(Date.now() - 6 * 86400e3).toISOString()); assert.strictEqual(jb('jobs.mine', fm2).data.jobs.filter(x => x.job_id === X1)[0].status, 'เสนอราคา'); // 6 วันยังไม่หมด
+setCell('Jobs', 'job_id', X1, 'quoted_at', new Date(Date.now() - 8 * 86400e3).toISOString());
+assert.strictEqual(jb('jobs.confirm', fm2, { job_id: X1 }).error.code, 'EXPIRED');
+xm = jb('jobs.mine', fm2).data.jobs.filter(x => x.job_id === X1)[0]; assert.strictEqual(xm.status, 'ยกเลิก'); assert.strictEqual(xm.cancel_reason, 'เสนอราคาหมดอายุ');
+assert.strictEqual(A('jobs.offer', { job_id: X1, unit_price: 300 }).error.code, 'BAD_STATE');
+// ตัวตั้งเวลาก็เก็บงานหมดอายุได้ และไม่แตะงานที่ยืนยันแล้ว/ยังไม่หมด
+const X2 = newJob(mkPlot('แปลงหมดอายุ2')).data.job_id; A('jobs.offer', { job_id: X2, unit_price: 300 }); setCell('Jobs', 'job_id', X2, 'quoted_at', new Date(Date.now() - 9 * 86400e3).toISOString());
+assert.ok(vm.runInContext('expireQuotesTrigger', sandbox)() >= 1); assert.strictEqual(rowOf('Jobs', 'job_id', X2).r[rowOf('Jobs', 'job_id', X2).h.indexOf('status')], 'ยกเลิก');
+assert.strictEqual(rowOf('Jobs', 'job_id', J1).r[rowOf('Jobs', 'job_id', J1).h.indexOf('status')], 'ยืนยัน');
 // หน้าเว็บคำนวณพื้นที่ตรงกับหลังบ้าน
 const plSb = { window: {}, Math, Number, Object, String, isFinite, Date }; vm.createContext(plSb); vm.runInContext(fs.readFileSync(path.join(dir, '..', 'web', 'js', 'plots.js'), 'utf8'), plSb);
 const wp = plSb.window.ASP_PLOTS;
