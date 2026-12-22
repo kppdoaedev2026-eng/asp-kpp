@@ -86,7 +86,7 @@ function respond_(action, payload, idToken) {
     return json_({ ok: true, data: route_(action, payload, idToken) });
   } catch (err) {
     if (!err.code) { Logger.log('ERROR ' + err.message); return json_({ ok: false, error: { code: 'ERROR', message: 'ระบบหลังบ้านขัดข้อง ลองใหม่อีกครั้ง' } }); }
-    return json_({ ok: false, error: { code: err.code, message: err.message } });
+    return json_({ ok: false, error: { code: err.code, message: err.message, detail: err.detail || undefined } });
   }
 }
 

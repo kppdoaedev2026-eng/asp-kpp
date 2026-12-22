@@ -21,7 +21,9 @@ function authenticate_(idToken) {
   var body = {};
   try { body = JSON.parse(res.getContentText() || '{}'); } catch (e) { body = {}; }
   if (res.getResponseCode() !== 200 || !body.sub || body.aud !== channelId || body.iss !== LINE_ISSUER) {
-    throw apiError_('AUTH_INVALID', 'การเข้าสู่ระบบหมดอายุ กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง');
+    var why = res.getResponseCode() !== 200 ? 'LINE ตอบ ' + res.getResponseCode() + ' ' + String(body.error_description || body.error || '').slice(0, 80)
+      : body.aud !== channelId ? 'รหัส channel ไม่ตรง (ตรวจ Script Property LIFF_CHANNEL_ID)' : 'ข้อมูลโทเค็นไม่ถูกต้อง';
+    var ae = apiError_('AUTH_INVALID', 'การเข้าสู่ระบบหมดอายุ กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง'); ae.detail = why; throw ae;
   }
   var ctx = { kind: 'line', lineUserId: body.sub, name: body.name || '' };
   var ttl = Math.max(1, Math.min(300, (body.exp || 0) - Math.floor(Date.now() / 1000)));

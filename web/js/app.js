@@ -118,10 +118,10 @@
   }
 
   // กันวนเข้าสู่ระบบซ้ำไม่จบ: ถ้าหลังบ้านปฏิเสธ token ซ้ำภายใน 2 นาที ให้แสดงข้อความแทน
-  function relogin() {
+  function relogin(why) {
     var now = Date.now(), last = 0;
     try { last = Number(sessionStorage.getItem("asp-relogin") || 0); sessionStorage.setItem("asp-relogin", String(now)); } catch (e) {}
-    if (now - last < 120000) return setGate("error", "เข้าสู่ระบบไม่สำเร็จ ปิดแล้วเปิดหน้านี้ใหม่อีกครั้ง ถ้ายังไม่ได้ แจ้งเจ้าหน้าที่");
+    if (now - last < 120000) return setGate("error", (why ? "[" + why + "] " : "") + "เข้าสู่ระบบไม่สำเร็จ ปิดแล้วเปิดหน้านี้ใหม่อีกครั้ง ถ้ายังไม่ได้ แจ้งเจ้าหน้าที่");
     startLogin();
   }
 
@@ -137,7 +137,7 @@
         if (me.consented) window.ASP_AFTERCALL.init(function (action, payload) { return window.ASP_AUTH.token().then(function (tk) { return window.ASP_API.call(action, payload, tk); }); });
       });
     }).catch(function (e) {
-      if (e && (e.code === "AUTH_INVALID" || e.code === "LOGIN_REQUIRED")) return relogin();
+      if (e && (e.code === "AUTH_INVALID" || e.code === "LOGIN_REQUIRED")) return relogin(e.detail || e.code);
       setGate("error", (e && e.message) || "เกิดข้อผิดพลาด ลองใหม่อีกครั้ง");
     });
   }
