@@ -118,10 +118,11 @@ function jobsMine_(ctx) {
   dbAll_('Providers').forEach(function (p) { provs[p.provider_id] = p; });
   dbAll_('Services').forEach(function (s) { svcs[s.service_id] = s; });
   dbAll_('Plots').forEach(function (p) { if (p.farmer_id === f.farmer_id) plots[p.plot_id] = p; });
-  var out = dbAll_('Jobs').filter(function (j) { return j.farmer_id === f.farmer_id; }).map(function (j) {
+  var allJobs = dbAll_('Jobs');
+  var out = allJobs.filter(function (j) { return j.farmer_id === f.farmer_id; }).map(function (j) {
     return { job_id: j.job_id, provider_name: provs[j.provider_id] ? provs[j.provider_id].name : '', service_name: svcs[j.service_id] ? svcs[j.service_id].name : '', plot_label: plots[j.plot_id] ? plots[j.plot_id].label : '',
       crop: j.crop_at_request, area_rai: j.area_rai, wanted_date: j.wanted_date, status: j.status, estimate_total: j.estimate_total === '' ? null : j.estimate_total, booked_by: j.booked_by, requested_at: j.requested_at,
-      group_id: j.group_id || '', group: groupSummary_(j), plot_id: j.plot_id, provider_id: j.provider_id, service_id: j.service_id, pay_status: j.pay_status || '', crop_mismatch: !!j.crop_mismatch_at,
+      group_id: j.group_id || '', group: groupSummary_(j, allJobs), plot_id: j.plot_id, provider_id: j.provider_id, service_id: j.service_id, pay_status: j.pay_status || '', crop_mismatch: !!j.crop_mismatch_at,
       can_cancel: ['รอตอบ', 'เสนอราคา', 'ยืนยัน'].indexOf(j.status) >= 0, can_review: j.status === 'เสร็จ' && !revs[j.job_id], review: revs[j.job_id] ? { rating: Number(revs[j.job_id].rating), comment: revs[j.job_id].comment, reply: revs[j.job_id].provider_reply || '' } : null, can_recrop: j.status === 'รอตอบ' || j.status === 'เสนอราคา',
       quote: j.status === 'เสนอราคา' && j.agreed_total !== '' ? { unit_price: j.unit_price, travel_fee: j.travel_fee === '' ? null : j.travel_fee, discount: j.discount || 0, total: j.agreed_total } : null };
   });
@@ -145,18 +146,22 @@ function activeProvider_(ctx) {
   if (p.status !== 'ใช้งาน') throw apiError_('NOT_VERIFIED', 'บัญชี ASP ของคุณยังไม่ได้รับการยืนยันจากเจ้าหน้าที่');
   return p;
 }
-function jobForAsp_(j, p) {
-  var f = dbAll_('Farmers').filter(function (x) { return x.farmer_id === j.farmer_id; })[0] || {};
-  var plot = dbAll_('Plots').filter(function (x) { return x.plot_id === j.plot_id; })[0] || {};
-  var season = dbAll_('PlotSeasons').filter(function (x) { return x.season_id === j.season_id; })[0] || {};
-  var svc = dbAll_('Services').filter(function (x) { return x.service_id === j.service_id; })[0] || {};
+/** อ่านชีตครั้งเดียวแล้วทำดัชนี (กันอ่านซ้ำต่องาน: หน้างานเข้าเคยอ่านชีต 66 ครั้งต่อการเปิดหนึ่งครั้ง) */
+function jobLookups_(providerJobs) {
+  var by = function (sheet, key) { var m = {}; dbAll_(sheet).forEach(function (r) { m[r[key]] = r; }); return m; };
+  var gc = {}; (providerJobs || []).forEach(function (x) { if (x.group_id && x.status !== 'ยกเลิก') gc[x.group_id] = (gc[x.group_id] || 0) + 1; });
+  return { farmers: by('Farmers', 'farmer_id'), plots: by('Plots', 'plot_id'), seasons: by('PlotSeasons', 'season_id'), svcs: by('Services', 'service_id'), reviews: by('Reviews', 'job_id'), groupCount: providerJobs ? gc : null };
+}
+function jobForAsp_(j, p, L) {
+  L = L || jobLookups_(null);
+  var f = L.farmers[j.farmer_id] || {}, plot = L.plots[j.plot_id] || {}, season = L.seasons[j.season_id] || {}, svc = L.svcs[j.service_id] || {};
   var hasBase = p.base_lat !== '' && p.base_lng !== '' && isFinite(Number(p.base_lat)) && plot.lat !== '' && plot.lat != null && isFinite(Number(plot.lat));
   var km = hasBase ? Math.round(distKm_(Number(p.base_lat), Number(p.base_lng), Number(plot.lat), Number(plot.lng)) * DETOUR * 10) / 10 : null;
   var reveal = REVEAL_STATUSES.indexOf(j.status) >= 0, proxy = j.booked_by === 'แทน';
-  var out = { job_id: j.job_id, group_id: j.group_id || '', group_count: j.group_id ? groupJobs_(j.group_id, function (x) { return x.provider_id === j.provider_id && x.status !== 'ยกเลิก'; }).length : 0, status: j.status, channel: j.channel, service_id: j.service_id, service_name: svc.name || '', unit: svc.unit || '', crop: j.crop_at_request, crop_confirmed_at: j.crop_confirmed_at,
+  var out = { job_id: j.job_id, group_id: j.group_id || '', group_count: j.group_id ? (L.groupCount ? (L.groupCount[j.group_id] || 0) : groupJobs_(j.group_id, function (x) { return x.provider_id === j.provider_id && x.status !== 'ยกเลิก'; }).length) : 0, status: j.status, channel: j.channel, service_id: j.service_id, service_name: svc.name || '', unit: svc.unit || '', crop: j.crop_at_request, crop_confirmed_at: j.crop_confirmed_at,
     plant_month: season.plant_month || '', crop_age_months: monthsSince_(season.plant_month), area_rai: j.area_rai, wanted_date: j.wanted_date, district: plot.district || '', subdistrict: plot.subdistrict || '',
     km: km, note: j.note, requested_at: j.requested_at, estimate_total: j.estimate_total === '' ? null : j.estimate_total, unit_price: j.unit_price, travel_fee: j.travel_fee === '' ? null : j.travel_fee,
-    discount: j.discount || 0, agreed_total: j.agreed_total === '' ? null : j.agreed_total, pay_status: j.pay_status || '', review: (function () { var r = reviewOf_(j.job_id); return r ? { rating: Number(r.rating), comment: r.comment, reply: r.provider_reply || '' } : null; })(), crop_mismatch: !!j.crop_mismatch_at, booked_by: j.booked_by,
+    discount: j.discount || 0, agreed_total: j.agreed_total === '' ? null : j.agreed_total, pay_status: j.pay_status || '', review: (function () { var r = L.reviews[j.job_id]; return r ? { rating: Number(r.rating), comment: r.comment, reply: r.provider_reply || '' } : null; })(), crop_mismatch: !!j.crop_mismatch_at, booked_by: j.booked_by,
     farmer_name: j.farmer_id ? (proxy ? j.owner_name : f.name) : j.owner_name, revealed: reveal || !j.farmer_id };
   if (out.revealed) { out.phone = proxy || !j.farmer_id ? j.owner_phone : f.phone; if (plot.lat !== '' && plot.lat != null) { out.lat = Number(plot.lat); out.lng = Number(plot.lng); } }
   out.farmer_name = reveal || !j.farmer_id ? out.farmer_name : '';   // ก่อนยืนยันจ้าง ไม่เปิดชื่อ
@@ -167,7 +172,8 @@ function jobsIncoming_(ctx) {
   var p = activeProvider_(ctx);
   var mine = dbAll_('Jobs').filter(function (j) { return j.provider_id === p.provider_id; });
   mine.sort(function (a, b) { return a.requested_at < b.requested_at ? 1 : -1; });
-  return { jobs: mine.slice(0, 100).map(function (j) { return jobForAsp_(j, p); }) };
+  var L = jobLookups_(mine);
+  return { jobs: mine.slice(0, 100).map(function (j) { return jobForAsp_(j, p, L); }) };
 }
 function jobsAspGet_(ctx, payload) {
   var p = activeProvider_(ctx); return jobForAsp_(ownJob_(p, (payload || {}).job_id), p);

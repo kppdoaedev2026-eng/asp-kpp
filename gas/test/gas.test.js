@@ -10,7 +10,7 @@ function mkSheet(name, rows) {
   return { name, rows,
     getLastColumn: () => rows[0].length,
     getRange: (r, c, nr, nc) => ({ getValues: () => [rows[0].slice(c - 1, c - 1 + nc)], setValues: (v) => { rows[r - 1] = v[0]; } }),
-    getDataRange: () => ({ getValues: () => rows.map(r => r.slice()) }),
+    getDataRange: () => ({ getValues: () => rows.map(r => r.slice()) }), deleteRows: (st, n) => rows.splice(st - 1, n),
     appendRow: (v) => rows.push(v),
     getRange_: null };
 }
@@ -29,7 +29,7 @@ sandbox.SpreadsheetApp = { openById: () => ({ getSheetByName: (n) => store.sheet
 sandbox.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
 sandbox.ContentService = { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ getContent: () => t, setMimeType() { return this; } }) };
 
-for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Plots.gs', 'Jobs.gs', 'Notify.gs', 'Lifecycle.gs', 'Group.gs', 'Reports.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Plots.gs', 'Jobs.gs', 'Notify.gs', 'Lifecycle.gs', 'Group.gs', 'Reports.gs', 'Demo.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
 const S = vm.runInContext('ASP_SCHEMA', sandbox);
 
 // 1) โครงสร้าง 12 แผ่นงานตามแนวคิด
@@ -755,6 +755,20 @@ assert.ok(!jb('forecast.staff', tOther2).data.items.some(x => x.subdistrict === 
 // ต่ำกว่าเกณฑ์ (2 แปลง/น้อยกว่า 50 ไร่) ไม่แสดง
 const fl = pl('plots.save', fm2, { label: 'เล็ก', district: 'ลานกระบือ', subdistrict: 'ตำบลเล็ก', method: 'กรอกเอง', rai: 10, ngan: 0, wa: 0, lat: 16.5, lng: 99.5 }).data; jb('plots.season', fm2, { plot_id: fl.plot_id, crop: 'มันสำปะหลัง', plant_month: thisYm, expected_harvest: addD(5) });
 assert.ok(!A('forecast.get').data.items.some(x => x.subdistrict === 'ตำบลเล็ก'));
+// ===== 19) ข้อมูลทดสอบ (seedDemo / cleanDemo) =====
+const cntAll = () => Object.keys(store.sheets).reduce((o, k) => { o[k] = store.sheets[k].rows.length; return o; }, {});
+const before = cntAll();
+const sd = vm.runInContext('seedDemo', sandbox)(); assert.strictEqual(sd.providers, 12); assert.strictEqual(sd.farmers, 60); assert.ok(sd.jobs >= 140); assert.ok(sd.reviews > 20);
+assert.strictEqual(typeof vm.runInContext('seedDemo', sandbox)(), 'string'); // ไม่ใส่ซ้ำ
+const demoRowsOf = (n) => store.sheets[n].rows.slice(1).filter(r => String(r[0]).startsWith('demo_'));
+['Providers', 'Services', 'Farmers', 'Plots', 'PlotSeasons', 'Jobs', 'Reviews', 'Issues'].forEach(n => assert.ok(demoRowsOf(n).length > 0, n));
+assert.ok(demoRowsOf('Providers').every(r => String(r[1]).includes('[ทดสอบ]')) && demoRowsOf('Farmers').every(r => String(r[2]).includes('[ทดสอบ]')));
+assert.ok(demoRowsOf('Farmers').every(r => /^0000000/.test(String(r[3])) && String(r[1]).startsWith('Udemo_'))); // เบอร์/LINE id ปลอม ใช้จริงไม่ได้
+// ข้อมูลทดสอบผ่านกติกาจริงของระบบ: ค้นหา ASP เจอ และรายงานไม่พัง
+assert.ok(srch({}).data.items.some(x => x.provider_id.startsWith('demo_')));
+assert.ok(jb('reports.summary', tProv2, {}).data.total.done > 20);
+const cd = vm.runInContext('cleanDemo', sandbox)();
+assert.deepStrictEqual(cntAll(), before); // ลบแล้วกลับเท่าเดิมทุกแผ่นงาน
 // หน้าเว็บคำนวณพื้นที่ตรงกับหลังบ้าน
 const plSb = { window: {}, Math, Number, Object, String, isFinite, Date }; vm.createContext(plSb); vm.runInContext(fs.readFileSync(path.join(dir, '..', 'web', 'js', 'plots.js'), 'utf8'), plSb);
 const wp = plSb.window.ASP_PLOTS;

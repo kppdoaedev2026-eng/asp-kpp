@@ -2,7 +2,7 @@
  *  ค่าเคลื่อนย้ายคิดเที่ยวเดียวแล้วแบ่งตามสัดส่วนไร่ · ASP เสนอราคา/เกษตรกรยืนยันทั้งกลุ่มพร้อมกัน · แจ้ง LINE ครั้งเดียวต่อกลุ่ม */
 var GROUP_MIN = 2, GROUP_MAX = 10;
 
-function groupJobs_(groupId, filter) { return dbAll_('Jobs').filter(function (j) { return j.group_id === groupId && (!filter || filter(j)); }); }
+function groupJobs_(groupId, filter, all) { return (all || dbAll_('Jobs')).filter(function (j) { return j.group_id === groupId && (!filter || filter(j)); }); }
 function splitByArea_(total, jobs) {
   var sum = 0; jobs.forEach(function (j) { sum += Number(j.area_rai); });
   var out = [], used = 0;
@@ -79,9 +79,9 @@ function jobsConfirmGroup_(ctx, payload) {
 }
 
 /** สรุปกลุ่มสำหรับใบราคา: ยอดรวมกลุ่ม + ยอดของแต่ละแปลง (เกษตรกรเห็นเฉพาะงานของตัวเอง) */
-function groupSummary_(j) {
+function groupSummary_(j, all) {
   if (!j.group_id) return null;
-  var jobs = groupJobs_(j.group_id, function (x) { return x.farmer_id === j.farmer_id && x.status !== 'ยกเลิก'; }), tot = 0, est = 0;
+  var jobs = groupJobs_(j.group_id, function (x) { return x.farmer_id === j.farmer_id && x.status !== 'ยกเลิก'; }, all), tot = 0, est = 0;
   jobs.forEach(function (x) { tot += x.agreed_total === '' ? 0 : Number(x.agreed_total); est += x.estimate_total === '' ? 0 : Number(x.estimate_total); });
   return { count: jobs.length, estimate_total: est, quoted_total: jobs.every(function (x) { return x.status !== 'รอตอบ' && x.agreed_total !== ''; }) ? tot : null };
 }
