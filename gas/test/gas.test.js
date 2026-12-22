@@ -29,7 +29,7 @@ sandbox.SpreadsheetApp = { openById: () => ({ getSheetByName: (n) => store.sheet
 sandbox.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
 sandbox.ContentService = { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ getContent: () => t, setMimeType() { return this; } }) };
 
-for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
 const S = vm.runInContext('ASP_SCHEMA', sandbox);
 
 // 1) โครงสร้าง 12 แผ่นงานตามแนวคิด
@@ -67,7 +67,7 @@ store.sheets.AuditLog = mkSheet('AuditLog', [['time','actor','sheet','record_id'
 store.sheets.Reviews = mkSheet('Reviews', [['review_id','job_id','rating','comment','provider_reply','created_at','replied_at']]);
 const get = (q) => JSON.parse(sandbox.doGet({ parameter: q }).getContent());
 const post = (b) => JSON.parse(sandbox.doPost({ postData: { contents: typeof b === 'string' ? b : JSON.stringify(b) } }).getContent());
-assert.strictEqual(get({}).data.version, '1.5');                       // ไม่ระบุ action = ping
+assert.strictEqual(get({}).data.version, '1.6');                       // ไม่ระบุ action = ping
 assert.strictEqual(post({ action: 'categories.list' }).data.length, 2);
 assert.strictEqual(post({ action: 'nope' }).error.code, 'UNKNOWN_ACTION');
 assert.strictEqual(post('ไม่ใช่ json').error.code, 'BAD_REQUEST');
@@ -344,4 +344,55 @@ assert.strictEqual(store.sheets.ContactLogs.rows[1][CHD.indexOf('answer')], 'ต
 // หมดเวลา 24 ชม.
 store.sheets.ContactLogs.rows.push(['c_old', new Date(Date.now() - 25 * 3600e3).toISOString(), selfId, 'โทร', '', '', '', '', '']);
 assert.strictEqual(cans(farmer, { log_id: 'c_old', answer: 'ยัง' }).error.code, 'EXPIRED');
+
+// ===== 10) ขั้น 1.6: สูตรราคา + หน้าตั้งราคา =====
+const webSb = { window: {}, Math, Number, Object, String, isFinite };
+vm.createContext(webSb); vm.runInContext(fs.readFileSync(path.join(dir, '..', 'web', 'js', 'pricing.js'), 'utf8'), webSb);
+const gP = sandbox.computePrice_, wP = webSb.window.ASP_PRICE.compute;
+const bandsFee = { mode: 'ช่วงระยะ', free_km: 5, bands: [{ to: 15, fee: 300 }, { to: 25, fee: 500 }], waive_rai: 30, min_charge: 1500 };
+const vec = [
+  // ตัวอย่างตามเช็กลิสต์: 15.6 ไร่ × 320 + 300 (7.9 กม.) = 5,292
+  [{ unit: 'ไร่', price: 320 }, 15.6, 7.9, bandsFee, { total: 5292, base: 4992, travel: 300 }],
+  [{ unit: 'ไร่', price: 320 }, 15.6, 3.2, bandsFee, { total: 4992, travel: 0 }],       // ในรัศมีฟรี
+  [{ unit: 'ไร่', price: 320 }, 15.6, 5, bandsFee, { travel: 0 }],                      // พอดีขอบระยะฟรี = ฟรี
+  [{ unit: 'ไร่', price: 320 }, 15.6, 15, bandsFee, { travel: 300 }],                   // พอดีขอบช่วง 1 = ช่วง 1
+  [{ unit: 'ไร่', price: 320 }, 15.6, 15.1, bandsFee, { travel: 500 }],
+  [{ unit: 'ไร่', price: 320 }, 15.6, 30, bandsFee, { travel: null, outOfRange: true }],// เกินช่วงสุดท้าย = ตามตกลง
+  [{ unit: 'ไร่', price: 320 }, 40, 12, bandsFee, { travel: 0, waived: true, total: 12800 }], // งานใหญ่ยกเว้น
+  [{ unit: 'ไร่', price: 100 }, 2, 3, bandsFee, { total: 1500, minApplied: true }],       // ค่าจ้างขั้นต่ำ
+  [{ unit: 'ไร่', price: 320 }, 10, 12, { mode: 'ต่อกม.', free_km: 5, per_km: 20 }, { travel: 140, total: 3340 }],
+  [{ unit: 'ไร่', price: 320 }, 10, 5, { mode: 'ต่อกม.', free_km: 5, per_km: 20 }, { travel: 0 }],
+  [{ unit: 'ไร่', price: 320 }, 10, 99, { mode: 'ฟรี' }, { travel: 0, total: 3200 }],
+  [{ unit: 'เหมาแปลง', price: 2500 }, 99, 7, { mode: 'ต่อกม.', free_km: 0, per_km: 10 }, { base: 2500, travel: 70, total: 2570 }],
+  [{ unit: 'ชั่วโมง', price: 800 }, 3, 20, bandsFee, { base: 2400, travel: 500, total: 2900 }],
+  [{ unit: 'ตัน', price: 150 }, 20, 10, { mode: 'ช่วงระยะ', free_km: 0, bands: [{ to: 10, fee: 200 }], waive_rai: 5 }, { travel: 200 }], // ยกเว้นใช้กับ "ไร่" เท่านั้น
+];
+vec.forEach((v, i) => {
+  const g = gP(v[0], v[1], v[2], v[3]), w = wP(v[0], v[1], v[2], v[3]);
+  assert.strictEqual(JSON.stringify(g), JSON.stringify(w), 'สูตรหลังบ้านกับหน้าเว็บต้องตรงกัน กรณี ' + i);
+  Object.keys(v[4]).forEach(k => assert.strictEqual(g[k], v[4][k], 'กรณี ' + i + ' ' + k));
+});
+// หน้าตั้งราคา: เฉพาะ ASP เจ้าของ
+const pT = asLine('Uprice0123456789', 'ป้าราคา');
+assert.strictEqual(post({ action: 'pricing.get', idToken: pT }).error.code, 'NOT_PROVIDER');
+assert.strictEqual(reg(pT, [mk({ 'เบอร์โทร': '0855555551', 'ชื่อ ASP': 'ป้าราคา' })]).data.registered, true);
+let pg = post({ action: 'pricing.get', idToken: pT }).data; assert.strictEqual(pg.services.length, 1); assert.strictEqual(pg.fee.mode, 'ฟรี'); assert.deepStrictEqual(pg.services[0].prices, { 'ทุกพืช': 80 });
+const sid = pg.services[0].service_id, save = (b) => post({ action: 'pricing.save', idToken: pT, payload: b });
+const okFee = { mode: 'ช่วงระยะ', free_km: 5, bands: [{ to: 15, fee: 300 }, { to: 25, fee: 500 }], waive_rai: 30, min_charge: 1500 };
+assert.strictEqual(save({ fee: { mode: 'บ้า' }, services: [] }).error.code, 'BAD_REQUEST');
+assert.strictEqual(save({ fee: Object.assign({}, okFee, { bands: [{ to: 15, fee: 300 }, { to: 10, fee: 500 }] }), services: [] }).error.code, 'BAD_REQUEST'); // ช่วงต้องเพิ่มขึ้น
+assert.strictEqual(save({ fee: Object.assign({}, okFee, { bands: [{ to: 3, fee: 300 }] }), services: [] }).error.code, 'BAD_REQUEST'); // น้อยกว่าระยะฟรี
+assert.strictEqual(save({ fee: Object.assign({}, okFee, { free_km: -1 }), services: [] }).error.code, 'BAD_REQUEST');
+assert.strictEqual(save({ fee: { mode: 'ต่อกม.', free_km: 5, per_km: '' }, services: [] }).error.code, 'BAD_REQUEST');
+assert.strictEqual(save({ fee: okFee, services: [{ service_id: sid, unit: 'ไร่', prices: { 'ข้าว': 0 } }] }).error.code, 'BAD_REQUEST');
+assert.strictEqual(save({ fee: okFee, services: [{ service_id: sid, unit: 'ไร่', prices: { 'ข้าว': 2000000 } }] }).error.code, 'BAD_REQUEST');
+assert.strictEqual(save({ fee: okFee, services: [{ service_id: sid, unit: 'ไร่', prices: {} }] }).error.code, 'BAD_REQUEST');
+assert.strictEqual(save({ fee: okFee, services: [{ service_id: sid, unit: 'ตารางวา', prices: { 'ข้าว': 90 } }] }).error.code, 'BAD_REQUEST');
+// ผิดที่ไหนต้องไม่บันทึกอะไรเลย (ทั้งชุด)
+assert.strictEqual(post({ action: 'pricing.get', idToken: pT }).data.fee.mode, 'ฟรี');
+// ห้ามแก้บริการของ ASP รายอื่น
+assert.strictEqual(save({ fee: okFee, services: [{ service_id: store.sheets.Services.rows[1][0], unit: 'ไร่', prices: { 'ข้าว': 1 } }] }).error.code, 'FORBIDDEN');
+r = save({ fee: okFee, services: [{ service_id: sid, unit: 'ไร่', prices: { 'ทุกพืช': 320, 'ข้าว': '350' } }] }).data;
+assert.strictEqual(r.fee.mode, 'ช่วงระยะ'); assert.strictEqual(r.fee.bands.length, 2); assert.deepStrictEqual(r.services[0].prices, { 'ทุกพืช': 320, 'ข้าว': 350 }); assert.strictEqual(r.fee.min_charge, 1500);
+assert.ok(!JSON.stringify(store.sheets.AuditLog.rows).includes('0855555551'));
 console.log('ผ่านทั้งหมด: โครงสร้าง 12 แผ่นงาน, API, สิทธิ์, AuditLog, ตรวจ LINE token, ความยินยอม PDPA, ผูกบัญชีเจ้าหน้าที่, นำเข้า ASP, สมัครเอง, ค้นหา, ความเป็นส่วนตัวของเบอร์');

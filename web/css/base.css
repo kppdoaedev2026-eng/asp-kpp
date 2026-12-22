@@ -126,3 +126,11 @@ select.field{min-height:48px}
 .ac-sheet{position:relative;width:100%;max-width:480px}
 .ac-p{font-size:18px;line-height:28px;margin:var(--space-1) 0 var(--space-3)}
 .ac-sheet .actions{display:grid;gap:var(--space-2)}
+
+/* ขั้น 1.6: หน้าราคาของฉัน */
+.pr-row{display:grid;grid-template-columns:1fr 1fr auto;gap:var(--space-2);align-items:end;margin-bottom:var(--space-2)}
+.pr-row .pr-lab{display:block;font-weight:600;font-size:16px}
+.pr-row .field{width:100%}
+.pr-row .asp-btn{min-height:48px}
+.pr-rows,.bd-rows{margin:var(--space-2) 0}
+#fe-free,#fe-perkm,#fe-bands{margin:var(--space-3) 0}
