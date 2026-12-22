@@ -52,7 +52,7 @@ window.ASP_SEARCH = (function () {
       '<div class="actions"><button type="button" id="loc-me" class="asp-btn asp-btn-quiet asp-block btn-tap">ใช้ตำแหน่งของฉัน</button></div>' +
       '<div id="map-msg" role="status" aria-live="polite"></div><div id="map-el" class="map-box tall" role="application" aria-label="แผนที่ ASP ใกล้ฉัน"></div><div id="map-sel" class="sheet-sel" aria-live="polite"></div></div>' +
       '<h2 class="sec-h" id="s-head">ASP ที่ว่างรับงาน</h2><div id="s-res" aria-live="polite"><p role="status">กำลังโหลด…</p></div>' +
-      '<a class="foot-link" href="#register">คุณเป็นผู้ให้บริการ? สมัครเป็น ASP</a>' +
+      (ctx.me && ctx.me.provider ? '<a class="foot-link" href="#pricing">ราคาและค่าเคลื่อนย้ายของฉัน (สำหรับ ASP)</a>' : '<a class="foot-link" href="#register">คุณเป็นผู้ให้บริการ? สมัครเป็น ASP</a>') +
       (ctx.me && ctx.me.staff ? "" : '<a class="foot-link" href="#staff">สำหรับเจ้าหน้าที่ สนง.เกษตร</a>');
     var res = box.querySelector("#s-res"), head = box.querySelector("#s-head"), timer = null, seq = 0;
     var last = [], mapView = null, user = null, radius = 10, mapOn = false;
