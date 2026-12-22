@@ -29,7 +29,7 @@ sandbox.SpreadsheetApp = { openById: () => ({ getSheetByName: (n) => store.sheet
 sandbox.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
 sandbox.ContentService = { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ getContent: () => t, setMimeType() { return this; } }) };
 
-for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Plots.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
 const S = vm.runInContext('ASP_SCHEMA', sandbox);
 
 // 1) โครงสร้าง 12 แผ่นงานตามแนวคิด
@@ -67,7 +67,7 @@ store.sheets.AuditLog = mkSheet('AuditLog', [['time','actor','sheet','record_id'
 store.sheets.Reviews = mkSheet('Reviews', [['review_id','job_id','rating','comment','provider_reply','created_at','replied_at']]);
 const get = (q) => JSON.parse(sandbox.doGet({ parameter: q }).getContent());
 const post = (b) => JSON.parse(sandbox.doPost({ postData: { contents: typeof b === 'string' ? b : JSON.stringify(b) } }).getContent());
-assert.strictEqual(get({}).data.version, '1.7');                       // ไม่ระบุ action = ping
+assert.strictEqual(get({}).data.version, '2.1');                       // ไม่ระบุ action = ping
 assert.strictEqual(post({ action: 'categories.list' }).data.length, 2);
 assert.strictEqual(post({ action: 'nope' }).error.code, 'UNKNOWN_ACTION');
 assert.strictEqual(post('ไม่ใช่ json').error.code, 'BAD_REQUEST');
@@ -418,4 +418,73 @@ assert.strictEqual(lst.readiness_level, 'พร้อมรับงาน'); as
 // ลบการอบรมทั้งหมด = ป้ายหาย
 dev(prT, { provider_id: tProv, trainings: [] });
 assert.strictEqual(post({ action: 'providers.list', idToken: prT }).data.filter(x => x.provider_id === tProv)[0].trainings.length, 0);
+
+// ===== 12) ขั้น 2.1: แปลง + รอบปลูก =====
+['Plots', 'PlotSeasons'].forEach(n => { store.sheets[n] = mkSheet(n, [S.find(x => x.name === n).headers.slice()]); });
+const pl = (a, tok, p) => post({ action: a, idToken: tok, payload: p });
+const fm2 = asLine('Ufarm2_0123456789', 'ลุงสอง'); { const rc = post({ action: 'me.consent', idToken: fm2, payload: { accept: true, version: sandbox.CONSENT_VERSION } }); assert.ok(rc.data, JSON.stringify(rc)); }
+// คำนวณพื้นที่: 15.60 ไร่ = 24,960 ตร.ม. = 15 ไร่ 2 งาน 40 ตร.วา (คำนวณมือ)
+assert.strictEqual(JSON.stringify(sandbox.toRaiNganWa_(24960)), JSON.stringify({ rai: 15, ngan: 2, wa: 40 }));
+assert.strictEqual(JSON.stringify(sandbox.toRaiNganWa_(1600)), JSON.stringify({ rai: 1, ngan: 0, wa: 0 }));
+assert.strictEqual(JSON.stringify(sandbox.toRaiNganWa_(399 * 4)), JSON.stringify({ rai: 0, ngan: 3, wa: 99 }));
+assert.strictEqual(sandbox.fromRaiNganWa_(15, 2, 40), 24960);
+// สี่เหลี่ยม 40 ม. x 40 ม. ≈ 1 ไร่ (ละติจูด 16.5)
+const mdeg = 1 / 110574, ndeg = 1 / (111320 * Math.cos(16.5 * Math.PI / 180));
+const sq = [[16.5, 99.5], [16.5 + 40 * mdeg, 99.5], [16.5 + 40 * mdeg, 99.5 + 40 * ndeg], [16.5, 99.5 + 40 * ndeg]];
+assert.ok(Math.abs(sandbox.polygonSqm_(sq) - 1600) < 2, 'พื้นที่ 40x40 ม.');
+assert.ok(sandbox.selfIntersects_([[0, 0], [1, 1], [1, 0], [0, 1]]) && !sandbox.selfIntersects_([[0, 0], [0, 1], [1, 1], [1, 0]]));
+const base = { label: 'แปลงหลังบ้าน', district: 'คลองขลุง', subdistrict: 'ท่ามะเขือ', method: 'แตะมุม', polygon: sq };
+assert.strictEqual(pl('plots.list', tNew, {}).error.code, 'CONSENT_REQUIRED');
+assert.strictEqual(pl('plots.save', fm2, Object.assign({}, base, { label: '' })).error.code, 'BAD_REQUEST');
+assert.strictEqual(pl('plots.save', fm2, Object.assign({}, base, { district: 'ที่ไหน' })).error.code, 'BAD_REQUEST');
+assert.strictEqual(pl('plots.save', fm2, Object.assign({}, base, { polygon: sq.slice(0, 2) })).error.code, 'BAD_REQUEST');
+assert.strictEqual(pl('plots.save', fm2, Object.assign({}, base, { polygon: [[10, 99], [10, 99.1], [10.1, 99.1]] })).error.code, 'OUT_OF_AREA');
+assert.strictEqual(pl('plots.save', fm2, Object.assign({}, base, { polygon: [sq[0], sq[2], sq[1], sq[3]] })).error.code, 'BAD_REQUEST'); // ขอบไขว้
+assert.strictEqual(pl('plots.save', fm2, Object.assign({}, base, { polygon: [[16.5, 99.5], [16.5, 99.50001], [16.50001, 99.50001]] })).error.code, 'BAD_REQUEST'); // เล็กเกิน
+assert.strictEqual(pl('plots.save', fm2, { label: 'x', district: 'คลองขลุง', subdistrict: 'ก', method: 'กรอกเอง', rai: 15, ngan: 4, wa: 0, lat: 16.5, lng: 99.5 }).error.code, 'BAD_REQUEST');
+assert.strictEqual(pl('plots.save', fm2, { label: 'x', district: 'คลองขลุง', subdistrict: 'ก', method: 'กรอกเอง', rai: 15, ngan: 2, wa: 40 }).error.code, 'OUT_OF_AREA'); // ไม่ปักหมุด
+let pr = pl('plots.save', fm2, base).data; assert.ok(pr.plot_id);
+let lst2 = pl('plots.list', fm2, {}).data; assert.strictEqual(lst2.plots.length, 1); assert.strictEqual(lst2.crops.length, 7);
+assert.ok(Math.abs(lst2.plots[0].area_sqm - 1600) < 2); assert.strictEqual(lst2.plots[0].area_confirmed, false); assert.strictEqual(lst2.plots[0].polygon.length, 4);
+// กรอกเอง 15-2-40 ไร่ = 24,960 ตร.ม.
+let pm = pl('plots.save', fm2, { label: 'แปลงนา', district: 'คลองขลุง', subdistrict: 'ท่ามะเขือ', method: 'กรอกเอง', rai: 15, ngan: 2, wa: 40, lat: 16.5, lng: 99.5 }).data;
+const mine = () => pl('plots.list', fm2, {}).data.plots.filter(x => x.plot_id === pm.plot_id)[0];
+assert.strictEqual(mine().area_sqm, 24960); assert.strictEqual(JSON.stringify(mine().area), JSON.stringify({ rai: 15, ngan: 2, wa: 40 }));
+// Farmers.district ถูกเติมจากแปลงแรก (ใช้กับ ContactLogs)
+(function () { const h = store.sheets.Farmers.rows[0], r = store.sheets.Farmers.rows.filter(x => x[h.indexOf('name')] === 'ลุงสอง')[0]; assert.strictEqual(r[h.indexOf('district')], 'คลองขลุง'); })();
+// ล้างสถานะยืนยันพื้นที่เมื่อแก้พื้นที่/ขอบ แต่ไม่ล้างเมื่อแก้แค่ชื่อ
+(function () { const h = store.sheets.Plots.rows[0], r = store.sheets.Plots.rows.filter(x => x[0] === pm.plot_id)[0]; r[h.indexOf('area_confirmed')] = 'ใช่'; })();
+pl('plots.save', fm2, { plot_id: pm.plot_id, label: 'แปลงนาหน้าบ้าน', district: 'คลองขลุง', subdistrict: 'ท่ามะเขือ', method: 'กรอกเอง', rai: 15, ngan: 2, wa: 40, lat: 16.5, lng: 99.5 });
+assert.strictEqual(mine().area_confirmed, true);
+pl('plots.save', fm2, { plot_id: pm.plot_id, label: 'แปลงนาหน้าบ้าน', district: 'คลองขลุง', subdistrict: 'ท่ามะเขือ', method: 'กรอกเอง', rai: 16, ngan: 0, wa: 0, lat: 16.5, lng: 99.5 });
+assert.strictEqual(mine().area_confirmed, false);
+// เจ้าของเท่านั้น
+const fm3 = asLine('Ufarm3_0123456789', 'ป้าสาม'); post({ action: 'me.consent', idToken: fm3, payload: { accept: true, version: sandbox.CONSENT_VERSION } });
+assert.strictEqual(pl('plots.list', fm3, {}).data.plots.length, 0);
+assert.strictEqual(pl('plots.save', fm3, Object.assign({ plot_id: pm.plot_id }, base)).error.code, 'NOT_FOUND');
+assert.strictEqual(pl('plots.season', fm3, { plot_id: pm.plot_id, crop: 'ข้าว', plant_month: '2026-11' }).error.code, 'NOT_FOUND');
+// รอบปลูก: มันสำปะหลัง ปลูก 2026-03 → +300 วัน
+const ss = (b) => pl('plots.season', fm2, Object.assign({ plot_id: pm.plot_id }, b));
+assert.strictEqual(ss({ crop: 'กล้วยไม้', plant_month: '2026-03' }).error.code, 'BAD_REQUEST');
+assert.strictEqual(ss({ crop: 'ข้าว', plant_month: '2026-13' }).error.code, 'BAD_REQUEST');
+assert.strictEqual(ss({ crop: 'ข้าว', plant_month: '2019-01' }).error.code, 'BAD_REQUEST');
+assert.strictEqual(ss({ crop: 'อื่น ๆ', plant_month: '2026-03' }).error.code, 'BAD_REQUEST');
+assert.strictEqual(ss({ crop: 'ข้าว', plant_month: '2026-03', area_rai: 99 }).error.code, 'BAD_REQUEST');
+assert.strictEqual(ss({ crop: 'ข้าว', plant_month: '2026-03', expected_harvest: '2026-02-01' }).error.code, 'BAD_REQUEST');
+let s1 = ss({ crop: 'มันสำปะหลัง', variety: 'ระยอง 72', plant_month: '2026-03' }).data; assert.strictEqual(s1.expected_harvest, '2026-12-26');
+assert.strictEqual(mine().current.crop, 'มันสำปะหลัง'); assert.strictEqual(mine().current.area_rai, 16);
+// เปลี่ยนพืช: รอบเดิมจบ เก็บเป็นประวัติ มีรอบกำลังปลูกรอบเดียว
+let s2 = ss({ crop: 'อื่น ๆ', crop_other: 'ถั่วเขียว', plant_month: '2027-01', area_rai: 8 }).data; assert.strictEqual(s2.expected_harvest, '');
+assert.strictEqual(mine().seasons.length, 2); assert.strictEqual(mine().seasons.filter(x => x.status === 'กำลังปลูก').length, 1);
+assert.strictEqual(mine().current.crop, 'ถั่วเขียว'); assert.strictEqual(mine().seasons.filter(x => x.season_id === s1.season_id)[0].status, 'จบรอบ');
+assert.strictEqual(pl('plots.endSeason', fm3, { season_id: s2.season_id }).error.code, 'NOT_FOUND');
+assert.strictEqual(pl('plots.endSeason', fm2, { season_id: s2.season_id }).data.ended, true); assert.strictEqual(mine().current, null);
+// ไม่รั่วพิกัดลง AuditLog
+assert.ok(!JSON.stringify(store.sheets.AuditLog.rows).includes('boundary_geojson":"{'), 'AuditLog ต้องไม่เก็บขอบแปลง');
+// หน้าเว็บคำนวณพื้นที่ตรงกับหลังบ้าน
+const plSb = { window: {}, Math, Number, Object, String, isFinite, Date }; vm.createContext(plSb); vm.runInContext(fs.readFileSync(path.join(dir, '..', 'web', 'js', 'plots.js'), 'utf8'), plSb);
+const wp = plSb.window.ASP_PLOTS;
+[sq, [[16.4, 99.4], [16.41, 99.4], [16.41, 99.42], [16.4, 99.42]], [[16.5, 99.5], [16.5003, 99.5], [16.5004, 99.5004], [16.5, 99.5006], [16.4999, 99.5003]]].forEach(pp => assert.ok(Math.abs(wp.polygonSqm(pp) - sandbox.polygonSqm_(pp)) < 1e-6));
+[0, 1, 3, 4, 399, 400, 1599, 1600, 24960, 123457].forEach(v => assert.strictEqual(JSON.stringify(wp.toRaiNganWa(v)), JSON.stringify(sandbox.toRaiNganWa_(v))));
+assert.strictEqual(wp.areaText(24960), '15 ไร่ 2 งาน 40 ตร.วา'); assert.strictEqual(wp.addDays('2026-03', 300), '2026-12-26');
 console.log('ผ่านทั้งหมด: โครงสร้าง 12 แผ่นงาน, API, สิทธิ์, AuditLog, ตรวจ LINE token, ความยินยอม PDPA, ผูกบัญชีเจ้าหน้าที่, นำเข้า ASP, สมัครเอง, ค้นหา, ความเป็นส่วนตัวของเบอร์');
