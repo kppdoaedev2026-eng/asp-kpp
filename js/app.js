@@ -8,8 +8,7 @@
   };
   var PAGES = {
     home: { nav: "หน้าแรก", title: "วันนี้ต้องการจ้างงานอะไร?", custom: "home" },
-    plots: { nav: "แปลงของฉัน", title: "แปลงของฉัน", cards: [
-      ["แปลงและรอบปลูก", "กำลังสร้าง เร็ว ๆ นี้จะวัดพื้นที่และบันทึกแปลงได้ที่นี่"]] },
+    plots: { nav: "แปลงของฉัน", title: "แปลงของฉัน", custom: "plots" },
     jobs: { nav: "งานของฉัน", title: "งานของฉัน", cards: [
       ["งานที่จ้างไว้", "กำลังสร้าง เร็ว ๆ นี้จะดูสถานะงานได้ที่นี่"]] }
   };
@@ -48,6 +47,7 @@
       };
       if (p.custom === "staff") window.ASP_STAFF.render($("page"), ctx);
       else if (p.custom === "register") window.ASP_REGISTER.render($("page"), ctx);
+      else if (p.custom === "plots") window.ASP_PLOTS.render($("page"), ctx);
       else if (p.custom === "pricing") window.ASP_PRICE.render($("page"), ctx);
       else if (p.custom === "asp") window.ASP_SEARCH.renderProfile($("page"), ctx, arg);
       else window.ASP_SEARCH.renderHome($("page"), ctx);

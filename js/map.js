@@ -80,6 +80,30 @@ window.ASP_MAP = (function () {
     });
   }
 
+  // วาดแปลง: แตะมุมทีละจุด (หรือเพิ่มจุดจาก GPS) · opts={points:[[lat,lng]], onChange(points), onError(msg)} · คืน {add, undo, clear, get, fit}
+  function drawer(el, opts) {
+    return load().then(function () {
+      var pts = (opts.points || []).map(function (p) { return [p[0], p[1]]; });
+      var map = base(el, pts.length ? pts[0] : CENTER, pts.length ? 16 : 10), poly = L.polygon([], { color: "#1b5e3b", weight: 3, fillOpacity: 0.2 }).addTo(map), dots = L.layerGroup().addTo(map);
+      function redraw() {
+        poly.setLatLngs(pts); dots.clearLayers();
+        pts.forEach(function (p, i) { L.circleMarker(p, { radius: 8, color: "#fff", weight: 2, fillColor: i === 0 ? "#b7791f" : "#1b5e3b", fillOpacity: 1, interactive: false }).addTo(dots); });
+        if (opts.onChange) opts.onChange(pts.slice());
+      }
+      function add(lat, lng, fly) {
+        if (!inArea(lat, lng)) { if (opts.onError) opts.onError("จุดนี้อยู่นอกจังหวัดกำแพงเพชร"); return false; }
+        pts.push([Math.round(lat * 1e6) / 1e6, Math.round(lng * 1e6) / 1e6]); redraw();
+        if (fly) map.setView([lat, lng], Math.max(map.getZoom(), 17));
+        return true;
+      }
+      map.on("click", function (e) { add(e.latlng.lat, e.latlng.lng, false); });
+      function fit() { if (pts.length > 1) map.fitBounds(pts, { padding: [24, 24], maxZoom: 18 }); else if (pts.length) map.setView(pts[0], 17); }
+      redraw(); if (pts.length) setTimeout(fit, 250);
+      setTimeout(function () { map.invalidateSize(); }, 200);
+      return { add: add, undo: function () { pts.pop(); redraw(); }, clear: function () { pts.length = 0; redraw(); }, get: function () { return pts.slice(); }, fit: fit, map: map };
+    });
+  }
+
   // ตำแหน่งมือถือ (ขอเมื่อผู้ใช้กดเท่านั้น)
   function locate() {
     return new Promise(function (resolve, reject) {
@@ -89,5 +113,5 @@ window.ASP_MAP = (function () {
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
     });
   }
-  return { load: load, picker: picker, view: view, locate: locate, inArea: inArea };
+  return { load: load, picker: picker, view: view, drawer: drawer, locate: locate, inArea: inArea, km: km };
 })();
