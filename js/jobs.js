@@ -16,12 +16,34 @@ window.ASP_JOBS = (function () {
       var h = '<section class="card"><h2>งานของฉัน</h2><p>คำขอจ้างที่คุณส่งไว้ ASP จะตอบรับหรือเสนอราคา และสถานะจะแสดงที่นี่</p></section>';
       if (!d.jobs.length) h += '<section class="card"><p>ยังไม่มีคำขอ เลือก ASP จากหน้าแรก เปิดโปรไฟล์ แล้วกด “ส่งคำขอจ้าง”</p></section>';
       d.jobs.forEach(function (j) {
-        h += '<section class="card"><h3>' + esc(j.service_name) + " · " + esc(j.provider_name) + ' <span class="chip ' + (j.status === "รอตอบ" ? "wait" : "ok") + '">' + esc(j.status) + "</span></h3>" +
+        h += '<section class="card" data-job="' + esc(j.job_id) + '"><h3>' + esc(j.service_name) + " · " + esc(j.provider_name) + ' <span class="chip ' + (j.status === "รอตอบ" ? "wait" : "ok") + '">' + esc(j.status) + "</span></h3>" +
           "<p>แปลง " + esc(j.plot_label) + " · " + esc(j.crop) + " · " + esc(j.area_rai) + " ไร่</p><p>วันที่ต้องการ " + esc(dateTh(j.wanted_date)) + "</p>" +
-          "<p>ราคาประมาณ " + (j.estimate_total == null ? 'ตามตกลง' : "<b>" + baht(j.estimate_total) + " บาท</b>") + (j.booked_by === "แทน" ? ' <span class="meta">(จ้างแทนผู้อื่น)</span>' : "") + "</p></section>";
+          "<p>ราคาประมาณ " + (j.estimate_total == null ? 'ตามตกลง' : "<b>" + baht(j.estimate_total) + " บาท</b>") + (j.booked_by === "แทน" ? ' <span class="meta">(จ้างแทนผู้อื่น)</span>' : "") + "</p>";
+        if (j.crop_mismatch) h += notice("ASP แจ้งว่าพืชไม่ตรงกับที่แจ้ง กรุณายืนยันพืชของแปลงนี้อีกครั้ง ASP จึงจะเสนอราคาได้", "warn");
+        if (j.quote) h += '<div class="asp-receipt"><div class="row"><span>ราคาต่อหน่วยที่ ASP เสนอ</span><span>' + baht(j.quote.unit_price) + "</span></div>" + (j.quote.travel_fee != null ? '<div class="row"><span>ค่าเคลื่อนย้าย</span><span>' + baht(j.quote.travel_fee) + "</span></div>" : "") +
+          (Number(j.quote.discount) ? '<div class="row"><span>ส่วนลด</span><span>−' + baht(j.quote.discount) + "</span></div>" : "") + '<hr><div class="total"><span>ASP เสนอรวม</span><b>' + baht(j.quote.total) + ' บาท</b></div></div>';
+        if (j.can_recrop) h += '<div class="actions"><button type="button" class="asp-btn asp-btn-quiet asp-block btn-tap jb-recrop">' + (j.crop_mismatch ? "ยืนยันพืชอีกครั้ง" : "ยืนยัน/เปลี่ยนพืช") + '</button></div><div class="jb-area" role="status"></div>';
+        h += "</section>";
       });
       box.innerHTML = h;
+      Array.prototype.forEach.call(box.querySelectorAll(".jb-recrop"), function (b) { b.addEventListener("click", function () { recrop(box, ctx, b.closest("[data-job]"), d.jobs); }); });
     }).catch(function (e) { box.innerHTML = notice(esc(e.message), "err"); });
+  }
+
+  // ยืนยัน/เปลี่ยนพืชในคำขอที่ส่งไปแล้ว (พืชเปลี่ยนหลัง ASP เสนอราคา = ASP ต้องเสนอใหม่)
+  function recrop(box, ctx, card, jobs) {
+    var j = jobs.filter(function (x) { return x.job_id === card.getAttribute("data-job"); })[0], area = card.querySelector(".jb-area");
+    area.innerHTML = "กำลังโหลด…";
+    ctx.call("plots.list", {}).then(function (r) {
+      var p = r.plots.filter(function (x) { return x.plot_id === j.plot_id; })[0], cur = p && p.current;
+      function finish(promise) { promise.then(function () { return ctx.call("jobs.recrop", { job_id: j.job_id, crop_confirmed: true }); }).then(function () { renderList(box, ctx); }).catch(function (e) { area.innerHTML = notice(esc(e.message), "err"); }); }
+      area.innerHTML = '<div class="notice warn">' + (cur ? "แปลงนี้ปลูก <b>" + esc(cur.crop) + "</b> ตอนนี้ใช่ไหม" : "แปลงนี้ยังไม่ได้บันทึกพืช") + "</div>" +
+        '<label class="field-label">หรือเปลี่ยนเป็นพืช</label><select class="field jb-crop">' + r.crops.filter(function (c) { return c.crop !== "อื่น ๆ"; }).map(function (c) { return "<option>" + esc(c.crop) + "</option>"; }).join("") + "</select>" +
+        '<label class="field-label">เดือนที่ปลูก</label><input class="field jb-month" type="month" value="' + todayStr().slice(0, 7) + '"><div class="actions">' + (cur ? '<button type="button" class="asp-btn asp-btn-quiet asp-block btn-tap jb-same">ใช่ ยังปลูก' + esc(cur.crop) + "อยู่</button>" : "") +
+        '<button type="button" class="asp-btn asp-btn-quiet asp-block btn-tap jb-new">บันทึกเป็นพืชใหม่นี้</button></div>';
+      var same = area.querySelector(".jb-same"); if (same) same.addEventListener("click", function () { same.disabled = true; finish(Promise.resolve()); });
+      area.querySelector(".jb-new").addEventListener("click", function () { this.disabled = true; finish(ctx.call("plots.season", { plot_id: j.plot_id, crop: area.querySelector(".jb-crop").value, plant_month: area.querySelector(".jb-month").value })); });
+    }).catch(function (e) { area.innerHTML = notice(esc(e.message), "err"); });
   }
 
   // ---------- ฟอร์มขอจ้าง ----------
