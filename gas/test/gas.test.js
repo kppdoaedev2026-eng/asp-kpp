@@ -29,7 +29,7 @@ sandbox.SpreadsheetApp = { openById: () => ({ getSheetByName: (n) => store.sheet
 sandbox.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
 sandbox.ContentService = { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ getContent: () => t, setMimeType() { return this; } }) };
 
-for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Plots.gs', 'Jobs.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Plots.gs', 'Jobs.gs', 'Notify.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
 const S = vm.runInContext('ASP_SCHEMA', sandbox);
 
 // 1) โครงสร้าง 12 แผ่นงานตามแนวคิด
@@ -67,7 +67,7 @@ store.sheets.AuditLog = mkSheet('AuditLog', [['time','actor','sheet','record_id'
 store.sheets.Reviews = mkSheet('Reviews', [['review_id','job_id','rating','comment','provider_reply','created_at','replied_at']]);
 const get = (q) => JSON.parse(sandbox.doGet({ parameter: q }).getContent());
 const post = (b) => JSON.parse(sandbox.doPost({ postData: { contents: typeof b === 'string' ? b : JSON.stringify(b) } }).getContent());
-assert.strictEqual(get({}).data.version, '2.3');                       // ไม่ระบุ action = ping
+assert.strictEqual(get({}).data.version, '2.4');                       // ไม่ระบุ action = ping
 assert.strictEqual(post({ action: 'categories.list' }).data.length, 2);
 assert.strictEqual(post({ action: 'nope' }).error.code, 'UNKNOWN_ACTION');
 assert.strictEqual(post('ไม่ใช่ json').error.code, 'BAD_REQUEST');
@@ -614,6 +614,48 @@ assert.ok(A('jobs.incoming').data.jobs.find(x => x.job_id === lgr.data.job_id).r
 assert.ok(!JSON.stringify(store.sheets.AuditLog.rows).includes('0833333333') && !JSON.stringify(store.sheets.AuditLog.rows).includes('0822222222'), 'เบอร์รั่วลง AuditLog');
 // เกษตรกรไม่เห็นเบอร์ ASP ผ่าน jobs.mine
 assert.ok(!JSON.stringify(jb('jobs.mine', fm2, {}).data).includes('0833333333'));
+// ===== 15) ขั้น 2.4: แจ้งเตือน LINE + ยืนยันจ้าง =====
+const pushes = () => fetchCalls.filter(c => c.url.includes('/message/push')).map(c => ({ to: JSON.parse(c.opt.payload).to, msg: JSON.parse(c.opt.payload).messages[0], auth: c.opt.headers.Authorization }));
+const mkPlot = (label) => { const o = pl('plots.save', fm2, { label, district: 'คลองขลุง', subdistrict: 'ท่ามะเขือ', method: 'กรอกเอง', rai: 5, ngan: 0, wa: 0, lat: 16.5, lng: 99.5 }).data; jb('plots.season', fm2, { plot_id: o.plot_id, crop: 'มันสำปะหลัง', plant_month: thisYm }); return o.plot_id; };
+const newJob = (plotId) => { const sn = jb('jobs.quote', fm2, { provider_id: selfId, service_id: svcId, plot_id: plotId }).data.season.season_id; return jb('jobs.create', fm2, { provider_id: selfId, service_id: svcId, plot_id: plotId, season_id: sn, crop_confirmed: true, wanted_date: addD(4) }); };
+const cnt = (id) => { const o = rowOf('Jobs', 'job_id', id); return o.r[o.h.indexOf('notify_count')]; };
+// ยังไม่มี token → ไม่ส่ง งานยังเกิดปกติ
+fetchCalls.length = 0; delete props.LINE_CHANNEL_ACCESS_TOKEN; const p3 = mkPlot('แปลงสาม'); const n0 = newJob(p3); assert.ok(n0.ok); assert.strictEqual(pushes().length, 0);
+assert.strictEqual(A('jobs.decline', { job_id: n0.data.job_id }).data.status, 'ยกเลิก');
+props.LINE_CHANNEL_ACCESS_TOKEN = 'tok-test'; fetchCalls.length = 0;
+const p4 = mkPlot('แปลงสี่'); const n1 = newJob(p4); assert.ok(n1.ok, JSON.stringify(n1)); const J1 = n1.data.job_id;
+let pu = pushes(); assert.strictEqual(pu.length, 1); assert.strictEqual(pu[0].to, 'Uvisitor0123456789'); assert.strictEqual(pu[0].auth, 'Bearer tok-test');
+assert.strictEqual(pu[0].msg.type, 'flex'); const uri = pu[0].msg.contents.footer.contents[0].action.uri; assert.ok(uri.startsWith('https://liff.line.me/2013321100-iM7Jf67a#inbox/' + J1), uri);
+assert.strictEqual(cnt(J1), 1);
+// เสนอราคา → แจ้งเกษตรกร (ผู้รับคือเกษตรกร ไม่ใช่ ASP)
+fetchCalls.length = 0; assert.strictEqual(A('jobs.offer', { job_id: J1, unit_price: 320 }).data.total, 1900);
+pu = pushes(); assert.strictEqual(pu.length, 1); assert.strictEqual(pu[0].to, 'Ufarm2_0123456789'); assert.ok(JSON.stringify(pu[0].msg).includes('1,900')); assert.ok(pu[0].msg.contents.footer.contents[0].action.uri.endsWith('#jobs'));
+// ยืนยันจ้าง: ต้องเป็นเจ้าของงาน, ราคาต้องตรงที่เห็น, ต้องมีราคาเสนอแล้ว
+assert.strictEqual(jb('jobs.confirm', fm3, { job_id: J1 }).error.code, 'NOT_FOUND');
+assert.strictEqual(jb('jobs.confirm', fm2, { job_id: J1, total: 999 }).error.code, 'STALE');
+const n2 = newJob(mkPlot('แปลงห้า')); assert.strictEqual(jb('jobs.confirm', fm2, { job_id: n2.data.job_id }).error.code, 'BAD_STATE'); // ยังไม่ได้เสนอราคา
+// ก่อนยืนยัน ASP ยังไม่เห็นเบอร์ → หลังยืนยันเห็น
+assert.strictEqual(A('jobs.aspGet', { job_id: J1 }).data.revealed, false);
+fetchCalls.length = 0; assert.strictEqual(jb('jobs.confirm', fm2, { job_id: J1, total: 1900 }).data.status, 'ยืนยัน');
+pu = pushes(); assert.strictEqual(pu.length, 2); assert.deepStrictEqual(pu.map(x => x.to).sort(), ['Ufarm2_0123456789', 'Uvisitor0123456789']); assert.strictEqual(cnt(J1), 4);
+assert.strictEqual(A('jobs.aspGet', { job_id: J1 }).data.revealed, true); assert.strictEqual(A('jobs.aspGet', { job_id: J1 }).data.phone, '0822222222');
+assert.strictEqual(jb('jobs.confirm', fm2, { job_id: J1 }).error.code, 'BAD_STATE'); // กดซ้ำไม่ได้
+// ไม่เกิน 4 ข้อความต่องาน: ข้อความที่ 5 ถูกกัน
+fetchCalls.length = 0; assert.strictEqual(vm.runInContext('notifyJob_', sandbox)(J1, 'Ufarm2_0123456789', { type: 'text', text: 'x' }), false); assert.strictEqual(pushes().length, 0); assert.strictEqual(cnt(J1), 4);
+// ไม่มีเบอร์/ชื่อ/พิกัดในข้อความใดเลย
+// ตามงานที่ไม่มีใครตอบเกิน 24 ชม.: ส่งครั้งเดียว ถึงเกษตรกร
+const n3 = newJob(mkPlot('แปลงหก')); const J3 = n3.data.job_id; fetchCalls.length = 0;
+assert.strictEqual(vm.runInContext('followupUnanswered', sandbox)(), 0); assert.strictEqual(pushes().length, 0); // เพิ่งส่ง ยังไม่ถึง 24 ชม.
+setCell('Jobs', 'job_id', J3, 'requested_at', new Date(Date.now() - 30 * 3600e3).toISOString());
+assert.strictEqual(vm.runInContext('followupUnanswered', sandbox)(), 1); pu = pushes(); assert.strictEqual(pu.length, 1); assert.strictEqual(pu[0].to, 'Ufarm2_0123456789'); assert.ok(pu[0].msg.contents.footer.contents[0].action.uri.endsWith('#home'));
+assert.strictEqual(vm.runInContext('followupUnanswered', sandbox)(), 0); assert.strictEqual(pushes().length, 1); assert.strictEqual(cnt(J3), 2);
+// ข้อความทั้งหมดที่ส่งออกไม่มีข้อมูลส่วนตัว
+const allSent = JSON.stringify(pu); ['0822222222', 'ลุงสอง', '16.5', '99.5'].forEach(k => assert.ok(!allSent.includes(k), 'ข้อความรั่ว ' + k));
+// ASP ที่ไม่มี LINE id ผูก (นำเข้าโดยเจ้าหน้าที่) → ข้ามเงียบ ๆ ไม่ทำให้งานล้ม
+const noLine = vm.runInContext('notifyJob_', sandbox)(J3, '', { type: 'text', text: 'x' }); assert.strictEqual(noLine, false);
+// ปุ่ม confirm ของหน้าเว็บมีอยู่ และ token ไม่อยู่ในซอร์ส
+assert.ok(fs.readFileSync(path.join(dir, '..', 'web', 'js', 'jobs.js'), 'utf8').includes('jobs.confirm'));
+['Notify.gs', 'Jobs.gs', 'Api.gs'].forEach(f => assert.ok(!/Bearer [A-Za-z0-9+\/=]{20,}/.test(fs.readFileSync(path.join(dir, f), 'utf8')), 'token ในซอร์ส ' + f));
 // หน้าเว็บคำนวณพื้นที่ตรงกับหลังบ้าน
 const plSb = { window: {}, Math, Number, Object, String, isFinite, Date }; vm.createContext(plSb); vm.runInContext(fs.readFileSync(path.join(dir, '..', 'web', 'js', 'plots.js'), 'utf8'), plSb);
 const wp = plSb.window.ASP_PLOTS;

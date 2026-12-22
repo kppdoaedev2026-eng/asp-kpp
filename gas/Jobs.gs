@@ -2,7 +2,7 @@
 var STALE_DAYS = 120, MAX_PENDING_JOBS = 10, MAX_NOTE = 300, DETOUR = 1.3;
 
 /** Jobs ต้องมีคอลัมน์ผู้ว่าจ้างแทน (owner_name, owner_phone) · ถ้าชีตเก่ายังไม่มี เติมให้เองครั้งเดียว ไม่ต้องรัน setupSystem ซ้ำ */
-var JOBS_EXTRA = ['owner_name', 'owner_phone', 'crop_mismatch_at'];
+var JOBS_EXTRA = ['owner_name', 'owner_phone', 'crop_mismatch_at', 'notify_count', 'followup_at'];
 function ensureJobColumns_() {
   var sheet = ss_().getSheetByName('Jobs');
   if (!sheet) throw new Error('ไม่พบแผ่นงาน Jobs');
@@ -106,6 +106,7 @@ function jobsCreate_(ctx, payload) {
     }, actor);
     dbUpdateNoLock_('PlotSeasons', c.season.season_id, { confirmed_at: now, updated_by: actor }, actor);
   });
+  notifyNewJob_(job);
   return { job_id: job.job_id, estimate: est };
 }
 
@@ -183,6 +184,7 @@ function jobsOffer_(ctx, payload) {
   if (minC > sub) sub = minC;
   var total = Math.max(0, sub - disc), now = new Date().toISOString(), actor = actorOf_(ctx);
   withLock_(function () { dbUpdateNoLock_('Jobs', j.job_id, { unit_price: price, travel_fee: travel, discount: disc, agreed_total: total, status: 'เสนอราคา', quoted_at: now }, actor); });
+  notifyOffer_(j, total);
   return { job_id: j.job_id, status: 'เสนอราคา', total: total };
 }
 function jobsDecline_(ctx, payload) {
@@ -193,6 +195,7 @@ function jobsDecline_(ctx, payload) {
 }
 /** "พืชไม่ตรงกับที่แจ้ง": กลับไปรอเกษตรกรยืนยันพืช ไม่นับเป็นการปฏิเสธงาน */
 function jobsCropMismatch_(ctx, payload) {
+  ensureJobColumns_();
   var p = activeProvider_(ctx), j = ownJob_(p, (payload || {}).job_id);
   if (['รอตอบ', 'เสนอราคา', 'ยืนยัน', 'กำลังทำ'].indexOf(j.status) < 0) throw apiError_('BAD_STATE', 'งานนี้อยู่ในสถานะ "' + j.status + '" แล้ว');
   withLock_(function () { dbUpdateNoLock_('Jobs', j.job_id, { status: 'รอตอบ', crop_mismatch_at: new Date().toISOString(), crop_confirmed_at: '', agreed_total: '', quoted_at: '', confirmed_at: '', started_at: '' }, actorOf_(ctx)); });
@@ -201,6 +204,7 @@ function jobsCropMismatch_(ctx, payload) {
 /** เกษตรกรยืนยัน/เปลี่ยนพืชในคำขอที่ส่งไปแล้ว · พืชเปลี่ยนหลังเสนอราคา = กลับไปรอเสนอราคา (D15) */
 function jobsRecrop_(ctx, payload) {
   payload = payload || {};
+  ensureJobColumns_();
   var f = farmerOf_(ctx), j = dbAll_('Jobs').filter(function (x) { return x.job_id === clean_(payload.job_id) && x.farmer_id === f.farmer_id; })[0];
   if (!j) throw apiError_('NOT_FOUND', 'ไม่พบงานนี้');
   if (j.status !== 'รอตอบ' && j.status !== 'เสนอราคา') throw apiError_('BAD_STATE', 'งานนี้ยืนยันจ้างหรือปิดไปแล้ว เปลี่ยนพืชไม่ได้ ยกเลิกแล้วขอใหม่ หรือโทรคุยกับ ASP');
