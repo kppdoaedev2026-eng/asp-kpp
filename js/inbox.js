@@ -65,6 +65,8 @@ window.ASP_INBOX = (function () {
           '<label class="field-label" for="of-disc">ส่วนลด (บาท ถ้ามี)</label><input id="of-disc" class="field" inputmode="decimal" value="' + esc(j.discount || 0) + '"><div id="of-sum"></div>' +
           (j.group_count > 1 ? '<label class="check"><input type="checkbox" id="of-group" checked> เสนอราคาทั้งกลุ่ม ' + j.group_count + ' แปลง (ค่าเคลื่อนย้ายและส่วนลดที่กรอกคือยอดรวมทั้งกลุ่ม จำนวนหน่วยก็รวมทั้งกลุ่ม)</label>' : "") + '<div id="of-msg" role="status" aria-live="polite"></div><div class="actions"><button type="button" id="of-send" class="asp-btn asp-btn-primary asp-block btn-tap">ส่งราคา</button></div></section>';
       }
+      if (j.status === "เสนอราคา" && j.quote_expires_at) h += '<p class="meta">ราคาที่คุณเสนอใช้ได้ถึง ' + esc(dateTh(String(j.quote_expires_at).slice(0, 10))) + ' ถ้าเกษตรกรไม่ยืนยัน ระบบยกเลิกให้อัตโนมัติ</p>';
+      if (j.status === "ยกเลิก" && j.cancel_reason) h += notice(esc(j.cancel_reason));
       var life = "";
       if (j.status === "ยืนยัน") life += '<div class="actions"><button type="button" id="lf-start" class="asp-btn asp-btn-primary asp-block btn-tap">เริ่มงาน</button></div>';
       if (j.status === "กำลังทำ") life += '<label class="field-label" for="lf-total">ยอดที่ได้จริง (บาท) ถ้าต่างจากที่เสนอ</label><input id="lf-total" class="field" inputmode="decimal" placeholder="' + esc(j.agreed_total == null ? "" : j.agreed_total) + '"><div class="actions"><button type="button" id="lf-finish" class="asp-btn asp-btn-primary asp-block btn-tap">งานเสร็จแล้ว</button></div>';
