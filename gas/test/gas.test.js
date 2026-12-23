@@ -765,6 +765,9 @@ assert.ok(jb('providers.watch', tProv2).data.items.some(x => x.provider_id === s
 assert.ok(!jb('providers.watch', tOther2).data.items.some(x => x.provider_id === selfId)); // อำเภออื่นไม่เห็น
 assert.strictEqual(jb('providers.watch', farmer).error.code !== undefined, true);
 assert.ok(!JSON.stringify(w1).includes('ลุงสอง')); // ไม่มีชื่อเกษตรกร
+// ===== 19.6) เตือนรับเงิน (D41): jobs.incoming ส่ง done_at และ pay_status =====
+const incPay = A('jobs.incoming').data.jobs.filter(x => x.status === 'เสร็จ');
+assert.ok(incPay.length && incPay.every(x => 'done_at' in x && 'pay_status' in x));
 // ===== 19) ข้อมูลทดสอบ (seedDemo / cleanDemo) =====
 const cntAll = () => Object.keys(store.sheets).reduce((o, k) => { o[k] = store.sheets[k].rows.length; return o; }, {});
 const before = cntAll();

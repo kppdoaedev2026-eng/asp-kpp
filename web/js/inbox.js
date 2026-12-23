@@ -21,6 +21,10 @@ window.ASP_INBOX = (function () {
     ctx.call("jobs.incoming", {}).then(function (d) {
       var jobs = d.jobs, wait = jobs.filter(function (j) { return j.status === "รอตอบ" && j.crop_confirmed_at; }).length;
       var h = '<section class="card"><h2>งานเข้า</h2><p>' + (wait ? "มี <b>" + wait + " คำขอ</b> รอคุณตอบ" : "ตอนนี้ไม่มีคำขอใหม่ที่รอตอบ") + '</p><div class="actions"><a class="asp-btn asp-btn-quiet asp-block btn-tap" href="#calc">คำนวณค่าจ้าง</a><a class="asp-btn asp-btn-quiet asp-block btn-tap" href="#joblog">+ บันทึกงานที่ตกลงทางโทรศัพท์</a></div></section>';
+      var PAY_DAYS = 3, unpaid = jobs.filter(function (j) { return j.status === "เสร็จ" && j.pay_status !== "จ่ายแล้ว" && j.done_at && Date.now() - Date.parse(j.done_at) > PAY_DAYS * 86400000; });
+      if (unpaid.length) h += '<section class="card"><h2>งานเสร็จแล้วแต่ยังไม่ได้บันทึกรับเงิน</h2><p class="meta">เสร็จมาเกิน ' + PAY_DAYS + ' วัน ถ้าได้รับเงินแล้ว กดบันทึกไว้ ระบบจะได้สรุปรายได้ของคุณถูกต้อง</p>' + unpaid.map(function (j) {
+        return '<p><b>' + esc(j.service_name) + " " + esc(j.area_rai) + ' ไร่</b> · เสร็จ ' + esc(dayTh(j.done_at)) + (j.agreed_total != null ? " · " + baht(j.agreed_total) + " บาท" : "") + '</p><button type="button" class="asp-btn asp-btn-quiet asp-block btn-tap" data-paid="' + esc(j.job_id) + '">รับเงินแล้ว (บันทึก)</button>';
+      }).join("") + '<div role="status" id="pay-msg"></div></section>';
       jobs.forEach(function (j) {
         h += '<a class="card job-link" href="#inbox/' + esc(j.job_id) + '"><h3>' + esc(j.service_name) + " " + esc(j.area_rai) + ' ไร่ <span class="chip ' + (CHIP[j.status] || "") + '">' + esc(j.status === "รอตอบ" && !j.crop_confirmed_at ? "รอยืนยันพืช" : j.status) + "</span></h3>" +
           "<p>" + esc(j.crop) + (j.subdistrict ? " · ต." + esc(j.subdistrict) : "") + (j.km != null ? " · ~" + j.km + " กม." : "") + "</p><p>ต้องการ " + esc(dateTh(j.wanted_date)) + " · ส่งมา " + esc(dayTh(j.requested_at)) + "</p>" +
@@ -28,6 +32,13 @@ window.ASP_INBOX = (function () {
       });
       if (!jobs.length) h += '<section class="card"><p>เมื่อเกษตรกรส่งคำขอจ้าง จะขึ้นที่นี่</p></section>';
       box.innerHTML = h;
+      Array.prototype.forEach.call(box.querySelectorAll("[data-paid]"), function (b) {
+        b.addEventListener("click", function () {
+          b.disabled = true;
+          ctx.call("jobs.paid", { job_id: b.getAttribute("data-paid") }).then(function () { renderInbox(box, ctx); })
+            .catch(function (e) { b.disabled = false; box.querySelector("#pay-msg").innerHTML = notice(esc(e.message), "err"); });
+        });
+      });
       ctx.call("forecast.get", {}).then(function (f) {
         if (!f.items.length) return;
         box.insertAdjacentHTML("beforeend", '<section class="card"><h2>งานที่กำลังจะมา</h2><p class="meta">พื้นที่ในอำเภอของคุณที่จะครบอายุเก็บเกี่ยวใน ' + f.weeks + ' สัปดาห์ข้างหน้า (รวมรายตำบล ตั้งแต่ ' + f.min_rai + ' ไร่ขึ้นไป ไม่มีข้อมูลรายแปลง)</p>' +
