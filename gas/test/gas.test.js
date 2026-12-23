@@ -755,6 +755,16 @@ assert.ok(!jb('forecast.staff', tOther2).data.items.some(x => x.subdistrict === 
 // ต่ำกว่าเกณฑ์ (2 แปลง/น้อยกว่า 50 ไร่) ไม่แสดง
 const fl = pl('plots.save', fm2, { label: 'เล็ก', district: 'ลานกระบือ', subdistrict: 'ตำบลเล็ก', method: 'กรอกเอง', rai: 10, ngan: 0, wa: 0, lat: 16.5, lng: 99.5 }).data; jb('plots.season', fm2, { plot_id: fl.plot_id, crop: 'มันสำปะหลัง', plant_month: thisYm, expected_harvest: addD(5) });
 assert.ok(!A('forecast.get').data.items.some(x => x.subdistrict === 'ตำบลเล็ก'));
+// ===== 19.5) ASP ที่ควรดูแล (D40) =====
+const jobsOfSelf = store.sheets.Jobs.rows.slice(1).filter(r => r[store.sheets.Jobs.rows[0].indexOf('provider_id')] === selfId).map(r => r[0]);
+assert.ok(jobsOfSelf.length >= 4);
+jobsOfSelf.slice(-3).forEach((jid, i) => store.sheets.Reviews.rows.push(['rw_' + i, jid, 1, 'ทดสอบ', '', new Date().toISOString(), '']));
+const w1 = jb('providers.watch', tAmp2).data; const wi = w1.items.filter(x => x.provider_id === selfId)[0];
+assert.ok(wi, JSON.stringify(w1)); assert.ok(wi.reasons.some(x => x.includes('ดาวเฉลี่ย'))); assert.ok(wi.rating_avg < 3.5);
+assert.ok(jb('providers.watch', tProv2).data.items.some(x => x.provider_id === selfId));
+assert.ok(!jb('providers.watch', tOther2).data.items.some(x => x.provider_id === selfId)); // อำเภออื่นไม่เห็น
+assert.strictEqual(jb('providers.watch', farmer).error.code !== undefined, true);
+assert.ok(!JSON.stringify(w1).includes('ลุงสอง')); // ไม่มีชื่อเกษตรกร
 // ===== 19) ข้อมูลทดสอบ (seedDemo / cleanDemo) =====
 const cntAll = () => Object.keys(store.sheets).reduce((o, k) => { o[k] = store.sheets[k].rows.length; return o; }, {});
 const before = cntAll();

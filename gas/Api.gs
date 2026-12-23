@@ -62,6 +62,7 @@ var STAFF_ACTIONS = {
   'providers.setBase': { minLevel: 'อำเภอ', run: function (ctx, staff, p) { return providersSetBase_(ctx, staff, p); } },
   'reports.summary': { minLevel: 'อำเภอ', run: function (ctx, staff, p) { return reportSummary_(staff, p); } },
   'forecast.staff': { minLevel: 'อำเภอ', run: function (ctx, staff) { return forecastStaff_(staff); } },
+  'providers.watch': { minLevel: 'อำเภอ', run: function (ctx, staff) { return providersWatch_(staff); } },
   'issues.list': { minLevel: 'อำเภอ', run: function (ctx, staff) { return issuesList_(staff); } },
   'issues.update': { minLevel: 'อำเภอ', run: function (ctx, staff, p) { return issuesUpdate_(ctx, staff, p); } },
   'providers.develop': { minLevel: 'อำเภอ', run: function (ctx, staff, p) { return providersDevelop_(ctx, staff, p); } }

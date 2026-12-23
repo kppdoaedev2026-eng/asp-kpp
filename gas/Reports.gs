@@ -59,3 +59,32 @@ function forecastAsp_(ctx) {
   return { weeks: FORECAST_WEEKS, min_rai: FORECAST_MIN_RAI, items: forecastRows_(ds, function (crop) { return svcs.some(function (s) { return serviceFitsCrop_(s, crop); }); }) };
 }
 function forecastStaff_(staff) { return { weeks: FORECAST_WEEKS, min_rai: FORECAST_MIN_RAI, items: forecastRows_(staffDistricts_(staff), null) }; }
+
+/** ASP ที่ควรดูแล (D40): เจ้าหน้าที่เห็นเฉพาะ ASP ในอำเภอตัวเอง · มีแต่ตัวเลขและเหตุผล ไม่มีชื่อหรือเบอร์เกษตรกร
+ *  เกณฑ์ (ปรับเลขได้): ดาวเฉลี่ย < 3.5 เมื่อมีรีวิว ≥ 3 · รีวิว ≤ 2 ดาว ≥ 2 รายการ · งานรอตอบเกิน 24 ชม. ≥ 3 งาน · เรื่องแจ้งปัญหาที่ยังไม่ปิด ≥ 2 เรื่อง · เสนอราคาหมดอายุ ≥ 3 งาน */
+var WATCH = { lowAvg: 3.5, minReviews: 3, lowStars: 2, lowCount: 2, staleJobs: 3, openIssues: 2, expired: 3 };
+function providersWatch_(staff) {
+  var jobs = dbAll_('Jobs'), provOfJob = {}, now = Date.now(), by = {};
+  jobs.forEach(function (j) { provOfJob[j.job_id] = j.provider_id; });
+  var get = function (id) { return by[id] = by[id] || { reviews: 0, sum: 0, low: 0, stale: 0, issues: 0, expired: 0 }; };
+  dbAll_('Reviews').forEach(function (r) { var p = provOfJob[r.job_id]; if (!p) return; var a = get(p); a.reviews++; a.sum += Number(r.rating); if (Number(r.rating) <= WATCH.lowStars) a.low++; });
+  dbAll_('Issues').forEach(function (i) { var p = provOfJob[i.job_id]; if (p && i.status !== 'ปิดเรื่อง') get(p).issues++; });
+  jobs.forEach(function (j) {
+    if (j.status === 'รอตอบ' && j.crop_confirmed_at && now - Date.parse(j.requested_at) > 24 * 3600 * 1000) get(j.provider_id).stale++;
+    if (j.status === 'ยกเลิก' && j.cancel_reason === 'เสนอราคาหมดอายุ') get(j.provider_id).expired++;
+  });
+  var out = [];
+  dbAll_('Providers').forEach(function (p) {
+    if (p.status !== 'ใช้งาน' || !providerVisibleTo_(staff, p)) return;
+    var a = by[p.provider_id]; if (!a) return;
+    var avg = a.reviews ? Math.round(a.sum / a.reviews * 10) / 10 : null, why = [];
+    if (a.reviews >= WATCH.minReviews && avg < WATCH.lowAvg) why.push('ดาวเฉลี่ย ' + avg + ' จาก ' + a.reviews + ' รีวิว');
+    if (a.low >= WATCH.lowCount) why.push('รีวิว ' + WATCH.lowStars + ' ดาวหรือต่ำกว่า ' + a.low + ' รายการ');
+    if (a.stale >= WATCH.staleJobs) why.push('มี ' + a.stale + ' คำขอที่รอตอบเกิน 24 ชม.');
+    if (a.issues >= WATCH.openIssues) why.push('มีเรื่องแจ้งปัญหายังไม่ปิด ' + a.issues + ' เรื่อง');
+    if (a.expired >= WATCH.expired) why.push('เสนอราคาแล้วหมดอายุ ' + a.expired + ' งาน');
+    if (why.length) out.push({ provider_id: p.provider_id, name: p.name, districts: p.districts, phone: p.phone, rating_avg: avg, reviews: a.reviews, reasons: why, score: why.length });
+  });
+  out.sort(function (a, b) { return b.score - a.score || (a.rating_avg || 9) - (b.rating_avg || 9); });
+  return { rules: WATCH, items: out };
+}
