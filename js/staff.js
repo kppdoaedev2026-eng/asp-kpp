@@ -45,6 +45,7 @@ window.ASP_STAFF = (function () {
       '<label class="check"><input type="checkbox" id="man-public"> ASP ยินยอมให้แสดงเบอร์โทรต่อสาธารณะ (ถามเจ้าตัวแล้ว)</label>' +
       '<div id="man-msg" role="status" aria-live="polite"></div>' +
       '<div class="actions"><button type="button" id="man-go" class="asp-btn asp-btn-quiet asp-block btn-tap">บันทึก ASP รายนี้</button></div></section>' +
+      '<section class="card"><h2>ASP ที่ควรดูแล</h2><div id="wt-out"><p role="status">กำลังโหลด…</p></div></section>' +
       '<section class="card"><h2>รายงานผลการส่งเสริม ASP</h2><p class="meta">นับตามเดือนที่เกษตรกรส่งคำขอ ไม่นับงานที่ยกเลิก ไร่และมูลค่านับเฉพาะงานที่เสร็จแล้ว</p>' +
       '<label class="field-label" for="rp-from">ตั้งแต่เดือน</label><input id="rp-from" class="field" type="month"><label class="field-label" for="rp-to">ถึงเดือน</label><input id="rp-to" class="field" type="month">' +
       '<div class="actions"><button type="button" id="rp-go" class="asp-btn asp-btn-primary asp-block btn-tap">ดูรายงาน</button><button type="button" id="rp-csv" class="asp-btn asp-btn-quiet asp-block btn-tap" disabled>ดาวน์โหลดเป็นตาราง (CSV)</button></div><div id="rp-out" role="status" aria-live="polite"></div></section>' +
@@ -122,7 +123,16 @@ window.ASP_STAFF = (function () {
         });
       });
     }
-    loadList(); loadIssues(); loadForecast(); bindReport();
+    loadList(); loadIssues(); loadForecast(); bindReport(); loadWatch();
+    function loadWatch() {
+      ctx.call("providers.watch", {}).then(function (r) {
+        var el = $(box, "#wt-out");
+        el.innerHTML = r.items.length ? '<p class="meta">ASP ที่เข้าเกณฑ์อย่างน้อย 1 ข้อ ในอำเภอของคุณ ควรโทรสอบถามหรือให้คำแนะนำ ตัวเลขนี้เป็นสัญญาณ ไม่ใช่คำตัดสิน</p>' + r.items.map(function (x) {
+          return '<article class="asp-item"><h3>' + esc(x.name) + ' <span class="chip wait">' + x.reasons.length + ' ข้อ</span></h3><p class="meta">อ.' + esc(x.districts) + (x.rating_avg != null ? " · ดาวเฉลี่ย " + x.rating_avg + " (" + x.reviews + " รีวิว)" : "") + "</p><ul class=\"rep-list\">" + x.reasons.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" +
+            '<div class="actions"><a class="asp-btn asp-btn-call asp-block btn-tap" href="tel:' + esc(x.phone) + '">โทรหา ' + esc(x.name) + "</a></div></article>";
+        }).join("") : "<p>ตอนนี้ไม่มี ASP ในอำเภอของคุณที่เข้าเกณฑ์ที่ควรดูแล</p>";
+      }).catch(function (e) { $(box, "#wt-out").innerHTML = notice(esc(e.message), "err"); });
+    }
     function loadForecast() {
       ctx.call("forecast.staff", {}).then(function (f) {
         $(box, "#fc-out").innerHTML = f.items.length ? '<p class="meta">ครบอายุเก็บเกี่ยวใน ' + f.weeks + ' สัปดาห์ข้างหน้า รวมรายตำบล ตั้งแต่ ' + f.min_rai + ' ไร่ขึ้นไป</p>' + f.items.map(function (x) { return "<p><b>ต." + esc(x.subdistrict) + " อ." + esc(x.district) + "</b> · " + esc(x.crop) + " ~" + x.rai + " ไร่ · " + esc(x.harvest_from) + " ถึง " + esc(x.harvest_to) + "</p>"; }).join("") : "<p>ยังไม่มีตำบลที่เข้าเกณฑ์ในช่วงนี้</p>";
