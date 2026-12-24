@@ -20,10 +20,40 @@ window.ASP_MAP = (function () {
     return loading;
   }
   function inArea(lat, lng) { return lat >= BOUNDS.latMin && lat <= BOUNDS.latMax && lng >= BOUNDS.lngMin && lng <= BOUNDS.lngMax; }
-  function base(el, center, zoom) {
-    var m = L.map(el, { zoomControl: true, attributionControl: true }).setView(center || CENTER, zoom || 10);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(m);
+  // ปุ่มบนแผนที่ (แตะแล้วไม่นับเป็นการแตะแผนที่)
+  function mapButton(map, pos, text, label, onTap) {
+    var c = L.control({ position: pos }), b;
+    c.onAdd = function () {
+      b = L.DomUtil.create("button", "map-btn btn-tap"); b.type = "button"; b.textContent = text; if (label) b.setAttribute("aria-label", label);
+      L.DomEvent.disableClickPropagation(b); L.DomEvent.on(b, "click", function () { onTap(b); });
+      return b;
+    };
+    c.addTo(map);
+    return b;
+  }
+
+  // แผนที่ถนน (OpenStreetMap) + ภาพดาวเทียม (Esri, D46) · satFirst = เปิดภาพดาวเทียมก่อน · ภาพโหลดไม่ได้กลับไปแผนที่ถนนเอง
+  function base(el, center, zoom, satFirst) {
+    var m = L.map(el, { zoomControl: true, attributionControl: true, maxZoom: 20 }).setView(center || CENTER, zoom || 10);
+    var road = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 20, maxNativeZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
+    var key = (window.ASP_CONFIG || {}).ARCGIS_KEY;
+    if (!key) { road.addTo(m); return m; }
+    var sat = L.tileLayer("https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=" + encodeURIComponent(key),
+      { maxZoom: 20, maxNativeZoom: 18, attribution: 'Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community' });
+    var on = !!satFirst, bad = 0, btn;
+    function show() { m.removeLayer(on ? road : sat); (on ? sat : road).addTo(m); if (btn) btn.textContent = on ? "ดูแผนที่ถนน" : "ดูภาพดาวเทียม"; }
+    sat.on("tileload", function () { bad = -Infinity; });
+    sat.on("tileerror", function () { if (++bad === 3 && on) { on = false; show(); btn.textContent = "ภาพดาวเทียมโหลดไม่ได้ ลองอีกครั้ง"; } });
+    btn = mapButton(m, "topright", "", "", function () { on = !on; if (bad > 0) bad = 0; show(); });
+    show();
     return m;
+  }
+  function locateButton(map, opts) {
+    mapButton(map, "bottomright", "ไปที่ฉันอยู่", "เลื่อนแผนที่ไปตำแหน่งของฉัน", function (b) {
+      b.disabled = true; b.textContent = "กำลังหา…";
+      locate().then(function (c) { map.setView([c.lat, c.lng], 17); }).catch(function (e) { if (opts.onError) opts.onError(e.message); })
+        .then(function () { b.disabled = false; b.textContent = "ไปที่ฉันอยู่"; });
+    });
   }
   function pinIcon(cls, label) {
     return L.divIcon({ className: "pin " + cls, html: "<span>" + (label || "") + "</span>", iconSize: [56, 36], iconAnchor: [28, 36] });
@@ -37,12 +67,13 @@ window.ASP_MAP = (function () {
   // ปักหมุดจุดจอด: แตะแผนที่เพื่อวางหมุด · คืน {setPoint(lat,lng), get()}
   function picker(el, opts) {
     return load().then(function () {
-      var map = base(el, opts.lat != null ? [opts.lat, opts.lng] : CENTER, opts.lat != null ? 15 : 10), mk = null, pt = null;
+      var map = base(el, opts.lat != null ? [opts.lat, opts.lng] : CENTER, opts.lat != null ? 17 : 10, opts.satellite), mk = null, pt = null;
+      if (opts.locate) locateButton(map, opts);
       function setPoint(lat, lng, fly) {
         if (!inArea(lat, lng)) { if (opts.onError) opts.onError("จุดนี้อยู่นอกจังหวัดกำแพงเพชร ลองเลื่อนแผนที่แล้วแตะใหม่"); return; }
         pt = { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
         if (mk) mk.setLatLng([lat, lng]); else mk = L.marker([lat, lng], { icon: pinIcon("pin-you", "●") }).addTo(map);
-        if (fly) map.setView([lat, lng], 16);
+        if (fly || map.getZoom() < 15) map.setView([lat, lng], 17);
         if (opts.onChange) opts.onChange(pt);
       }
       map.on("click", function (e) { setPoint(e.latlng.lat, e.latlng.lng, false); });
@@ -70,7 +101,7 @@ window.ASP_MAP = (function () {
         });
         if (user) {
           you = L.marker([user.lat, user.lng], { icon: pinIcon("pin-you", "ฉัน"), interactive: false }).addTo(map);
-          circle = L.circle([user.lat, user.lng], { radius: radius * 1000, color: "#1b5e3b", weight: 2, fillOpacity: 0.06 }).addTo(map);
+          circle = L.circle([user.lat, user.lng], { radius: radius * 1000, color: "var(--leaf-700)", weight: 2, fillOpacity: 0.06 }).addTo(map);
           map.fitBounds(circle.getBounds(), { padding: [10, 10] });
         } else if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
         return { shown: shown, out: out };
@@ -80,15 +111,22 @@ window.ASP_MAP = (function () {
     });
   }
 
-  // วาดแปลง: แตะมุมทีละจุด (หรือเพิ่มจุดจาก GPS) · opts={points:[[lat,lng]], onChange(points), onError(msg)} · คืน {add, undo, clear, get, fit}
+  // วาดแปลง: แตะมุมทีละจุด ลากจุดเพื่อเลื่อนให้ตรงมุม (หรือเพิ่มจุดจาก GPS) · opts={points:[[lat,lng]], onChange(points), onError(msg)} · คืน {add, undo, clear, get, fit}
   function drawer(el, opts) {
     return load().then(function () {
       var pts = (opts.points || []).map(function (p) { return [p[0], p[1]]; });
-      var map = base(el, pts.length ? pts[0] : CENTER, pts.length ? 16 : 10), poly = L.polygon([], { color: "#1b5e3b", weight: 3, fillOpacity: 0.2 }).addTo(map), dots = L.layerGroup().addTo(map);
+      var map = base(el, pts.length ? pts[0] : CENTER, pts.length ? 17 : 10, true),
+        casing = L.polygon([], { color: "var(--leaf-800)", weight: 8, fill: false, interactive: false }).addTo(map), // เส้นเข้มรองเส้นขาว เห็นชัดทั้งบนภาพดาวเทียมและแผนที่ถนน
+        poly = L.polygon([], { color: "var(--surface)", weight: 4, fillColor: "var(--leaf-700)", fillOpacity: 0.25, interactive: false }).addTo(map), dots = L.layerGroup().addTo(map);
+      locateButton(map, opts);
+      function lines() { casing.setLatLngs(pts); poly.setLatLngs(pts); if (opts.onChange) opts.onChange(pts.slice()); }
       function redraw() {
-        poly.setLatLngs(pts); dots.clearLayers();
-        pts.forEach(function (p, i) { L.circleMarker(p, { radius: 8, color: "#fff", weight: 2, fillColor: i === 0 ? "#b7791f" : "#1b5e3b", fillOpacity: 1, interactive: false }).addTo(dots); });
-        if (opts.onChange) opts.onChange(pts.slice());
+        dots.clearLayers(); lines();
+        pts.forEach(function (p, i) {
+          var mk = L.marker(p, { draggable: true, autoPan: true, keyboard: false, icon: L.divIcon({ className: "corner" + (i === 0 ? " first" : ""), iconSize: [48, 48], iconAnchor: [24, 24] }) }).addTo(dots), good = p;
+          mk.on("drag", function (e) { var ll = e.target.getLatLng(); pts[i] = [Math.round(ll.lat * 1e6) / 1e6, Math.round(ll.lng * 1e6) / 1e6]; lines(); });
+          mk.on("dragend", function () { if (inArea(pts[i][0], pts[i][1])) { good = pts[i]; return; } pts[i] = good; mk.setLatLng(good); lines(); if (opts.onError) opts.onError("จุดนี้อยู่นอกจังหวัดกำแพงเพชร"); });
+        });
       }
       function add(lat, lng, fly) {
         if (!inArea(lat, lng)) { if (opts.onError) opts.onError("จุดนี้อยู่นอกจังหวัดกำแพงเพชร"); return false; }
@@ -96,7 +134,10 @@ window.ASP_MAP = (function () {
         if (fly) map.setView([lat, lng], Math.max(map.getZoom(), 17));
         return true;
       }
-      map.on("click", function (e) { add(e.latlng.lat, e.latlng.lng, false); });
+      map.on("click", function (e) {
+        if (map.getZoom() < 15) { map.setView(e.latlng, Math.min(map.getZoom() + 3, 17)); return; } // ยังไกลเกินไป แตะ = ซูมเข้าไปหาแปลงก่อน
+        add(e.latlng.lat, e.latlng.lng, false);
+      });
       function fit() { if (pts.length > 1) map.fitBounds(pts, { padding: [24, 24], maxZoom: 18 }); else if (pts.length) map.setView(pts[0], 17); }
       redraw(); if (pts.length) setTimeout(fit, 250);
       setTimeout(function () { map.invalidateSize(); }, 200);

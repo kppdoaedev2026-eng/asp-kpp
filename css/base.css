@@ -162,9 +162,15 @@ select.field{min-height:48px}
 .type-opt b{display:block;font-weight:700}
 .type-opt small{display:block;font-size:16px;color:var(--ink-muted)}
 .map-box{height:320px;border-radius:var(--radius-md);border:1px solid var(--line-strong);overflow:hidden;margin:var(--space-3) 0}
-.map-box.tall{height:min(60vh,420px)}
+.map-box.tall{height:min(64vh,480px)}
 .leaflet-container{z-index:0;font:inherit}
 .leaflet-container a{color:var(--leaf-800)}
+.map-btn{min-height:48px;padding:0 var(--space-3);border:0;border-radius:var(--radius-pill);background:var(--surface);color:var(--leaf-800);box-shadow:var(--shadow-pin);font:600 16px/22px var(--font-body);cursor:pointer}
+.map-box .leaflet-bar a{width:48px;height:48px;line-height:48px}
+.map-box .leaflet-control-attribution{font-size:12px} /* ข้อความอ้างอิงที่มาแผนที่ ไม่ใช่เนื้อหา */
+.corner{cursor:grab}
+.corner::before{content:"";position:absolute;top:14px;left:14px;width:20px;height:20px;box-sizing:border-box;border-radius:50%;background:var(--leaf-700);border:3px solid var(--surface);box-shadow:var(--shadow-pin)}
+.corner.first::before{background:var(--gold-500)}
 .pin span{display:grid;place-items:center;min-width:48px;height:36px;padding:0 10px;border-radius:18px;color:var(--surface);font:700 16px/1 var(--font-body);box-shadow:var(--shadow-pin);border:2px solid var(--surface);white-space:nowrap}
 .pin-free span{background:var(--leaf-700)}
 .pin-full span{background:var(--ink-muted)}
