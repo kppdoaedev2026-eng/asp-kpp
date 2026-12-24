@@ -33,6 +33,13 @@
   --cat-residue-100: #ECF1D8;
   --cat-lab: #7A4BB0;
   --cat-lab-100: #EFE7F8;
+  --mist: #F6F8F3;
+  --sky-50: #F4F3DD;
+  --sky-100: #FCE9BE;
+  --hill-300: #8DB98A;
+  --field-600: #2C7A4B;
+  --field-700: #236A40;
+  --scrim: rgba(20,36,26,0.45);
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -46,8 +53,10 @@
   --radius-pill: 999px;
   --shadow-sheet: 0 -8px 24px rgba(20,36,26,0.14);
   --shadow-pin: 0 2px 6px rgba(20,36,26,0.30);
-  --font-display: "Mitr", "Sarabun", system-ui, sans-serif;
-  --font-body: "Sarabun", "Noto Sans Thai", system-ui, sans-serif;
+  --shadow-card: 0 1px 2px rgba(20,36,26,0.06), 0 6px 18px rgba(20,36,26,0.07);
+  --shadow-nav: 0 -4px 16px rgba(20,36,26,0.07);
+  --font-display: "Anuphan", "Noto Sans Thai", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans Thai Looped", "Noto Sans Thai Looped", system-ui, sans-serif;
   --ease: cubic-bezier(.2,.8,.2,1);
   --ease-bounce: cubic-bezier(.3,1.4,.5,1);
   --dur-press: 120ms;

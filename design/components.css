@@ -1,5 +1,5 @@
 /* ASP กำแพงเพชร — component styles. ค่าทั้งหมดมาจาก tokens.css */
-body{margin:0;font-family:var(--font-body);font-size:17px;line-height:26px;color:var(--ink);background:var(--paddy-50);-webkit-font-smoothing:antialiased}
+body{margin:0;font-family:var(--font-body);font-size:17px;line-height:26px;color:var(--ink);background:var(--mist);-webkit-font-smoothing:antialiased}
 .asp-stage{padding:var(--space-4);display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:flex-start}
 .asp-col{display:flex;flex-direction:column;gap:var(--space-3);width:360px;max-width:100%}
 .asp-h{font-family:var(--font-display);font-weight:600;margin:0}
@@ -8,8 +8,9 @@ body{margin:0;font-family:var(--font-body);font-size:17px;line-height:26px;color
 .asp-btn{font:700 18px/24px var(--font-body);min-height:52px;padding:0 var(--space-4);border-radius:var(--radius-md);border:2px solid transparent;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}
 .asp-btn svg{width:22px;height:22px;flex:none}
 .asp-btn-primary{background:var(--leaf-700);color:var(--on-leaf)}
-.asp-btn-call{background:var(--leaf-800);color:var(--on-leaf)}
+.asp-btn-call{background:var(--leaf-100);color:var(--leaf-800)}
 .asp-btn-line{background:var(--surface);color:var(--leaf-800);border-color:var(--line-brand)}
+.asp-btn-line-login{background:var(--line-brand);color:var(--ink)}
 .asp-btn-repeat{background:var(--gold-500);color:var(--gold-ink)}
 .asp-btn-quiet{background:var(--surface);color:var(--ink);border-color:var(--line-strong)}
 .asp-btn-danger{background:var(--surface);color:var(--danger);border-color:var(--danger)}
@@ -37,8 +38,9 @@ body{margin:0;font-family:var(--font-body);font-size:17px;line-height:26px;color
 .c-residue{--c:var(--cat-residue);--c-bg:var(--cat-residue-100)}.c-lab{--c:var(--cat-lab);--c-bg:var(--cat-lab-100)}
 
 /* ASP card */
-.asp-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden;width:360px;max-width:100%}
+.asp-card{background:var(--surface);box-shadow:var(--shadow-card);border-radius:var(--radius-lg);overflow:hidden;width:360px;max-width:100%}
 .asp-card-top{display:flex;gap:var(--space-3);padding:var(--space-4) var(--space-4) var(--space-3)}
+.asp-card-top .av{width:56px;height:56px;flex:none;border-radius:var(--radius-lg);display:grid;place-items:center;background:var(--c-bg);color:var(--c);font:600 24px/1 var(--font-display)}
 .asp-card-top i{width:52px;height:52px;flex:none;border-radius:var(--radius-md);display:grid;place-items:center;background:var(--c-bg);color:var(--c)}
 .asp-card-top svg{width:30px;height:30px}
 .asp-card h3{font:600 20px/28px var(--font-display);margin:0}
@@ -50,7 +52,7 @@ body{margin:0;font-family:var(--font-body);font-size:17px;line-height:26px;color
 
 /* Price receipt — the one bold element */
 .asp-receipt{position:relative;background:var(--leaf-800);color:var(--on-leaf);border-radius:var(--radius-xl);padding:var(--space-6) var(--space-4) var(--space-4);width:360px;max-width:100%;box-sizing:border-box}
-.asp-receipt::before{content:"";position:absolute;left:var(--space-4);right:var(--space-4);top:10px;height:6px;background:radial-gradient(circle at 3px 3px,var(--paddy-50) 3px,transparent 3.5px) 0 0/14px 6px repeat-x}
+.asp-receipt::before{content:"";position:absolute;left:var(--space-4);right:var(--space-4);top:10px;height:6px;background:radial-gradient(circle at 3px 3px,var(--mist) 3px,transparent 3.5px) 0 0/14px 6px repeat-x}
 .asp-receipt .row{display:flex;justify-content:space-between;gap:var(--space-3);font-size:17px;line-height:26px;padding:6px 0}
 .asp-receipt .row span:first-child{opacity:.9}
 .asp-receipt .sub{font-size:16px;opacity:.85}
@@ -64,11 +66,32 @@ body{margin:0;font-family:var(--font-body);font-size:17px;line-height:26px;color
 .asp-pill[aria-pressed="true"]{background:var(--leaf-100);border-color:var(--leaf-700);color:var(--leaf-800)}
 
 /* Bottom nav */
-.asp-nav{display:grid;grid-template-columns:repeat(3,1fr);background:var(--surface);border-top:1px solid var(--line);width:390px;max-width:100%}
-.asp-nav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 0 12px;font:600 16px/22px var(--font-body);color:var(--ink-muted);text-decoration:none;position:relative}
+.asp-nav{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--surface);box-shadow:var(--shadow-nav);width:390px;max-width:100%}
+.asp-nav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px;font:600 16px/22px var(--font-body);color:var(--ink-muted);text-decoration:none;position:relative}
 .asp-nav svg{width:26px;height:26px}
-.asp-nav a[aria-current="page"]{color:var(--leaf-700)}
-.asp-nav a[aria-current="page"]::after{content:"";position:absolute;top:0;left:30%;right:30%;height:4px;border-radius:0 0 4px 4px;background:var(--leaf-700)}
+.asp-nav .nav-pill{width:60px;max-width:100%;height:34px;border-radius:var(--radius-pill);display:grid;place-items:center}
+.asp-nav a[aria-current="page"]{color:var(--leaf-800)}
+.asp-nav a[aria-current="page"] .nav-pill{background:var(--leaf-100)}
+
+/* Landscape: ภาพทุ่งไถร่องกับแสงเช้า (web/js/landscape.js) ใช้ในหน้าเข้าสู่ระบบและหน้าแรก */
+.land{position:absolute;top:0;left:0;width:100%;display:block;pointer-events:none}
+
+/* To-do band: งานที่รอผู้ใช้ตอบ แสดงเฉพาะเมื่อมีงาน */
+.todo-band{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);background:var(--leaf-800);color:var(--on-leaf);border-radius:var(--radius-xl);padding:var(--space-4)}
+.todo-band p{margin:0}
+.todo-band b{display:block;font:600 20px/28px var(--font-display)}
+.todo-band .asp-btn{flex:none}
+
+/* Job steps: เส้นทางงาน 4 ขั้น */
+.job-steps{display:grid;grid-template-columns:repeat(4,1fr);margin:var(--space-3) 0;padding:0;list-style:none;text-align:center;font:600 16px/22px var(--font-body);color:var(--ink-muted)}
+.job-steps li{position:relative;padding-top:32px}
+.job-steps li::before{content:"";position:absolute;top:0;left:50%;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:var(--line);z-index:1}
+.job-steps li::after{content:"";position:absolute;top:10px;left:-50%;width:100%;height:4px;background:var(--line)}
+.job-steps li:first-child::after{display:none}
+.job-steps .done{color:var(--leaf-800)}
+.job-steps .done::before,.job-steps .done::after,.job-steps .now::after{background:var(--leaf-700)}
+.job-steps .now{color:var(--gold-ink)}
+.job-steps .now::before{background:var(--gold-500);box-shadow:0 0 0 4px var(--gold-100)}
 
 /* Bottom sheet */
 .asp-sheet{background:var(--surface);border-radius:var(--radius-xl) var(--radius-xl) 0 0;box-shadow:var(--shadow-sheet);padding:var(--space-3) var(--space-4) var(--space-6);width:390px;max-width:100%;box-sizing:border-box}
@@ -76,7 +99,7 @@ body{margin:0;font-family:var(--font-body);font-size:17px;line-height:26px;color
 
 /* Map pin */
 .asp-pin{width:44px;height:44px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);display:grid;place-items:center;background:var(--c);box-shadow:var(--shadow-pin);border:3px solid var(--surface)}
-.asp-pin svg{transform:rotate(45deg);width:22px;height:22px;color:#fff}
+.asp-pin svg{transform:rotate(45deg);width:22px;height:22px;color:var(--surface)}
 .asp-pin.off{background:var(--surface);border-color:var(--line-strong)}
 .asp-pin.off svg{color:var(--ink-muted)}
 .asp-pin.sel{outline:4px solid var(--gold-500);outline-offset:2px}

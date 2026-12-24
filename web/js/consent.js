@@ -28,7 +28,7 @@ window.ASP_CONSENT = (function () {
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 
-  // box = กล่องเนื้อหา (#page) · api = {accept(): Promise}  onDone เรียกเมื่อยอมรับสำเร็จ
+  // box = กล่องเนื้อหา (#page) · opts = {accept(version), decline(): Promise, onDone(), onDeclined()} ไม่ยอมรับ = หลังบ้านลบบัญชีที่เพิ่งสร้าง แล้วออกจากระบบ
   function render(box, opts) {
     var html = '<section class="card consent"><p>ผู้เก็บข้อมูล: <strong>สำนักงานเกษตรจังหวัดกำแพงเพชร</strong></p></section>';
     SECTIONS.forEach(function (s) {
@@ -53,7 +53,8 @@ window.ASP_CONSENT = (function () {
       });
     });
     box.querySelector("#consent-no").addEventListener("click", function () {
-      say("เมื่อไม่ยอมรับ จะใช้ระบบนี้ต่อไม่ได้ ยังโทรหา ASP โดยตรงได้ตามปกติ ถ้าเปลี่ยนใจ กด \"ยอมรับและใช้งานต่อ\" ได้ทุกเมื่อ");
+var no = this; no.disabled = yes.disabled = true; say("กำลังออกจากระบบ…");
+      opts.decline().then(function () { opts.onDeclined(); }).catch(function (e) { no.disabled = yes.disabled = false; say((e && e.message) || "ลองกดอีกครั้ง", "err"); });
     });
   }
 

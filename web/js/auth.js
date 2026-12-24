@@ -54,6 +54,9 @@ window.ASP_AUTH = (function () {
       del("sessionStorage", K_OUT);
       dropLine();
       return { loggedIn: true };
+    }).catch(function (e) {
+      if (e && e.code === "AUTH_INVALID" && window.liff.isLoggedIn()) window.liff.logout(); // LINE ไม่รับโทเค็นนี้ ครั้งหน้าต้องขอใหม่
+      throw e;
     });
   }
 

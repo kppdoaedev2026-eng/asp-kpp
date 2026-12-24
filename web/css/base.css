@@ -10,34 +10,76 @@ a:hover{color:var(--leaf-800)}
 
 .app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 .app-shell{flex:1;min-width:0;display:flex;flex-direction:column}
-.app-header{background:var(--leaf-800);color:var(--on-leaf);padding:var(--space-4) var(--space-4) var(--space-6);border-radius:0 0 var(--radius-xl) var(--radius-xl);display:flex;flex-direction:column;gap:var(--space-3)}
-.app-bar{display:flex;justify-content:space-between;align-items:center;gap:var(--space-2)}
+.app-header{position:relative;padding:var(--space-4) var(--space-4) 0}
+.head-in{position:relative;display:flex;flex-direction:column;gap:var(--space-2);max-width:720px;width:100%;margin:0 auto}
+.head-top{display:flex;justify-content:space-between;align-items:center;gap:var(--space-2);min-height:48px}
+.head-top:empty{display:none}
 .app-name{font-family:var(--font-display);font-weight:600;font-size:20px;line-height:28px}
-.big-toggle{min-height:48px;padding:0 var(--space-4);border-radius:var(--radius-pill);border:2px solid var(--on-leaf);background:transparent;color:var(--on-leaf);font:700 17px/24px var(--font-body);cursor:pointer}
-.big-toggle[aria-pressed="true"]{background:var(--on-leaf);color:var(--leaf-800)}
-.page-title{margin:0;font-family:var(--font-display);font-weight:500;font-size:26px;line-height:34px}
+.big-toggle{min-height:48px;padding:0 var(--space-4);border-radius:var(--radius-pill);border:0;background:var(--surface);box-shadow:var(--shadow-card);color:var(--leaf-800);font:600 17px/24px var(--font-body);cursor:pointer}
+.big-toggle[aria-pressed="true"]{background:var(--leaf-100)}
+.page-title{margin:0;font-family:var(--font-display);font-weight:600;font-size:26px;line-height:34px;text-wrap:balance}
 .page-title:focus{outline:none}
+
+/* หน้าแรก: ภาพทุ่งเช้าอยู่หลังหัวเรื่อง ช่องค้นหาเกยขอบภาพ */
+[data-view="home"] .app-header{overflow:hidden;min-height:226px;display:flex}
+[data-view="home"] .head-in{justify-content:space-between;padding-bottom:42px}
+[data-view="home"] .page-title{color:var(--on-leaf)}
+[data-view="home"] .page{padding-top:0;margin-top:-28px;position:relative}
+.plot-chip{display:inline-flex;align-items:center;gap:6px;min-width:0;min-height:48px;padding:0 var(--space-4) 0 var(--space-3);border-radius:var(--radius-pill);background:var(--leaf-100);color:var(--leaf-800);font-weight:600;font-size:16px;line-height:24px;text-decoration:none}
+.plot-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plot-chip svg{width:24px;height:24px;flex:none}
+.search-box{position:relative;border-radius:var(--radius-lg);background:var(--surface);box-shadow:var(--shadow-card)}
+.search-box svg{position:absolute;left:var(--space-4);top:50%;width:24px;height:24px;margin-top:-12px;color:var(--ink-muted);pointer-events:none}
+.search-box .field{min-height:56px;border-color:transparent;background:transparent;border-radius:var(--radius-lg);padding-left:52px}
+.search-box .field::placeholder{color:var(--ink-muted);opacity:1}
+.list-tools{display:grid;grid-template-columns:1fr auto;gap:var(--space-2);align-items:center}
+.list-tools .field{min-height:48px;padding-top:0;padding-bottom:0}
+
+/* หน้าเข้าสู่ระบบ: ภาพเต็มจอ แผ่นขาวอยู่ล่าง */
+[data-view="login"] .app-header{overflow:hidden;flex:1;min-height:400px;padding-bottom:var(--space-8)}
+[data-view="login"] .page-title{font-size:36px;line-height:46px;max-width:7em;margin-top:var(--space-2)}
+.login-sub{margin:0;font-size:18px;line-height:28px;max-width:17em;text-wrap:balance}
+[data-view="login"] .page{flex:none;position:relative;margin-top:-24px;max-width:none;background:var(--surface);border-radius:var(--radius-xl) var(--radius-xl) 0 0;padding:var(--space-6) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom))}
+.sheet-in{display:grid;gap:var(--space-3);max-width:420px;width:100%;margin:0 auto}
+.sheet-in h2{margin:0;font:600 24px/32px var(--font-display)}
+.sheet-in p{margin:0;color:var(--ink-muted);font-size:16px;line-height:24px}
+.sheet-in .notice{margin:0}
+
+/* หน้าบัญชี */
+.row-link{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);width:100%;min-height:56px;padding:var(--space-2) 0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:600 17px/24px var(--font-body);text-align:left;text-decoration:none;cursor:pointer}
+.row-link:first-of-type{border-top:0}
+.row-link svg{width:24px;height:24px;flex:none;color:var(--ink-muted)}
+.row-link small{display:block;font-size:16px;font-weight:400;color:var(--ink-muted)}
+.switch{flex:none;width:56px;height:32px;border-radius:var(--radius-pill);background:var(--line-strong);position:relative}
+.switch::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:var(--surface);transition:transform var(--dur-base) var(--ease)}
+[aria-checked="true"] .switch{background:var(--leaf-700)}
+[aria-checked="true"] .switch::after{transform:translateX(24px)}
 .page{flex:1;padding:var(--space-4) var(--space-4) var(--space-8);display:flex;flex-direction:column;gap:var(--space-4);max-width:720px;width:100%;margin:0 auto}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--space-4)}
+.card{background:var(--surface);box-shadow:var(--shadow-card);border-radius:var(--radius-lg);padding:var(--space-4)}
 .card h2{margin:0 0 var(--space-2);font-family:var(--font-display);font-weight:600;font-size:20px;line-height:28px}
 .card p{margin:0;color:var(--ink-muted)}
 .btn-tap{transition:transform var(--dur-press) var(--ease)}
 .btn-tap:active{transform:scale(.97)}
-.app .asp-nav{width:100%;position:sticky;bottom:0;padding-bottom:env(safe-area-inset-bottom);grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
+.app .asp-nav{width:100%;position:sticky;bottom:0;padding-bottom:env(safe-area-inset-bottom);z-index:5;padding-left:var(--space-1);padding-right:var(--space-1)}
+.nav-wide{display:none!important}
 .asp-nav a{min-height:48px;transition:transform var(--dur-press) var(--ease)}
 .asp-nav a:active{transform:scale(.97)}
 .offline-note{background:var(--gold-100);color:var(--gold-ink);padding:var(--space-2) var(--space-4);font-size:16px;line-height:24px;text-align:center}
 .offline-note[hidden]{display:none}
 
+@media (max-width:899px){.asp-nav .near{color:var(--leaf-800)}.asp-nav .near .nav-pill{background:var(--leaf-100)}}
+
 /* คอมพิวเตอร์: เมนูย้ายไปอยู่ด้านซ้าย */
 @media (min-width:900px){
   .app{flex-direction:row;flex-wrap:wrap}
-  .app .asp-nav{order:-1;position:sticky;top:0;align-self:flex-start;height:100vh;width:200px;grid-template-columns:1fr;grid-auto-flow:row;grid-auto-columns:auto;grid-auto-rows:min-content;align-content:start;border-top:0;border-right:1px solid var(--line);padding-top:var(--space-6)}
+  .app .asp-nav{order:-1;position:sticky;top:0;align-self:flex-start;height:100vh;width:200px;grid-template-columns:1fr;grid-auto-flow:row;grid-auto-columns:auto;grid-auto-rows:min-content;align-content:start;box-shadow:none;border-right:1px solid var(--line);padding-top:var(--space-6)}
   .app .asp-nav a{flex-direction:row;gap:var(--space-3);padding:var(--space-3) var(--space-4);justify-content:flex-start}
-  .app .asp-nav a[aria-current="page"]{background:var(--leaf-100);color:var(--leaf-800)}
-  .app .asp-nav a[aria-current="page"]::after{top:20%;bottom:20%;left:0;right:auto;width:4px;height:auto;border-radius:0 4px 4px 0}
+  .app .asp-nav a{border-radius:var(--radius-md);margin:0 var(--space-2)}
+  .app .asp-nav a[aria-current="page"]{background:var(--leaf-100)}
+  .app .asp-nav .nav-pill{width:32px}
+  .nav-wide{display:flex!important}
+  .app .asp-nav[hidden]{display:none}
   .app-shell{flex:1;min-width:0;display:flex;flex-direction:column}
-  .app-header{border-radius:0 0 var(--radius-xl) var(--radius-xl)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
@@ -73,10 +115,13 @@ input:focus-visible+.file-pick,.file-pick:focus-within,#file:focus-visible~*{out
 .foot-link{display:inline-block;margin-top:var(--space-4);min-height:48px;line-height:48px;color:var(--leaf-800);font-weight:600}
 
 /* ขั้น 1.3: ค้นหา รายการ โปรไฟล์ ฟอร์ม ASP */
-.cats{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-2);margin-bottom:var(--space-4)}
-.cats .asp-cat{width:auto;min-height:48px;cursor:pointer}
-.cats .asp-cat[aria-pressed="true"]{border-color:var(--leaf-700);box-shadow:inset 0 0 0 2px var(--leaf-700);background:var(--leaf-100)}
-.sec-h{font:600 20px/28px var(--font-display);margin:var(--space-4) 0 var(--space-2)}
+.cats{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-2) 6px}
+.cats .asp-cat{width:auto;min-width:0;border:0;background:none;padding:var(--space-1) 0;border-radius:var(--radius-lg)}
+.cats .asp-cat i{width:62px;height:62px;border-radius:20px;background:var(--c);color:var(--surface)}
+.cats .asp-cat svg{width:32px;height:32px}
+.cats .asp-cat[aria-pressed="true"]{background:var(--leaf-100);color:var(--leaf-800)}
+.cats .asp-cat[aria-pressed="true"] i{box-shadow:0 0 0 3px var(--surface),0 0 0 6px var(--leaf-700)}
+.sec-h{font:600 20px/28px var(--font-display);margin:var(--space-2) 0 0}
 #s-res .asp-card{width:100%;margin-bottom:var(--space-3)}
 .asp-card .acts.one{grid-template-columns:1fr}
 .asp-card .pad{padding:0 var(--space-4) var(--space-3)}
@@ -110,19 +155,19 @@ select.field{min-height:48px}
 .map-box.tall{height:min(60vh,420px)}
 .leaflet-container{z-index:0;font:inherit}
 .leaflet-container a{color:var(--leaf-800)}
-.pin span{display:grid;place-items:center;min-width:48px;height:36px;padding:0 10px;border-radius:18px;color:#fff;font:700 16px/1 var(--font-body);box-shadow:0 2px 6px rgba(0,0,0,.35);border:2px solid #fff;white-space:nowrap}
+.pin span{display:grid;place-items:center;min-width:48px;height:36px;padding:0 10px;border-radius:18px;color:var(--surface);font:700 16px/1 var(--font-body);box-shadow:var(--shadow-pin);border:2px solid var(--surface);white-space:nowrap}
 .pin-free span{background:var(--leaf-700)}
-.pin-full span{background:#555}
-.pin-you span{background:var(--gold-ink,#7a5a00)}
+.pin-full span{background:var(--ink-muted)}
+.pin-you span{background:var(--gold-ink)}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2);margin:var(--space-3) 0}
 .seg button{min-height:48px}
 .seg button[aria-pressed="true"]{background:var(--leaf-100);border-color:var(--leaf-700);color:var(--leaf-800)}
 .rad-row{display:flex;gap:var(--space-2);flex-wrap:wrap;margin:var(--space-2) 0}
-.sheet-sel .asp-card{width:100%;margin-top:var(--space-3);box-shadow:0 -2px 12px rgba(0,0,0,.12)}
+.sheet-sel .asp-card{width:100%;margin-top:var(--space-3);box-shadow:var(--shadow-sheet)}
 
 /* ขั้น 1.5: แผ่นล่างถามหลังโทร */
 .ac-wrap{position:fixed;inset:0;z-index:1000;display:flex;align-items:flex-end;justify-content:center}
-.ac-scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.ac-scrim{position:absolute;inset:0;background:var(--scrim)}
 .ac-sheet{position:relative;width:100%;max-width:480px}
 .ac-p{font-size:18px;line-height:28px;margin:var(--space-1) 0 var(--space-3)}
 .ac-sheet .actions{display:grid;gap:var(--space-2)}
@@ -163,3 +208,9 @@ select.field{min-height:48px}
 .stars{display:flex;gap:8px;flex-wrap:wrap}.star{min-width:48px}.star.on{background:var(--gold-100);border-color:var(--gold-ink)}
 .jb-rv,.jb-issue{margin-top:12px}
 .tbl-wrap{overflow-x:auto}.tbl{border-collapse:collapse;width:100%;font-size:1rem}.tbl th,.tbl td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+
+/* หน้าแรก: การ์ด ASP แบบใหม่ */
+.asp-card h3 a{color:inherit;text-decoration:none;display:block}
+.asp-card h3 a:hover{text-decoration:underline}
+.asp-card .see{display:inline-flex;align-items:center;min-height:48px;padding:0 var(--space-4);font-weight:600}
+.asp-card .asp-chip{margin-top:var(--space-1)}

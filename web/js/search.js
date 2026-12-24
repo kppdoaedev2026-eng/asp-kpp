@@ -3,14 +3,14 @@
 window.ASP_SEARCH = (function () {
   "use strict";
   var CATS = [
-    ["soil", "เตรียมดิน", '<circle cx="7" cy="17" r="3"/><circle cx="18" cy="17.5" r="2.5"/><path d="M4 14V8h7l2 5h6v2"/><path d="M11 8V5h-3"/>'],
-    ["plant", "ปลูก", '<path d="M12 21v-9"/><path d="M12 12c0-4 3-6 7-6 0 4-3 6-7 6z"/><path d="M12 14c0-3-2-5-6-5 0 3 2 5 6 5z"/>'],
-    ["care", "ใส่ปุ๋ย", '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/>'],
-    ["drone", "โดรน", '<rect x="9" y="10" width="6" height="4" rx="1.5"/><path d="M9 11 5 7M15 11l4-4M9 13l-4 4M15 13l4 4"/><path d="M2.5 7h5M16.5 7h5M2.5 17h5M16.5 17h5"/>'],
-    ["harvest", "เก็บเกี่ยว", '<path d="M12 21V8"/><path d="M12 8c-2-1-3-3-3-5 2 0 3 2 3 5zM12 8c2-1 3-3 3-5-2 0-3 2-3 5z"/><path d="M12 13c-2-1-4-1-5 0 1 2 3 2 5 0zM12 13c2-1 4-1 5 0-1 2-3 2-5 0z"/>'],
-    ["haul", "ขนส่ง", '<path d="M2 6h11v10H2zM13 10h4l3 3v3h-7"/><circle cx="6" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/>'],
-    ["residue", "เศษซาก", '<path d="M7 19H5a2 2 0 0 1-1.7-3l2-3.5"/><path d="M11 19h8a2 2 0 0 0 1.7-3l-1.2-2"/><path d="m14 16-3 3 3 3"/><path d="M8.5 9.5 11 5a2 2 0 0 1 3.4 0l1.6 2.7"/><path d="m6 12 2.6-2.5L5 8.5"/>'],
-    ["lab", "ตรวจดิน", '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/>']
+    ["soil", "เตรียมดิน", '<circle cx="7" cy="16" r="4"/><circle cx="18" cy="18" r="2"/><path d="M4 12V7h7l2 6h6v3M11 16h5"/>'],
+    ["plant", "ปลูก", '<path d="M12 21v-9M12 14c0-4-3-6-8-6 0 4 3 6 8 6zM12 11c0-4 3-6 8-6 0 4-3 6-8 6z"/>'],
+    ["care", "ใส่ปุ๋ย", '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>'],
+    ["drone", "โดรนพ่นยา", '<circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M7 8l10 8M17 8L7 16"/>'],
+    ["harvest", "เก็บเกี่ยว", '<path d="M12 21V8M12 8c-2-1-2-4 0-5 2 1 2 4 0 5zM12 13c-3 0-4-2-4-4 3 0 4 2 4 4zM12 13c3 0 4-2 4-4-3 0-4 2-4 4zM12 18c-3 0-4-2-4-4 3 0 4 2 4 4zM12 18c3 0 4-2 4-4-3 0-4 2-4 4z"/>'],
+    ["haul", "ขนส่ง", '<path d="M3 6h11v10H3zM14 9h4l3 4v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>'],
+    ["residue", "เศษซาก", '<path d="M5 19c0-9 5-14 14-14 0 9-5 14-14 14zM5 19l8-8"/>'],
+    ["lab", "ตรวจดิน", '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8"/>']
   ];
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
   function notice(t, c) { return t ? '<div class="notice ' + (c || "") + '">' + t + "</div>" : ""; }
@@ -18,11 +18,16 @@ window.ASP_SEARCH = (function () {
   function catName(id) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === id) return CATS[i][1]; return ""; }
   function priceLine(s) { return s.price == null ? "ราคาตามตกลง" : baht(s.price) + " บาท/" + esc(s.unit); }
 
+  function svgIcon(d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>"; }
+  var I_CALL = svgIcon('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>');
+  var I_FIND = svgIcon('<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>'), I_PIN = svgIcon('<path d="M12 21c5-5 7-8 7-11a7 7 0 0 0-14 0c0 3 2 6 7 11z"/><circle cx="12" cy="10" r="2.5"/>');
+  // ตัวอักษรแทนรูป: พยัญชนะหรือตัวอังกฤษตัวแรกของชื่อ (ข้ามสระหน้าและป้ายในวงเล็บ)
+  function initial(name) { var m = /[ก-ฮA-Za-z]/.exec(String(name).replace(/\[[^\]]*\]/g, "")); return m ? m[0] : "A"; }
+
   // ปุ่มโทร: ใช้ได้เฉพาะ ASP ที่ยินยอมแสดงเบอร์ (หลังบ้านส่ง phone มาเฉพาะรายนั้น)
   function actsHtml(p, cat) {
-    var call = p.phone ? '<a class="asp-btn asp-btn-call btn-tap" href="tel:' + esc(p.phone) + '" data-call="' + esc(p.provider_id) + '" data-name="' + esc(p.name) + '" data-cat="' + esc(cat || (p.services[0] && p.services[0].cat_id) || "") + '">โทร ' + esc(p.phone) + "</a>" : "";
-    return '<div class="acts one">' + call + '<a class="asp-btn asp-btn-quiet btn-tap" href="#asp/' + esc(p.provider_id) + '">ดูโปรไฟล์</a></div>' +
-      (p.phone ? "" : '<p class="meta pad">ASP รายนี้ยังไม่เปิดเบอร์ต่อสาธารณะ ดูโปรไฟล์เพื่อดูรายละเอียด</p>');
+    var call = p.phone ? '<a class="asp-btn asp-btn-call btn-tap" href="tel:' + esc(p.phone) + '" aria-label="โทรหา ' + esc(p.name) + '" data-call="' + esc(p.provider_id) + '" data-name="' + esc(p.name) + '" data-cat="' + esc(cat || (p.services[0] && p.services[0].cat_id) || "") + '">' + I_CALL + "โทร</a>" : "";
+    return '<div class="acts' + (call ? "" : " one") + '">' + call + '<a class="asp-btn asp-btn-quiet btn-tap" href="#hire/' + esc(p.provider_id) + '" aria-label="ขอจ้าง ' + esc(p.name) + '">ขอจ้าง</a></div>';
   }
 
   function trainedBadge(p) { return p.trained ? ' <span class="asp-chip asp-chip-trained">ผ่านการอบรมจาก สนง.เกษตร</span>' : ""; }
@@ -30,11 +35,12 @@ window.ASP_SEARCH = (function () {
   function cardHtml(p, cat) {
     var shown = p.services.slice(0, 2), first = shown[0];
     var c = cat || (first && first.cat_id) || "soil";
-    return '<article class="asp-card c-' + esc(c) + '"><div class="asp-card-top"><div><h3>' + esc(p.name) + "</h3>" +
+    return '<article class="asp-card c-' + esc(c) + '"><div class="asp-card-top"><div class="av" aria-hidden="true">' + esc(initial(p.name)) + '</div><div><h3><a href="#asp/' + esc(p.provider_id) + '">' + esc(p.name) + "</a></h3>" +
       '<p class="meta">' + esc(p.type) + " · " + esc(p.districts.join(", ")) + "</p>" +
       '<span class="asp-chip ' + (p.available ? "asp-chip-free" : "asp-chip-full") + '">' + (p.available ? "ว่างรับงาน" : "คิวเต็ม") + "</span>" + trainedBadge(p) + "</div></div>" +
       '<div class="rate">' + shown.map(function (s) { return "<b>" + esc(s.name) + " · " + priceLine(s) + "</b>"; }).join("") +
-      "<small>ราคาเบื้องต้น ไม่รวมค่าเดินทาง · ปักหมุดแปลงเพื่อดูราคารวม</small></div>" + actsHtml(p, cat) + "</article>";
+      "<small>ราคาเบื้องต้น ไม่รวมค่าเดินทาง" + (p.phone ? " · เบอร์ " + esc(p.phone) : " · ยังไม่เปิดเบอร์ ส่งคำขอจ้างได้") + "</small></div>" +
+      '<a class="see" href="#asp/' + esc(p.provider_id) + '">ดูโปรไฟล์</a>' + actsHtml(p, cat) + "</article>";
   }
 
   // ---------- หน้าแรก: หมวด + ค้นหา + รายการ ----------
@@ -42,20 +48,19 @@ window.ASP_SEARCH = (function () {
   function renderHome(box, ctx) {
     var state = { cat: "", q: "", district: "" };
     box.innerHTML =
-      '<section class="card"><label class="field-label" for="s-q">ค้นหาบริการ เช่น ไถ โดรน รถเกี่ยว</label>' +
-      '<input id="s-q" class="field" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" maxlength="40">' +
-      '<label class="field-label" for="s-d">อำเภอ</label><select id="s-d" class="field"><option value="">ทุกอำเภอ</option>' +
-      window.ASP_FORM.DISTRICTS.map(function (d) { return '<option>' + esc(d) + "</option>"; }).join("") + "</select></section>" +
-      '<h2 class="sec-h">บริการ</h2><div class="cats" role="group" aria-label="เลือกหมวดบริการ">' + CATS.map(function (c) {
-        return '<button type="button" class="asp-cat c-' + c[0] + '" data-cat="' + c[0] + '" aria-pressed="false"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + c[2] + "</svg></i>" + esc(c[1]) + "</button>";
+      '<div class="search-box">' + I_FIND + '<input id="s-q" class="field" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" maxlength="40" aria-label="ค้นหาบริการ" placeholder="ค้นหา เช่น ไถ โดรนพ่นยา"></div>' +
+      '<div class="cats" role="group" aria-label="เลือกหมวดบริการ">' + CATS.map(function (c) {
+        return '<button type="button" class="asp-cat c-' + c[0] + '" data-cat="' + c[0] + '" aria-pressed="false"><i>' + svgIcon(c[2]) + "</i>" + esc(c[1]) + "</button>";
       }).join("") + "</div>" +
-      '<div class="seg" role="group" aria-label="มุมมอง"><button type="button" class="asp-pill" id="v-list" aria-pressed="true">รายการ</button><button type="button" class="asp-pill" id="v-map" aria-pressed="false">แผนที่</button></div>' +
+      '<div id="s-todo" hidden></div>' +
+      '<h2 class="sec-h" id="s-head">ASP ที่ว่างรับงาน</h2>' +
+      '<div class="list-tools"><select id="s-d" class="field" aria-label="อำเภอ"><option value="">ทุกอำเภอ</option>' +
+      window.ASP_FORM.DISTRICTS.map(function (d) { return '<option>' + esc(d) + "</option>"; }).join("") + '</select><button type="button" class="asp-pill" id="v-map" aria-pressed="false">ดูแผนที่</button></div>' +
       '<div id="map-panel" hidden><div class="rad-row" role="group" aria-label="รัศมีค้นหา">' + [5, 10, 20].map(function (r) { return '<button type="button" class="asp-pill" data-rad="' + r + '" aria-pressed="' + (r === 10) + '">' + r + " กม.</button>"; }).join("") + "</div>" +
       '<div class="actions"><button type="button" id="loc-me" class="asp-btn asp-btn-quiet asp-block btn-tap">ใช้ตำแหน่งของฉัน</button></div>' +
       '<div id="map-msg" role="status" aria-live="polite"></div><div id="map-el" class="map-box tall" role="application" aria-label="แผนที่ ASP ใกล้ฉัน"></div><div id="map-sel" class="sheet-sel" aria-live="polite"></div></div>' +
-      '<h2 class="sec-h" id="s-head">ASP ที่ว่างรับงาน</h2><div id="s-res" aria-live="polite"><p role="status">กำลังโหลด…</p></div>' +
-      (ctx.me && ctx.me.provider ? '<a class="foot-link" href="#pricing">ราคาและค่าเคลื่อนย้ายของฉัน (สำหรับ ASP)</a>' : '<a class="foot-link" href="#register">คุณเป็นผู้ให้บริการ? สมัครเป็น ASP</a>') +
-      (ctx.me && ctx.me.staff ? "" : '<a class="foot-link" href="#staff">สำหรับเจ้าหน้าที่ สนง.เกษตร</a>');
+      '<div id="s-res" aria-live="polite"><p role="status">กำลังโหลด…</p></div>' +
+      (ctx.me && ctx.me.provider ? '<a class="foot-link" href="#pricing">ราคาและค่าเคลื่อนย้ายของฉัน (สำหรับ ASP)</a>' : '<a class="foot-link" href="#register">คุณเป็นผู้ให้บริการ? สมัครเป็น ASP</a>');
     var res = box.querySelector("#s-res"), head = box.querySelector("#s-head"), timer = null, seq = 0;
     var last = [], mapView = null, user = null, radius = 10, mapOn = false;
     var mmsg = box.querySelector("#map-msg");
@@ -71,8 +76,8 @@ window.ASP_SEARCH = (function () {
     }
     function setView(m) {
       mapOn = m;
-      box.querySelector("#v-list").setAttribute("aria-pressed", String(!m)); box.querySelector("#v-map").setAttribute("aria-pressed", String(m));
-      box.querySelector("#map-panel").hidden = !m; res.hidden = m; head.hidden = m;
+      var vb = box.querySelector("#v-map"); vb.setAttribute("aria-pressed", String(m)); vb.textContent = m ? "ปิดแผนที่" : "ดูแผนที่";
+      box.querySelector("#map-panel").hidden = !m; res.hidden = m;
       if (m && !mapView) {
         mnote("กำลังโหลดแผนที่…");
         window.ASP_MAP.view(box.querySelector("#map-el"), { onSelect: function (p, d) {
@@ -81,8 +86,7 @@ window.ASP_SEARCH = (function () {
         } }).then(function (v) { mapView = v; refreshMap(); }).catch(function (e) { mnote(esc(e.message), true); });
       } else refreshMap();
     }
-    box.querySelector("#v-list").addEventListener("click", function () { setView(false); });
-    box.querySelector("#v-map").addEventListener("click", function () { setView(true); });
+    box.querySelector("#v-map").addEventListener("click", function () { setView(!mapOn); });
     Array.prototype.forEach.call(box.querySelectorAll("[data-rad]"), function (b) {
       b.addEventListener("click", function () {
         radius = Number(b.getAttribute("data-rad"));
@@ -122,6 +126,25 @@ window.ASP_SEARCH = (function () {
       });
     });
     run();
+    loadMine(box, ctx);
+  }
+
+  // ป้ายแปลงและแถบ "มีราคารอคุณตอบ" โหลดทีหลัง โหลดไม่ได้หรือไม่มีข้อมูล = ไม่แสดง
+  function loadMine(box, ctx) {
+    var todo = box.querySelector("#s-todo"), name = ctx.top && ctx.top.firstElementChild;
+    ctx.call("plots.list", {}).then(function (d) {
+      if (!d.plots || !d.plots.length || !name || !name.isConnected) return; // ออกจากหน้านี้ไปแล้ว
+      var a = document.createElement("a"), p = d.plots[0], rai = p.area && p.area.rai;
+      a.className = "plot-chip"; a.href = "#plots";
+      a.innerHTML = I_PIN + "<span>" + (d.plots.length > 1 ? "แปลงของคุณ " + d.plots.length + " แปลง" : esc(p.label) + (rai ? " " + baht(rai) + " ไร่" : "")) + "</span>";
+      name.replaceWith(a);
+    }).catch(function () {});
+    ctx.call("jobs.mine", {}).then(function (d) {
+      var wait = (d.jobs || []).filter(function (j) { return j.status === "เสนอราคา" && j.quote; }), j = wait[0];
+      if (!j) return;
+      todo.className = "todo-band"; todo.hidden = false;
+      todo.innerHTML = "<div><p>" + (wait.length > 1 ? "มี " + wait.length + " ราคารอคุณตอบ" : "มีราคารอคุณตอบ") + "</p><b>" + esc(j.service_name) + (j.plot_label ? " " + esc(j.plot_label) : "") + '</b></div><a class="asp-btn asp-btn-repeat btn-tap" href="#jobs">ดูราคา</a>';
+    }).catch(function () {});
   }
 
   // ---------- โปรไฟล์ ----------
