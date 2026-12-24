@@ -37,11 +37,23 @@ function setupSystem() {
   seedFirstAdmin_(ss, log);
   ensureAdminBindCode_(ss, log);
 
-  props.setProperties({ SYSTEM_VERSION: '0.3', SETUP_AT: new Date().toISOString() });
+  ensurePhoneSetup_(props, log);
+
+  props.setProperties({ SYSTEM_VERSION: '0.4', SETUP_AT: new Date().toISOString() });
   var summary = 'setupSystem เสร็จ' + (created ? ' (ไฟล์ใหม่)' : '') + '\n' + log.join('\n') + '\nแผ่นงานทั้งหมด: ' +
     ss.getSheets().map(function (s) { return s.getName(); }).join(', ');
   Logger.log(summary);
   return { ok: true, url: ss.getUrl(), sheets: ss.getSheets().length, log: log };
+}
+
+/** กุญแจเข้ารหัส PIN สร้างครั้งเดียว ห้ามเปลี่ยน (เปลี่ยนแล้ว PIN ทุกคนใช้ไม่ได้) · รายงานเฉพาะจำนวนเบอร์ทดสอบ ไม่แสดงเบอร์ */
+function ensurePhoneSetup_(props, log) {
+  if (!props.getProperty('PIN_KEY')) {
+    props.setProperty('PIN_KEY', sha256Hex_(Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid()));
+    log.push('สร้างกุญแจเข้ารหัส PIN แล้ว');
+  }
+  var list = String(props.getProperty('PHONE_TESTERS') || '').trim();
+  log.push(list === 'ทุกคน' ? 'เข้าด้วยเบอร์โทร: เปิดให้ทุกเบอร์' : 'เข้าด้วยเบอร์โทร: เบอร์ทดสอบที่อ่านได้ ' + list.split(/[,;\n]+/).filter(normalizePhone_).length + ' เบอร์ (ตั้งใน PHONE_TESTERS)');
 }
 
 function syncHeaders_(sheet, def, log) {

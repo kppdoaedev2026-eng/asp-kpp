@@ -14,10 +14,12 @@ function meGet_(ctx) {
   var f = findFarmer_(ctx.userId), u = userById_(ctx.userId) || {};
   return {
     logins: { line: !!u.line_user_id, google: !!u.google_sub, phone: !!u.phone },
+    method: ctx.method, phone: u.phone ? { number: u.phone, verified: !!u.phone_verified_at } : null,
+    staff_blocked: ctx.method === 'phone' && !!staffByUser_(ctx.userId), // เมนูเจ้าหน้าที่ต้องเข้าด้วย LINE
     display_name: ctx.name,
     consent_version: CONSENT_VERSION,
     consented: !!(f && f.consent_at && String(f.consent_version) === CONSENT_VERSION),
-    staff: (function () { var st = staffByUser_(ctx.userId); return st ? { name: st.name, level: st.level } : null; })(),
+    staff: (function () { var st = ctx.method === 'phone' ? null : staffByUser_(ctx.userId); return st ? { name: st.name, level: st.level } : null; })(),
     provider: (function () { var pr = providerByUser_(ctx.userId); return pr ? { provider_id: pr.provider_id, name: pr.name, status: pr.status } : null; })(),
     farmer: f ? { farmer_id: f.farmer_id, name: f.name, district: f.district, subdistrict: f.subdistrict, font_size: f.font_size } : null
   };
@@ -36,7 +38,7 @@ function meConsent_(ctx, payload) {
       dbUpdateNoLock_('Farmers', f.farmer_id, { consent_at: now, consent_version: CONSENT_VERSION }, actorOf_(ctx));
     } else {
       dbInsertNoLock_('Farmers', {
-        farmer_id: newId_('f'), user_id: ctx.userId, line_user_id: ctx.lineUserId, name: ctx.name,
+        farmer_id: newId_('f'), user_id: ctx.userId, line_user_id: ctx.lineUserId, name: ctx.name, phone: (userById_(ctx.userId) || {}).phone || '',
         consent_at: now, consent_version: CONSENT_VERSION, created_at: now
       }, actorOf_(ctx));
     }
@@ -46,6 +48,7 @@ function meConsent_(ctx, payload) {
 
 /** ผูกบัญชีกับแถวเจ้าหน้าที่ด้วยรหัสครั้งเดียว (แอดมินสร้างรหัส ≥ 8 ตัวใน Staff.bind_code) */
 function staffBind_(ctx, payload) {
+  if (ctx.method === 'phone') throw staffMethodError_();
   var cache = CacheService.getScriptCache(), key = 'bindfail_' + ctx.userId;
   if (Number(cache.get(key) || 0) >= 5) throw apiError_('TOO_MANY', 'ใส่รหัสผิดหลายครั้ง กรุณารอ 1 ชั่วโมงแล้วลองใหม่ หรือขอรหัสใหม่จากผู้ดูแลระบบ');
   var code = String((payload && payload.code) || '').trim().toUpperCase();

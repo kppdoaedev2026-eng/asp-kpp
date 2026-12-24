@@ -96,8 +96,8 @@ function jobsCreate_(ctx, payload, opts) {
   var est = estimate_(c.prov, c.svc, c.plot, c.season, payload.qty), actor = actorOf_(ctx), now = new Date().toISOString(), job;
   ensureJobColumns_();
   withLock_(function () {
-    var mine = dbAll_('Jobs').filter(function (j) { return j.farmer_id === c.f.farmer_id && j.status === 'รอตอบ'; });
-    if (mine.length >= MAX_PENDING_JOBS) throw apiError_('LIMIT', 'มีคำขอที่รอตอบอยู่ ' + MAX_PENDING_JOBS + ' รายการแล้ว รอ ASP ตอบก่อน');
+    var limit = pendingLimit_(ctx), mine = dbAll_('Jobs').filter(function (j) { return j.farmer_id === c.f.farmer_id && j.status === 'รอตอบ'; });
+    if (mine.length >= limit) throw pendingError_(limit);
     if (mine.some(function (j) { return j.provider_id === c.prov.provider_id && j.plot_id === c.plot.plot_id && j.service_id === c.svc.service_id; })) throw apiError_('DUPLICATE', 'คุณส่งคำขอเรื่องนี้ไปแล้วและกำลังรอ ASP ตอบ');
     job = dbInsertNoLock_('Jobs', {
       job_id: newId_('j'), farmer_id: c.f.farmer_id, plot_id: c.plot.plot_id, season_id: c.season.season_id, crop_at_request: c.season.crop, crop_confirmed_at: now,
@@ -151,7 +151,7 @@ function activeProvider_(ctx) {
 function jobLookups_(providerJobs) {
   var by = function (sheet, key) { var m = {}; dbAll_(sheet).forEach(function (r) { m[r[key]] = r; }); return m; };
   var gc = {}; (providerJobs || []).forEach(function (x) { if (x.group_id && x.status !== 'ยกเลิก') gc[x.group_id] = (gc[x.group_id] || 0) + 1; });
-  return { farmers: by('Farmers', 'farmer_id'), plots: by('Plots', 'plot_id'), seasons: by('PlotSeasons', 'season_id'), svcs: by('Services', 'service_id'), reviews: by('Reviews', 'job_id'), groupCount: providerJobs ? gc : null };
+  return { users: by('Users', 'user_id'), farmers: by('Farmers', 'farmer_id'), plots: by('Plots', 'plot_id'), seasons: by('PlotSeasons', 'season_id'), svcs: by('Services', 'service_id'), reviews: by('Reviews', 'job_id'), groupCount: providerJobs ? gc : null };
 }
 function jobForAsp_(j, p, L) {
   L = L || jobLookups_(null);
@@ -163,7 +163,7 @@ function jobForAsp_(j, p, L) {
     plant_month: season.plant_month || '', crop_age_months: monthsSince_(season.plant_month), area_rai: j.area_rai, wanted_date: j.wanted_date, district: plot.district || '', subdistrict: plot.subdistrict || '',
     km: km, note: j.note, requested_at: j.requested_at, estimate_total: j.estimate_total === '' ? null : j.estimate_total, unit_price: j.unit_price, travel_fee: j.travel_fee === '' ? null : j.travel_fee,
     discount: j.discount || 0, agreed_total: j.agreed_total === '' ? null : j.agreed_total, pay_status: j.pay_status || '', done_at: j.done_at || '', quote_expires_at: j.status === 'เสนอราคา' ? quoteExpiry_(j) : null, cancel_reason: j.cancel_reason || '', review: (function () { var r = L.reviews[j.job_id]; return r ? { rating: Number(r.rating), comment: r.comment, reply: r.provider_reply || '' } : null; })(), crop_mismatch: !!j.crop_mismatch_at, booked_by: j.booked_by,
-    farmer_name: j.farmer_id ? (proxy ? j.owner_name : f.name) : j.owner_name, revealed: reveal || !j.farmer_id };
+    farmer_name: j.farmer_id ? (proxy ? j.owner_name : f.name) : j.owner_name, revealed: reveal || !j.farmer_id, contact_unverified: phoneUnverified_(L.users[f.user_id]) };
   if (out.revealed) { out.phone = proxy || !j.farmer_id ? j.owner_phone : f.phone; if (plot.lat !== '' && plot.lat != null) { out.lat = Number(plot.lat); out.lng = Number(plot.lng); } }
   out.farmer_name = reveal || !j.farmer_id ? out.farmer_name : '';   // ก่อนยืนยันจ้าง ไม่เปิดชื่อ
   return out;

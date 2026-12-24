@@ -18,7 +18,9 @@ function jobsCreateGroup_(ctx, payload) {
   var sub = plots[0].subdistrict;
   plots.forEach(function (p) { if (p.subdistrict !== sub || p.district !== plots[0].district) throw apiError_('BAD_REQUEST', 'จ้างรวมกลุ่มได้เฉพาะแปลงในตำบลเดียวกัน ตอนนี้เลือกต่างตำบลกัน'); });
   var pending = dbAll_('Jobs').filter(function (j) { return j.farmer_id === f.farmer_id && j.status === 'รอตอบ'; }).length;
-  if (pending + plots.length > MAX_PENDING_JOBS) throw apiError_('LIMIT', 'มีคำขอที่รอตอบอยู่แล้ว ส่งเพิ่มอีก ' + plots.length + ' แปลงไม่ได้ รอ ASP ตอบก่อน');
+  var limit = pendingLimit_(ctx);
+  if (limit < MAX_PENDING_JOBS && pending + plots.length > limit) throw pendingError_(limit);
+  if (pending + plots.length > limit) throw apiError_('LIMIT', 'มีคำขอที่รอตอบอยู่แล้ว ส่งเพิ่มอีก ' + plots.length + ' แปลงไม่ได้ รอ ASP ตอบก่อน');
   var gid = newId_('g'), made = [];
   plots.forEach(function (p) {
     var r = jobsCreate_(ctx, { provider_id: payload.provider_id, service_id: payload.service_id, plot_id: p.plot_id, season_id: seasonOf[p.plot_id], crop_confirmed: payload.crop_confirmed, wanted_date: payload.wanted_date, note: payload.note }, { group_id: gid, silent: true });

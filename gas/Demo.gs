@@ -12,7 +12,7 @@ function demoPad_(n, w) { return ('000' + n).slice(-w); }
 function demoDate_(offsetDays) { return new Date(Date.now() + 7 * 3600 * 1000 + offsetDays * 86400000).toISOString().slice(0, 10); }
 function demoIso_(offsetDays, hour) { return demoDate_(offsetDays) + 'T' + demoPad_(hour, 2) + ':00:00.000Z'; }
 function demoHas_() { return ['Providers', 'Farmers', 'Jobs'].some(function (n) { return dbAll_(n).some(function (r) { return String(r[Object.keys(r)[0]]).indexOf(DEMO_PREFIX) === 0; }); }); }
-function demoAdd_(sheetName, obj) { var sheet = ss_().getSheetByName(sheetName), hs = headers_(sheet); sheet.appendRow(hs.map(function (h) { return obj[h] == null ? '' : obj[h]; })); }
+function demoAdd_(sheetName, obj) { var sheet = ss_().getSheetByName(sheetName), hs = headers_(sheet); sheet.appendRow(hs.map(function (h) { return obj[h] == null ? '' : cell_(obj[h]); })); }
 
 function seedDemo() {
   if (demoHas_()) return 'มีข้อมูลทดสอบอยู่แล้ว ไม่ใส่ซ้ำ (ถ้าต้องการเริ่มใหม่ รัน cleanDemo ก่อน)';

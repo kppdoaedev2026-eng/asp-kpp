@@ -18,6 +18,8 @@ function jobsFinish_(ctx, payload) {
   var p = activeProvider_(ctx), j = ownJob_(p, payload.job_id), patch = { status: 'เสร็จ', done_at: new Date().toISOString(), pay_status: j.pay_status || 'ยังไม่จ่าย' };
   if (payload.final_total !== '' && payload.final_total != null) patch.agreed_total = num_(payload.final_total, 0, PRICE_MAX, 'ยอดที่ได้จริง');
   setStatus_(ctx, j, ['กำลังทำ'], patch, 'กด "งานเสร็จ" ได้เมื่องานอยู่ในสถานะ "กำลังทำ" (กด "เริ่มงาน" ก่อน)');
+  var f = j.farmer_id ? dbAll_('Farmers').filter(function (x) { return x.farmer_id === j.farmer_id; })[0] : null;
+  if (f && j.channel === 'ระบบ' && f.user_id !== p.user_id) try { verifyPhoneOf_(f.user_id, f.phone, 'งานเสร็จครั้งแรก', 'system'); } catch (e) { Logger.log('ยืนยันเบอร์ไม่สำเร็จ: ' + e.message); } // ASP ติดต่อเบอร์นี้และทำงานจนเสร็จแล้ว
   return { job_id: j.job_id, status: 'เสร็จ', total: patch.agreed_total == null ? j.agreed_total : patch.agreed_total };
 }
 function jobsPaid_(ctx, payload) {

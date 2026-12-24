@@ -29,19 +29,23 @@ function withLock_(fn) {
 }
 
 /** ปิดบังรหัสผู้ใช้ LINE เบอร์โทร และรหัสผูกบัญชี ก่อนลง AuditLog */
+var AUDIT_HIDE = ['line_user_id', 'google_sub', 'google_email', 'phone', 'owner_phone', 'bind_code', 'bind_hash', 'pin_hash', 'reset_hash', 'boundary_geojson', 'lat', 'lng'];
 function maskForAudit_(obj) {
   if (!obj || typeof obj !== 'object') return obj;
   var o = {};
-  Object.keys(obj).forEach(function (k) { o[k] = (k === 'line_user_id' || k === 'google_sub' || k === 'google_email' || k === 'phone' || k === 'owner_phone' || k === 'bind_code' || k === 'boundary_geojson' || k === 'lat' || k === 'lng') ? '***' : obj[k]; });
+  Object.keys(obj).forEach(function (k) { o[k] = AUDIT_HIDE.indexOf(k) >= 0 ? '***' : obj[k]; });
   return o;
 }
+
+/** กัน Google Sheets แปลงข้อความเอง: เลข 0 หน้าเบอร์หาย และข้อความที่ขึ้นต้นด้วย = หรือ + กลายเป็นสูตร และวันที่ถูกแปลงชนิด (เครื่องหมาย ' นำหน้าไม่ติดมาตอนอ่าน) */
+function cell_(v) { return typeof v === 'string' && /^([=+']|0\d+$|\d{4}-\d\d(-\d\d)?$)/.test(v) ? "'" + v : v; }
 
 /** เพิ่มแถว (ไม่ล็อก ใช้ภายใน withLock_ เท่านั้น — LockService ไม่รองรับล็อกซ้อน) */
 function dbInsertNoLock_(sheetName, obj, actor) {
   var sheet = ss_().getSheetByName(sheetName);
   if (!sheet) throw new Error('ไม่พบแผ่นงาน ' + sheetName);
   var hs = headers_(sheet);
-  sheet.appendRow(hs.map(function (h) { return obj[h] == null ? '' : obj[h]; }));
+  sheet.appendRow(hs.map(function (h) { return obj[h] == null ? '' : cell_(obj[h]); }));
   audit_(sheetName, obj[hs[0]], 'insert', null, maskForAudit_(obj), actor);
   return obj;
 }
@@ -67,7 +71,7 @@ function dbUpdateNoLock_(sheetName, id, patch, actor) {
         if (String(oldObj[k]) !== String(patch[k])) { before[k] = oldObj[k]; changed[k] = patch[k]; newObj[k] = patch[k]; }
       });
       if (!Object.keys(changed).length) return { old: oldObj, now: newObj };
-      sheet.getRange(r + 1, 1, 1, hs.length).setValues([hs.map(function (h) { return newObj[h]; })]);
+      sheet.getRange(r + 1, 1, 1, hs.length).setValues([hs.map(function (h) { return cell_(newObj[h]); })]);
       audit_(sheetName, id, 'update', maskForAudit_(before), maskForAudit_(changed), actor);
       return { old: oldObj, now: newObj };
     }
@@ -79,11 +83,18 @@ function dbUpdate_(sheetName, id, patch, actor) {
   return withLock_(function () { return dbUpdateNoLock_(sheetName, id, patch, actor); });
 }
 
-/** อ่านทั้งแผ่นเป็นอาร์เรย์ของ object */
+/** อ่านทั้งแผ่นเป็นอาร์เรย์ของ object · เบอร์ที่ชีตเก็บเป็นตัวเลขไว้ก่อนหน้านี้คืนเป็น 10 หลัก และวันที่คืนเป็นข้อความ */
+var PHONE_COLS = ['phone', 'owner_phone'], DATE_COLS = { plant_month: 7, wanted_date: 10 };
+function readCell_(h, v) {
+  if (v === '') return v;
+  if (PHONE_COLS.indexOf(h) >= 0) return normalizePhone_(v) || String(v);
+  if (DATE_COLS[h] && typeof v.getTime === 'function') return new Date(v.getTime() + 7 * 3600000).toISOString().slice(0, DATE_COLS[h]); // เวลาไทย
+  return v;
+}
 function dbAll_(sheetName) {
   var values = ss_().getSheetByName(sheetName).getDataRange().getValues();
   var hs = values[0];
   return values.slice(1).filter(function (row) { return row[0] !== ''; }).map(function (row) {
-    var o = {}; hs.forEach(function (h, c) { o[h] = row[c]; }); return o;
+    var o = {}; hs.forEach(function (h, c) { o[h] = readCell_(h, row[c]); }); return o;
   });
 }

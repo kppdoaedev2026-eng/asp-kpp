@@ -17,7 +17,7 @@ var ASP_SCHEMA = [
       'base_lat', 'base_lng', 'show_public', // show_public = ASP ยินยอมให้แสดงเบอร์และจุดจอดต่อสาธารณะ
       'fee_mode', 'free_km', 'fee_bands', 'fee_per_km', 'waive_rai', 'min_charge',
       'availability', 'machine_count', 'readiness_level', 'trainings',
-      'verified_by', 'verified_at', 'rating_avg', 'consent_at', 'created_at', 'status', 'base_subdistrict', 'user_id'],
+      'verified_by', 'verified_at', 'rating_avg', 'consent_at', 'created_at', 'status', 'base_subdistrict', 'user_id', 'bind_hash', 'bind_expires'],
     validations: [
       { col: 'fee_mode', values: ['ฟรี', 'ช่วงระยะ', 'ต่อกม.'] },
       { col: 'availability', values: ['ว่าง', 'เต็ม'] },
@@ -83,7 +83,8 @@ var ASP_SCHEMA = [
     ] },
 
   { name: 'Users', // บัญชีกลาง 1 คน 1 แถว ผูกได้หลายทางเข้า (D43)
-    headers: ['user_id', 'name', 'line_user_id', 'google_sub', 'google_email', 'phone', 'phone_verified_at', 'phone_verified_by', 'created_at', 'status'],
+    headers: ['user_id', 'name', 'line_user_id', 'google_sub', 'google_email', 'phone', 'phone_verified_at', 'phone_verified_by', 'created_at', 'status',
+      'pin_hash', 'pin_fails', 'pin_locked_until', 'reset_hash', 'reset_expires'],
     validations: [{ col: 'status', values: ['ใช้งาน', 'ระงับ'] }] },
 
   { name: 'Sessions', // บัตรผ่าน 30 วัน เก็บเฉพาะค่าแฮช

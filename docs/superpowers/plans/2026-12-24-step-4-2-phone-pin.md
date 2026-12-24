@@ -42,7 +42,7 @@
 - [ ] เทสต์ผูก ย้ายจากบัญชีว่าง ปฏิเสธบัญชีมีข้อมูล เหลือ 1 ทาง → โค้ด → commit
 
 ### Task 4: เจ้าหน้าที่ การยืนยันเบอร์ และรหัสผูก ASP
-**Produces:** `phones.list{phone?}`, `phones.verify{phone}`, `phones.resetCode{phone}`, `phones.release{phone}` (จังหวัด), `providers.bindCode{provider_id}`, `provider.bind{code,accept,version}` · งานฝั่ง ASP เพิ่ม `phone_unverified`
+**Produces:** `phones.list{phone?}`, `phones.verify{phone}`, `phones.resetCode{phone}`, `phones.release{phone}` (จังหวัด), `providers.bindCode{provider_id}`, `provider.bind{code,accept,version}` · งานฝั่ง ASP เพิ่ม `contact_unverified`
 - [ ] เทสต์สิทธิ์อำเภอ/จังหวัด, เพดาน 3 → 10, ยืนยันเมื่องานเสร็จครั้งแรก, เบอร์ตรง ASP นำเข้าไม่ได้สิทธิ์ → โค้ด → commit
 
 ### Task 5: หน้าเว็บ

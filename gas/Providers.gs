@@ -169,7 +169,7 @@ function providersList_(staff) {
   var svc = dbAll_('Services');
   return dbAll_('Providers').filter(function (p) { return providerVisibleTo_(staff, p); }).map(function (p) {
     return {
-      provider_id: p.provider_id, name: p.name, type: p.type, phone: p.phone, districts: p.districts, status: p.status, show_public: p.show_public, self_registered: !!(p.user_id || p.line_user_id),
+      provider_id: p.provider_id, name: p.name, type: p.type, phone: p.phone, districts: p.districts, status: p.status, show_public: p.show_public, self_registered: !!(p.user_id || p.line_user_id), linked: !!p.user_id,
       base_subdistrict: p.base_subdistrict, base_lat: p.base_lat, base_lng: p.base_lng,
       verified_at: p.verified_at, verified_by: p.verified_by,
       readiness_level: p.readiness_level, machine_count: p.machine_count, trainings: trainingsOf_(p),
@@ -193,6 +193,7 @@ function providersVerify_(ctx, staff, payload) {
   if (payload.show_public === true) patch.show_public = 'ใช่';
   if (payload.show_public === false) patch.show_public = 'ไม่';
   dbUpdate_('Providers', p.provider_id, patch, actorOf_(ctx));
+  verifyPhoneOf_(p.user_id, p.phone, staff.name || 'เจ้าหน้าที่', actorOf_(ctx));
   return { provider_id: p.provider_id, status: 'ใช้งาน' };
 }
 

@@ -7,9 +7,8 @@ var SESSION_DAYS = 30;
 var SESSION_CACHE_SEC = 300;
 var LINKED_SHEETS = ['Farmers', 'Providers', 'Staff']; // แผ่นงานที่อ้างถึง user_id
 
-function sha256Hex_(text) {
-  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text).map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
-}
+function bytesHex_(bytes) { return bytes.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join(''); }
+function sha256Hex_(text) { return bytesHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text)); }
 function sessionHash_(session) { return 'h_' + sha256Hex_(session); }
 
 function requireUser_(ctx) {

@@ -6,20 +6,23 @@ const sandbox = { console, Date, JSON, Math, Object, Array, String, Error };
 vm.createContext(sandbox);
 // เก็บ log ที่จำลอง AuditLog / sheet ในหน่วยความจำ
 const store = { sheets: {} };
+// เหมือน Google Sheets: ข้อความที่เป็นตัวเลขกลายเป็นตัวเลข (เลข 0 หน้าเบอร์หาย) ขึ้นต้นด้วย ' = เก็บเป็นข้อความ
+const asCell = v => typeof v !== 'string' ? v : v[0] === "'" ? v.slice(1) : /^\d{1,15}$/.test(v) ? Number(v) : /^\d{4}-\d\d(-\d\d)?$/.test(v) ? new Date((v + '-01').slice(0, 10) + 'T00:00:00+07:00') : /^[=+]/.test(v) ? '#ERROR!' : v;
 function mkSheet(name, rows) {
   return { name, rows,
     getLastColumn: () => rows[0].length,
-    getRange: (r, c, nr, nc) => ({ getValues: () => [rows[0].slice(c - 1, c - 1 + nc)], setValues: (v) => { rows[r - 1] = v[0]; }, setValue: (v) => { while (rows[r - 1].length < c) rows[r - 1].push(''); rows[r - 1][c - 1] = v; } }),
+    getRange: (r, c, nr, nc) => ({ getValues: () => [rows[0].slice(c - 1, c - 1 + nc)], setValues: (v) => { rows[r - 1] = v[0].map(asCell); }, setValue: (v) => { while (rows[r - 1].length < c) rows[r - 1].push(''); rows[r - 1][c - 1] = asCell(v); } }),
     getDataRange: () => ({ getValues: () => rows.map(r => r.slice()) }), deleteRows: (st, n) => rows.splice(st - 1, n),
-    appendRow: (v) => rows.push(v),
+    appendRow: (v) => rows.push(v.map(asCell)),
     getRange_: null };
 }
-const props = { SHEET_ID: 'x' };
+const props = { SHEET_ID: 'x', PIN_KEY: 'test-key' };
 sandbox.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => props[k] || null }) };
 const cacheStore = {};
 sandbox.CacheService = { getScriptCache: () => ({ get: (k) => cacheStore[k] || null, put: (k, v) => { cacheStore[k] = v; }, remove: (k) => { delete cacheStore[k]; } }) };
 sandbox.Utilities = { getUuid: () => require('crypto').randomUUID(), DigestAlgorithm: { SHA_256: 'sha256' },
   computeDigest: (a, t) => Array.from(require('crypto').createHash('sha256').update(t).digest()),
+  computeHmacSha256Signature: (t, k) => Array.from(require('crypto').createHmac('sha256', k).update(t).digest()).map(b => b > 127 ? b - 256 : b),
   base64EncodeWebSafe: (b) => Buffer.from(b).toString('base64url') };
 let fetchCalls = [];
 let lineReply = { code: 200, body: {} };
@@ -29,7 +32,7 @@ sandbox.SpreadsheetApp = { openById: () => ({ getSheetByName: (n) => store.sheet
 sandbox.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
 sandbox.ContentService = { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ getContent: () => t, setMimeType() { return this; } }) };
 
-for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Accounts.gs', 'Migrate.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Plots.gs', 'Jobs.gs', 'Notify.gs', 'Lifecycle.gs', 'Group.gs', 'Reports.gs', 'Demo.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Accounts.gs', 'Phone.gs', 'Migrate.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Plots.gs', 'Jobs.gs', 'Notify.gs', 'Lifecycle.gs', 'Group.gs', 'Reports.gs', 'Demo.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
 const S = vm.runInContext('ASP_SCHEMA', sandbox);
 
 // 1) โครงสร้าง 14 แผ่นงานตามแนวคิด
@@ -70,7 +73,7 @@ store.sheets.Issues = mkSheet('Issues', [S.find(x => x.name === 'Issues').header
 store.sheets.Reviews = mkSheet('Reviews', [['review_id','job_id','rating','comment','provider_reply','created_at','replied_at']]);
 const get = (q) => JSON.parse(sandbox.doGet({ parameter: q }).getContent());
 const post = (b) => JSON.parse(sandbox.doPost({ postData: { contents: typeof b === 'string' ? b : JSON.stringify(b) } }).getContent());
-assert.strictEqual(get({}).data.version, '3.0');                       // ไม่ระบุ action = ping
+assert.strictEqual(get({}).data.version, '3.1');                       // ไม่ระบุ action = ping
 assert.strictEqual(post({ action: 'categories.list' }).data.length, 2);
 assert.strictEqual(post({ action: 'nope' }).error.code, 'UNKNOWN_ACTION');
 assert.strictEqual(post('ไม่ใช่ json').error.code, 'BAD_REQUEST');
@@ -808,7 +811,8 @@ assert.strictEqual(wp.areaText(24960), '15 ไร่ 2 งาน 40 ตร.ว�
   const col = (sheet, name) => store.sheets[sheet].rows[0].indexOf(name);
   const rowFor = (sheet, o) => store.sheets[sheet].rows[0].map(h => o[h] === undefined ? '' : o[h]);
   const login = (sub, name) => { goodToken(sub, name); return post({ action: 'auth.line', payload: { id_token: 'login-' + sub } }); };
-  for (const n of ['Farmers', 'Providers', 'Staff']) assert.strictEqual(H(n)[H(n).length - 1], 'user_id', n);
+  for (const n of ['Farmers', 'Staff']) assert.strictEqual(H(n)[H(n).length - 1], 'user_id', n);
+  assert.deepStrictEqual([...H('Providers')].slice(-3), ['user_id', 'bind_hash', 'bind_expires']); assert.deepStrictEqual([...H('Users')].slice(-6), ['status', 'pin_hash', 'pin_fails', 'pin_locked_until', 'reset_hash', 'reset_expires']);
   // ล็อกอินก่อนย้ายบัญชี → เห็นข้อมูลเดิม
   store.sheets.Farmers.rows.push(rowFor('Farmers', { farmer_id: 'f_old1', line_user_id: 'Ulegacy1', name: 'ป้าเดิม' }));
   const s1 = login('Ulegacy1', 'ป้าเดิม').data;
@@ -873,6 +877,122 @@ assert.strictEqual(wp.areaText(24960), '15 ไร่ 2 งาน 40 ตร.ว�
   assert.strictEqual(store.sheets.Providers.rows.find(x => x[0] === 'p_m')[col('Providers', 'phone')], '0812345678');
   const m2 = sandbox.migrateAccounts(); assert.strictEqual(m2.users_after, mg.users_after); assert.strictEqual(m2.linked, 0);
   assert.strictEqual(post({ action: 'me.get', session: login('Umig1', 'ย้าย').data.session }).data.provider.provider_id, 'p_m');
+}
+
+// ---------- ขั้น 4.2: เบอร์โทร + PIN ----------
+{
+  const rowFor = (sheet, o) => store.sheets[sheet].rows[0].map(h => o[h] === undefined ? '' : o[h]);
+  const user = (ph) => sandbox.dbAll_('Users').find(u => u.phone === ph), code = r => r.ok ? 'ok' : r.error.code;
+  const call = (action, payload, session) => post({ action, payload, session });
+  const line = (sub, name) => { goodToken(sub, name); return call('auth.line', { id_token: 'p-' + sub }).data.session; };
+  const setU = (ph, o) => sandbox.dbUpdate_('Users', user(ph).user_id, o, 't');
+  const V = vm.runInContext('CONSENT_VERSION', sandbox), AV = vm.runInContext('ASP_CONSENT_VERSION', sandbox);
+  const consent = s => assert.ok(call('me.consent', { accept: true, version: V }, s).ok);
+  const A = '0890000001', B = '0890000002', C = '0890000003', PIN = '258036';
+  // ไม่ตั้งรายชื่อ = ปิดทุกเบอร์ · ในรายชื่อเท่านั้นที่ใช้ได้
+  for (const a of ['auth.phoneLogin', 'auth.phoneSignup', 'auth.phoneReset']) assert.strictEqual(code(call(a, { phone: A, pin: PIN, name: 'ทดสอบ', code: '1' })), 'PHONE_NOT_OPEN');
+  props.PHONE_TESTERS = '089-000-0001, 0890000002,0890000003 , 0890000004,0890000005,0890000006';
+  assert.strictEqual(code(call('auth.phoneSignup', { phone: '0891111111', pin: PIN, name: 'ทดสอบ' })), 'PHONE_NOT_OPEN');
+  // กติกา PIN
+  for (const p of ['111111', '123456', '987654', '567890', '000001']) assert.strictEqual(code(call('auth.phoneSignup', { phone: A, pin: p, name: 'ทดสอบ' })), 'PIN_WEAK', p);
+  for (const p of ['12345', '1234567', 'abcdef', 258036, null, { a: 1 }]) assert.strictEqual(code(call('auth.phoneSignup', { phone: A, pin: p, name: 'ทดสอบ' })), 'BAD_REQUEST');
+  assert.strictEqual(code(call('auth.phoneSignup', { phone: A, pin: PIN, name: ' ' })), 'BAD_REQUEST');
+  assert.strictEqual(user(A), undefined);
+  // สมัคร · เบอร์ครบ 10 หลัก · ชื่อที่ขึ้นต้นด้วย = ไม่เป็นสูตร · PIN ไม่อยู่ในชีตหรือ AuditLog
+  const sA = call('auth.phoneSignup', { phone: '089 000 0001', pin: PIN, name: '=IMPORTXML("x")' }).data.session;
+  assert.strictEqual(user(A).name, '=IMPORTXML("x")'); assert.match(user(A).pin_hash, /^k_[0-9a-f]{64}$/);
+  assert.ok(!JSON.stringify(store.sheets).includes(PIN)); assert.ok(!JSON.stringify(store.sheets.AuditLog.rows).includes(user(A).pin_hash));
+  store.sheets.Users.rows.find(r => r[0] === user(A).user_id)[H('Users').indexOf('phone')] = 890000001; // ชีตตัดเลข 0
+  assert.strictEqual(code(call('auth.phoneSignup', { phone: A, pin: PIN, name: 'ซ้ำ' })), 'PHONE_TAKEN');
+  assert.strictEqual(code(call('auth.phoneLogin', { phone: A, pin: PIN })), 'ok');
+  consent(sA); let me = call('me.get', {}, sA).data;
+  assert.strictEqual(me.method, 'phone'); assert.deepStrictEqual({ ...me.phone }, { number: A, verified: false }); assert.strictEqual(sandbox.dbAll_('Farmers').find(f => f.user_id === user(A).user_id).phone, A);
+  assert.ok(!/k_[0-9a-f]{20}|"u_/.test(JSON.stringify(me)));
+  // ผิด 5 → 15 นาที · ระหว่างล็อก PIN ถูกก็ไม่รับและไม่นับ · ครบ 10 → 24 ชั่วโมง
+  const wrong = () => code(call('auth.phoneLogin', { phone: A, pin: '864209' })), mins = () => Math.round((Date.parse(user(A).pin_locked_until) - Date.now()) / 60000);
+  assert.deepStrictEqual([1, 2, 3, 4, 5].map(wrong), ['PIN_WRONG', 'PIN_WRONG', 'PIN_WRONG', 'PIN_WRONG', 'PIN_LOCKED']); assert.strictEqual(mins(), 15);
+  assert.strictEqual(code(call('auth.phoneLogin', { phone: A, pin: PIN })), 'PIN_LOCKED'); assert.strictEqual(user(A).pin_fails, 5);
+  setU(A, { pin_locked_until: '2020-01-01T00:00:00.000Z' });
+  assert.deepStrictEqual([6, 7, 8, 9, 10].map(wrong), ['PIN_WRONG', 'PIN_WRONG', 'PIN_WRONG', 'PIN_WRONG', 'PIN_LOCKED']); assert.strictEqual(mins(), 1440);
+  setU(A, { pin_locked_until: '2020-01-01T00:00:00.000Z' });
+  assert.strictEqual(wrong(), 'PIN_WRONG'); assert.strictEqual(code(call('auth.phoneLogin', { phone: A, pin: PIN })), 'ok'); assert.strictEqual(user(A).pin_fails, 0);
+  assert.strictEqual(code(call('auth.phoneLogin', { phone: B, pin: PIN })), 'PIN_WRONG');
+  // เจ้าหน้าที่: ค้นเบอร์ ออกรหัส ปลดเบอร์ · อำเภออื่นไม่ได้ · เข้าด้วยเบอร์ใช้เมนูไม่ได้
+  const mkStaff = (sub, level, districts) => { const s = line(sub, sub); sandbox.dbInsert_('Staff', { email: sub, name: sub, level, districts, active: 'ใช่', user_id: sandbox.dbAll_('Users').find(u => u.line_user_id === sub).user_id }, 't'); return s; };
+  const prov = mkStaff('Upv', 'จังหวัด', 'ทุกอำเภอ'), dist = mkStaff('Udt', 'อำเภอ', 'คลองขลุง');
+  const fa = () => sandbox.dbAll_('Farmers').find(f => f.user_id === user(A).user_id);
+  sandbox.dbUpdate_('Farmers', fa().farmer_id, { district: 'ลานกระบือ' }, 't');
+  for (const a of ['phones.list', 'phones.verify', 'phones.resetCode']) { assert.strictEqual(code(call(a, { phone: A }, dist)), 'FORBIDDEN', a); assert.strictEqual(code(call(a, { phone: A }, sA)), 'STAFF_METHOD'); }
+  assert.strictEqual(code(call('phones.release', { phone: A }, dist)), 'FORBIDDEN');
+  assert.ok(!call('phones.list', {}, dist).data.items.some(x => x.phone === A)); assert.ok(call('phones.list', {}, prov).data.items.some(x => x.phone === A && !x.verified));
+  assert.ok(!/k_[0-9a-f]{20}|"u_/.test(JSON.stringify(call('phones.list', {}, prov))));
+  // ลืม PIN: รหัสใช้ได้ครั้งเดียว ปลดล็อก และตัดทุกเครื่องที่เข้าด้วยเบอร์
+  setU(A, { pin_locked_until: new Date(Date.now() + 9e5).toISOString() });
+  const rc = call('phones.resetCode', { phone: A }, prov).data.code; assert.match(rc, /^\d{8}$/); assert.ok(!JSON.stringify(store.sheets).includes(rc));
+  assert.strictEqual(code(call('auth.phoneReset', { phone: A, code: '00000000', pin: '736251' })), 'CODE_INVALID');
+  const sA2 = call('auth.phoneReset', { phone: A, code: rc.slice(0, 4) + ' ' + rc.slice(4), pin: '736251' }).data.session;
+  assert.strictEqual(code(call('me.get', {}, sA)), 'AUTH_INVALID'); assert.ok(call('me.get', {}, sA2).ok);
+  assert.strictEqual(code(call('auth.phoneReset', { phone: A, code: rc, pin: '736251' })), 'CODE_INVALID');
+  const rc2 = call('phones.resetCode', { phone: A }, prov).data.code; setU(A, { reset_expires: '2020-01-01T00:00:00.000Z' });
+  for (let i = 0; i < 5; i++) assert.strictEqual(code(call('auth.phoneReset', { phone: A, code: rc2, pin: '736251' })), 'CODE_INVALID');
+  assert.strictEqual(code(call('auth.phoneReset', { phone: A, code: rc2, pin: '736251' })), 'TOO_MANY');
+  // เปลี่ยน PIN: ต้องใส่ PIN เดิมเมื่อเข้าด้วยเบอร์
+  assert.strictEqual(code(call('me.pinChange', { pin: '482915' }, sA2)), 'BAD_REQUEST'); assert.strictEqual(code(call('me.pinChange', { old_pin: '111222', pin: '482915' }, sA2)), 'PIN_WRONG');
+  assert.strictEqual(call('me.pinChange', { old_pin: '736251', pin: '482915' }, sA2).data.relogin, true); assert.strictEqual(code(call('me.get', {}, sA2)), 'AUTH_INVALID');
+  // ผูกเบอร์กับบัญชี LINE · ต้องเหลือ 1 ทาง · เลิกผูกแล้วบัตรของทางนั้นตาย
+  const sL = line('Ulk1', 'ลุงไลน์'); consent(sL);
+  assert.strictEqual(code(call('me.unlink', { method: 'line' }, sL)), 'LAST_LOGIN');
+  assert.strictEqual(code(call('me.phoneSet', { phone: B, pin: '123456' }, sL)), 'PIN_WEAK'); assert.strictEqual(code(call('me.phoneSet', { phone: B, pin: PIN }, sL)), 'ok');
+  const sB = call('auth.phoneLogin', { phone: B, pin: PIN }).data.session, fid = call('me.get', {}, sL).data.farmer.farmer_id;
+  assert.strictEqual(call('me.get', {}, sB).data.farmer.farmer_id, fid, 'เข้าทางไหนก็บัญชีเดียวกัน'); assert.strictEqual(user(B).line_user_id, 'Ulk1');
+  assert.strictEqual(call('me.pinChange', { pin: '482915' }, sL).data.relogin, false); assert.strictEqual(code(call('me.get', {}, sB)), 'AUTH_INVALID'); // ลืม PIN แต่มี LINE
+  // เลิกผูก LINE จากทางเบอร์ แล้วผูกกลับ
+  const sB2 = call('auth.phoneLogin', { phone: B, pin: '482915' }).data.session;
+  assert.strictEqual(call('me.unlink', { method: 'line' }, sB2).data.relogin, false); assert.strictEqual(code(call('me.get', {}, sL)), 'AUTH_INVALID');
+  assert.strictEqual(sandbox.dbAll_('Farmers').find(f => f.farmer_id === fid).line_user_id, '');
+  goodToken('Ulk1', 'ลุงไลน์'); assert.ok(call('me.lineLink', { id_token: 'k1' }, sB2).ok); assert.strictEqual(sandbox.dbAll_('Farmers').find(f => f.farmer_id === fid).line_user_id, 'Ulk1');
+  assert.strictEqual(call('me.get', {}, line('Ulk1', 'x')).data.farmer.farmer_id, fid);
+  // เบอร์ของบัญชีอื่น: ว่าง = ย้ายได้เมื่อ PIN ถูก · มีแปลง = ปฏิเสธ ไม่มีอะไรเปลี่ยน
+  const sC = call('auth.phoneSignup', { phone: C, pin: PIN, name: 'ว่าง' }).data.session, oldC = user(C).user_id, sM = line('Umv1', 'ย้าย'); consent(sM);
+  assert.strictEqual(code(call('me.phoneSet', { phone: C, pin: PIN }, sM)), 'PHONE_TAKEN'); assert.strictEqual(code(call('me.phoneSet', { phone: C, pin: '482915', move: true }, sM)), 'PIN_WRONG'); assert.strictEqual(user(C).user_id, oldC);
+  assert.ok(call('me.phoneSet', { phone: C, pin: PIN, move: true }, sM).ok); assert.notStrictEqual(user(C).user_id, oldC); assert.strictEqual(sandbox.dbAll_('Users').filter(u => u.phone === C).length, 1);
+  assert.strictEqual(code(call('me.get', {}, sC)), 'AUTH_INVALID'); assert.strictEqual(code(call('auth.phoneLogin', { phone: C, pin: PIN })), 'ok');
+  sandbox.dbInsert_('Plots', { plot_id: 'pl_ph', farmer_id: fa().farmer_id, district: 'ลานกระบือ' }, 't');
+  const sN = line('Umv2', 'ย้าย2'), before = JSON.stringify(user(A)); assert.strictEqual(code(call('me.phoneSet', { phone: A, pin: '482915', move: true }, sN)), 'HAS_DATA'); assert.strictEqual(JSON.stringify(user(A)), before);
+  const sA3 = call('auth.phoneLogin', { phone: A, pin: '482915' }).data.session; goodToken('Umv1', 'x'); assert.strictEqual(code(call('me.lineLink', { id_token: 'k2' }, sA3)), 'ok', 'LINE ของบัญชีว่างย้ายมาได้');
+  assert.ok(call('me.unlink', { method: 'line' }, sA3).ok); goodToken('Ulk1', 'x'); sandbox.dbInsert_('Plots', { plot_id: 'pl_ph2', farmer_id: fid }, 't'); assert.strictEqual(code(call('me.lineLink', { id_token: 'k3' }, sA3)), 'HAS_DATA');
+  // เจ้าหน้าที่ผูกเบอร์ได้ แต่เข้าด้วยเบอร์แล้วไม่ได้สิทธิ์ และเลิกผูก LINE ไม่ได้
+  assert.ok(call('me.phoneSet', { phone: '0890000004', pin: PIN }, prov).ok); const sSt = call('auth.phoneLogin', { phone: '0890000004', pin: PIN }).data.session;
+  me = call('me.get', {}, sSt).data; assert.strictEqual(me.staff, null); assert.strictEqual(me.staff_blocked, true); assert.strictEqual(code(call('providers.list', {}, sSt)), 'STAFF_METHOD'); assert.strictEqual(code(call('staff.bind', { code: 'ABCD2345' }, sSt)), 'STAFF_METHOD');
+  assert.strictEqual(code(call('me.unlink', { method: 'line' }, prov)), 'BAD_STATE');
+  // เพดานคำขอ 3 → 10 หลังยืนยัน · ยืนยันอัตโนมัติเมื่องานเสร็จ
+  const lim = s => sandbox.pendingLimit_({ userId: user(s).user_id }); assert.strictEqual(lim(A), 3); assert.strictEqual(lim(B), 10, 'ผูก LINE แล้วใช้เพดานปกติ');
+  assert.ok(call('phones.verify', { phone: A }, prov).ok); assert.strictEqual(lim(A), 10); assert.strictEqual(user(A).phone_verified_by, 'Upv'); setU(A, { phone_verified_at: '', phone_verified_by: '' });
+  // ASP นำเข้าจากไฟล์: เบอร์ตรงกันไม่ได้สิทธิ์ ต้องใช้รหัส · รหัสใช้ครั้งเดียว
+  const D = '0890000005'; sandbox.dbInsert_('Providers', { provider_id: 'p_ph', name: 'ร้านไถ', phone: D, districts: 'คลองขลุง', status: 'ใช้งาน' }, 't');
+  const sD = call('auth.phoneSignup', { phone: D, pin: PIN, name: 'ช่างไถ' }).data.session; consent(sD); assert.strictEqual(call('me.get', {}, sD).data.provider, null);
+  const bc = call('providers.bindCode', { provider_id: 'p_ph' }, dist).data.code; assert.match(bc, /^\d{8}$/);
+  assert.strictEqual(code(call('provider.bind', { code: bc }, sD)), 'CONSENT_REQUIRED'); assert.strictEqual(code(call('provider.bind', { code: '11111111', accept: true, version: AV }, sD)), 'CODE_INVALID');
+  assert.ok(call('provider.bind', { code: bc, accept: true, version: AV }, sD).ok); assert.strictEqual(call('me.get', {}, sD).data.provider.provider_id, 'p_ph'); assert.ok(user(D).phone_verified_at);
+  assert.strictEqual(code(call('provider.bind', { code: bc, accept: true, version: AV }, sA3)), 'CODE_INVALID'); assert.strictEqual(code(call('providers.bindCode', { provider_id: 'p_ph' }, dist)), 'BAD_STATE');
+  const addJob = (id, o) => sandbox.dbInsert_('Jobs', Object.assign({ job_id: id, farmer_id: fa().farmer_id, provider_id: 'p_ph', status: 'กำลังทำ', channel: 'ระบบ', booked_by: 'เอง', agreed_total: 100 }, o), 't');
+  addJob('j_ph1', { status: 'รอตอบ' }); let j = call('jobs.aspGet', { job_id: 'j_ph1' }, sD).data; assert.strictEqual((j.job || j).contact_unverified, true); assert.ok(!JSON.stringify(j).includes(A), 'ยังไม่เห็นเบอร์ก่อนยืนยันจ้าง');
+  addJob('j_ph2', {}); assert.ok(call('jobs.finish', { job_id: 'j_ph2' }, sD).ok); assert.strictEqual(user(A).phone_verified_by, 'งานเสร็จครั้งแรก');
+  // ปลดเบอร์: บัญชีเดิมเข้าไม่ได้ ข้อมูลไม่ตกถึงคนสมัครใหม่
+  const oldA = user(A).user_id; assert.ok(call('phones.release', { phone: A }, prov).ok); assert.strictEqual(user(A), undefined); assert.strictEqual(code(call('me.get', {}, sA3)), 'AUTH_INVALID');
+  assert.strictEqual(sandbox.dbAll_('Farmers').find(f => f.user_id === oldA).phone, '');
+  const sNew = call('auth.phoneSignup', { phone: A, pin: '482915', name: 'เจ้าของจริง' }).data.session; assert.strictEqual(call('me.get', {}, sNew).data.farmer, null);
+  assert.ok(store.sheets.AuditLog.rows.some(r => r[4] === 'release_phone')); assert.ok(![A, B, C, D].some(p => JSON.stringify(store.sheets.AuditLog.rows).includes(p)), 'AuditLog ไม่มีเบอร์');
+  // ไม่ยอมรับความยินยอม = ลบบัญชีที่เพิ่งสมัคร · ยังไม่รัน setupSystem = บอกว่ายังไม่พร้อม
+  assert.ok(call('me.consent', { accept: false }, sNew).ok); assert.strictEqual(user(A), undefined);
+  delete props.PIN_KEY; assert.strictEqual(code(call('auth.phoneSignup', { phone: A, pin: PIN, name: 'ทดสอบ' })), 'AUTH_NOT_READY'); props.PIN_KEY = 'test-key';
+  // setupSystem: กุญแจ PIN สร้างครั้งเดียว ไม่เขียนทับ และบันทึกผลไม่มีกุญแจหรือเบอร์
+  vm.runInContext(fs.readFileSync(path.join(dir, 'Setup.gs'), 'utf8'), sandbox);
+  const fp = { PHONE_TESTERS: '0890000001, x ,0890000002' }, fake = { getProperty: k => fp[k] || null, setProperty: (k, v) => { fp[k] = v; } }, lg = [];
+  sandbox.ensurePhoneSetup_(fake, lg); const key1 = fp.PIN_KEY; assert.match(key1, /^[0-9a-f]{64}$/); sandbox.ensurePhoneSetup_(fake, lg); assert.strictEqual(fp.PIN_KEY, key1);
+  assert.ok(lg.join().includes('2 เบอร์')); assert.ok(!lg.join().includes(key1) && !lg.join().includes('0890000001'));
+  // วันที่ที่ชีตแปลงชนิดอ่านกลับเป็นข้อความเดิม
+  assert.strictEqual(sandbox.readCell_('wanted_date', new Date('2026-12-24T00:00:00+07:00')), '2026-12-24'); assert.strictEqual(sandbox.readCell_('plant_month', new Date('2026-10-01T00:00:00+07:00')), '2026-10');
 }
 
 console.log('ผ่านทั้งหมด: โครงสร้าง 14 แผ่นงาน, บัญชีกลาง, บัตรผ่าน, ย้ายบัญชี, API, สิทธิ์, AuditLog, ตรวจ LINE token, ความยินยอม PDPA, ผูกบัญชีเจ้าหน้าที่, นำเข้า ASP, สมัครเอง, ค้นหา, ความเป็นส่วนตัวของเบอร์');
