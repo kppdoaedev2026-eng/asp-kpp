@@ -20,7 +20,7 @@ window.ASP_INBOX = (function () {
     box.innerHTML = '<p role="status">กำลังโหลด…</p>';
     ctx.call("jobs.incoming", {}).then(function (d) {
       var jobs = d.jobs, wait = jobs.filter(function (j) { return j.status === "รอตอบ" && j.crop_confirmed_at; }).length;
-      var h = '<section class="card"><h2>งานเข้า</h2><p>' + (wait ? "มี <b>" + wait + " คำขอ</b> รอคุณตอบ" : "ตอนนี้ไม่มีคำขอใหม่ที่รอตอบ") + '</p><div class="actions"><a class="asp-btn asp-btn-quiet asp-block btn-tap" href="#calc">คำนวณค่าจ้าง</a><a class="asp-btn asp-btn-quiet asp-block btn-tap" href="#joblog">+ บันทึกงานที่ตกลงทางโทรศัพท์</a></div></section>';
+      var h = '<section class="card"><p>' + (wait ? "มี <b>" + wait + " คำขอ</b> รอคุณตอบ" : "ตอนนี้ไม่มีคำขอใหม่ที่รอตอบ") + '</p><div class="actions"><a class="asp-btn asp-btn-quiet asp-block btn-tap" href="#calc">คำนวณค่าจ้าง</a><a class="asp-btn asp-btn-quiet asp-block btn-tap" href="#joblog">+ บันทึกงานที่ตกลงทางโทรศัพท์</a></div></section>';
       var PAY_DAYS = 3, unpaid = jobs.filter(function (j) { return j.status === "เสร็จ" && j.pay_status !== "จ่ายแล้ว" && j.done_at && Date.now() - Date.parse(j.done_at) > PAY_DAYS * 86400000; });
       if (unpaid.length) h += '<section class="card"><h2>งานเสร็จแล้วแต่ยังไม่ได้บันทึกรับเงิน</h2><p class="meta">เสร็จมาเกิน ' + PAY_DAYS + ' วัน ถ้าได้รับเงินแล้ว กดบันทึกไว้ ระบบจะได้สรุปรายได้ของคุณถูกต้อง</p>' + unpaid.map(function (j) {
         return '<p><b>' + esc(j.service_name) + " " + esc(j.area_rai) + ' ไร่</b> · เสร็จ ' + esc(dayTh(j.done_at)) + (j.agreed_total != null ? " · " + baht(j.agreed_total) + " บาท" : "") + '</p><button type="button" class="asp-btn asp-btn-quiet asp-block btn-tap" data-paid="' + esc(j.job_id) + '">รับเงินแล้ว (บันทึก)</button>';

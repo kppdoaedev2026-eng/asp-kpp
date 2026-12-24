@@ -5,7 +5,7 @@ body{margin:0;font-family:var(--font-body);font-size:17px;line-height:26px;color
 .asp-h{font-family:var(--font-display);font-weight:600;margin:0}
 
 /* Button */
-.asp-btn{font:700 18px/24px var(--font-body);min-height:52px;padding:0 var(--space-4);border-radius:var(--radius-md);border:2px solid transparent;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.asp-btn{font:700 18px/24px var(--font-body);min-height:52px;padding:var(--space-1) var(--space-4);text-align:center;border-radius:var(--radius-md);border:2px solid transparent;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}
 .asp-btn svg{width:22px;height:22px;flex:none}
 .asp-btn-primary{background:var(--leaf-700);color:var(--on-leaf)}
 .asp-btn-call{background:var(--leaf-100);color:var(--leaf-800)}
@@ -58,7 +58,8 @@ body{margin:0;font-family:var(--font-body);font-size:17px;line-height:26px;color
 .asp-receipt .sub{font-size:16px;opacity:.85}
 .asp-receipt hr{border:0;border-top:1px dashed rgba(255,255,255,.45);margin:var(--space-2) 0}
 .asp-receipt .total{display:flex;justify-content:space-between;align-items:flex-end}
-.asp-receipt .total b{font:600 34px/40px var(--font-display);color:var(--gold-500)}
+.asp-receipt .total{gap:var(--space-2)}
+.asp-receipt .total b{white-space:nowrap;font:600 34px/40px var(--font-display);color:var(--gold-500)}
 .asp-receipt .note{font-size:16px;line-height:24px;margin:var(--space-2) 0 0;opacity:.9}
 
 /* Choice pill */

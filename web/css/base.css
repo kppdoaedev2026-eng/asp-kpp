@@ -4,6 +4,7 @@ html{-webkit-text-size-adjust:100%}
 body{min-height:100vh;min-height:100dvh}
 /* โหมดตัวใหญ่: ขยายทั้งหน้า 1.18 เท่า (ตัวอักษรใน token เป็น px จึงใช้ zoom) */
 html.big body{zoom:1.18}
+html.big body,html.big .app{min-height:calc(100vh / 1.18);min-height:calc(100dvh / 1.18)}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 a{color:var(--leaf-700)}
 a:hover{color:var(--leaf-800)}
@@ -11,7 +12,7 @@ a:hover{color:var(--leaf-800)}
 .app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 .app-shell{flex:1;min-width:0;display:flex;flex-direction:column}
 .app-header{position:relative;padding:var(--space-4) var(--space-4) 0}
-.head-in{position:relative;display:flex;flex-direction:column;gap:var(--space-2);max-width:720px;width:100%;margin:0 auto}
+.head-in{position:relative;display:flex;flex-direction:column;gap:var(--space-2);max-width:calc(720px - 2 * var(--space-4));width:100%;margin:0 auto}
 .head-top{display:flex;justify-content:space-between;align-items:center;gap:var(--space-2);min-height:48px}
 .head-top:empty{display:none}
 .app-name{font-family:var(--font-display);font-weight:600;font-size:20px;line-height:28px}
@@ -36,9 +37,9 @@ a:hover{color:var(--leaf-800)}
 .list-tools .field{min-height:48px;padding-top:0;padding-bottom:0}
 
 /* หน้าเข้าสู่ระบบ: ภาพเต็มจอ แผ่นขาวอยู่ล่าง */
-[data-view="login"] .app-header{overflow:hidden;flex:1;min-height:400px;padding-bottom:var(--space-8)}
+[data-view="login"] .app-header{overflow:hidden;flex:1;min-height:340px;padding-bottom:var(--space-8)}
 [data-view="login"] .page-title{font-size:36px;line-height:46px;max-width:7em;margin-top:var(--space-2)}
-.login-sub{margin:0;font-size:18px;line-height:28px;max-width:17em;text-wrap:balance}
+.login-sub{margin:0;font-size:18px;line-height:28px;white-space:pre-line}
 [data-view="login"] .page{flex:none;position:relative;margin-top:-24px;max-width:none;background:var(--surface);border-radius:var(--radius-xl) var(--radius-xl) 0 0;padding:var(--space-6) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom))}
 .sheet-in{display:grid;gap:var(--space-3);max-width:420px;width:100%;margin:0 auto}
 .sheet-in h2{margin:0;font:600 24px/32px var(--font-display)}
@@ -55,9 +56,12 @@ a:hover{color:var(--leaf-800)}
 [aria-checked="true"] .switch{background:var(--leaf-700)}
 [aria-checked="true"] .switch::after{transform:translateX(24px)}
 .page{flex:1;padding:var(--space-4) var(--space-4) var(--space-8);display:flex;flex-direction:column;gap:var(--space-4);max-width:720px;width:100%;margin:0 auto}
+.page-view{display:contents}
 .card{background:var(--surface);box-shadow:var(--shadow-card);border-radius:var(--radius-lg);padding:var(--space-4)}
 .card h2{margin:0 0 var(--space-2);font-family:var(--font-display);font-weight:600;font-size:20px;line-height:28px}
 .card p{margin:0;color:var(--ink-muted)}
+.card > h3{margin:0 0 var(--space-2);font-family:var(--font-display);font-size:19px;line-height:28px;font-weight:600}
+.card > p + .asp-btn,.card > p + .actions,.card > p + .notice,.card > p + .field-label,.card > .asp-btn + .asp-btn,.card > .actions + .asp-btn,.card > .job-steps + .notice,.card > .asp-btn ~ .actions,.card > .asp-receipt + .actions,.card > .asp-receipt + .asp-btn{margin-top:var(--space-3)}
 .btn-tap{transition:transform var(--dur-press) var(--ease)}
 .btn-tap:active{transform:scale(.97)}
 .app .asp-nav{width:100%;position:sticky;bottom:0;padding-bottom:env(safe-area-inset-bottom);z-index:5;padding-left:var(--space-1);padding-right:var(--space-1)}
@@ -68,6 +72,11 @@ a:hover{color:var(--leaf-800)}
 .offline-note[hidden]{display:none}
 
 @media (max-width:899px){.asp-nav .near{color:var(--leaf-800)}.asp-nav .near .nav-pill{background:var(--leaf-100)}}
+
+.app .asp-nav a{white-space:nowrap}
+html.big .app .asp-nav a{font-size:15px} /* ขยาย 1.18 เท่าแล้ว = 17.7 px ให้พอดี 5 เมนูบนจอ 360 */
+
+@media (min-width:900px){html.big .app .asp-nav{height:calc(100vh / 1.18)}}
 
 /* คอมพิวเตอร์: เมนูย้ายไปอยู่ด้านซ้าย */
 @media (min-width:900px){
@@ -117,6 +126,7 @@ input:focus-visible+.file-pick,.file-pick:focus-within,#file:focus-visible~*{out
 /* ขั้น 1.3: ค้นหา รายการ โปรไฟล์ ฟอร์ม ASP */
 .cats{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-2) 6px}
 .cats .asp-cat{width:auto;min-width:0;border:0;background:none;padding:var(--space-1) 0;border-radius:var(--radius-lg)}
+.cats .asp-cat .w{white-space:nowrap}
 .cats .asp-cat i{width:62px;height:62px;border-radius:20px;background:var(--c);color:var(--surface)}
 .cats .asp-cat svg{width:32px;height:32px}
 .cats .asp-cat[aria-pressed="true"]{background:var(--leaf-100);color:var(--leaf-800)}
@@ -210,7 +220,8 @@ select.field{min-height:48px}
 .tbl-wrap{overflow-x:auto}.tbl{border-collapse:collapse;width:100%;font-size:1rem}.tbl th,.tbl td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 
 /* หน้าแรก: การ์ด ASP แบบใหม่ */
-.asp-card h3 a{color:inherit;text-decoration:none;display:block}
-.asp-card h3 a:hover{text-decoration:underline}
+summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:pointer}
 .asp-card .see{display:inline-flex;align-items:center;min-height:48px;padding:0 var(--space-4);font-weight:600}
 .asp-card .asp-chip{margin-top:var(--space-1)}
+
+#imp-msg + .actions{margin-top:var(--space-3)}

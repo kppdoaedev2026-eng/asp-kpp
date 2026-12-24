@@ -129,7 +129,7 @@
 
 แบบเต็ม: `docs/superpowers/specs/2026-12-24-account-and-inapp-notifications-design.md` · ทำก่อนการทดลอง 2 อำเภอและก่อนระยะที่ 3
 
-### 4.1 บัญชีกลาง + หน้าตาใหม่ "ทุ่งเช้า" ⬜ (แผน: `docs/superpowers/plans/2026-12-24-step-4-1-central-account-and-ui.md`)
+### 4.1 บัญชีกลาง + หน้าตาใหม่ "ทุ่งเช้า" 🟡 โค้ดเสร็จและทดสอบในเครื่องแล้ว รอเจ้าของรัน `migrateAccounts` ก่อนเปิดใช้ (แผน: `docs/superpowers/plans/2026-12-24-step-4-1-central-account-and-ui.md`)
 ### 4.2 เบอร์โทร + PIN ⬜
 ### 4.3 เข้าด้วย Gmail ⬜
 ### 4.4 กล่องแจ้งเตือนในเว็บแอป ⬜
