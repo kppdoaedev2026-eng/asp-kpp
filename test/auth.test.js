@@ -78,5 +78,9 @@ const code = (p) => p.then(() => null, e => e.code || e.message);
   t = boot({ stored: 's_ph', search: '?error=access_denied&state=b', sessionMem: { ...lk } }); assert.strictEqual((await t.A.start()).loggedIn, true); assert.strictEqual(t.log.requests.length, 0); assert.match(t.A.note(), /ยังไม่ได้ผูก/);
   t = boot({ stored: 's_ph', search: '?code=a&state=b', lineLoggedIn: true, sessionMem: { ...lk }, reply: () => ({ ok: false, error: { code: 'HAS_DATA', message: 'มีข้อมูล' } }) }); await t.A.start(); assert.strictEqual(t.A.session(), 's_ph'); assert.strictEqual(t.A.note(), 'มีข้อมูล');
   t = boot({ stored: 's_ph', search: '?code=a&state=b', lineLoggedIn: true }); await t.A.start(); assert.ok(!t.log.requests.some(r => r.action === 'me.lineLink'));
+  // ลิงก์ทดสอบ #phone: จำเครื่องนี้ตั้งแต่เปิด แม้ล็อกอินด้วย LINE อยู่แล้วและยังไม่เปิดหน้าบัญชี · เครื่องอื่นไม่เห็น
+  const flagOf = (hash, later) => { const m = {}, on = {}, loc = { hash }, w = { location: loc, localStorage: { getItem: k => m[k] || null, setItem: (k, v) => { m[k] = v; } }, addEventListener: (n, f) => { on[n] = f; } }; w.window = w; vm.createContext(w);
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'phone.js'), 'utf8'), w); if (later) { loc.hash = later; if (on.hashchange) on.hashchange(); } loc.hash = '#account'; return w.ASP_PHONE.visible(); };
+  assert.strictEqual(flagOf('#phone'), true); assert.strictEqual(flagOf('#home', '#phone'), true); assert.strictEqual(flagOf('#home'), false);
   console.log('ผ่านทั้งหมด: เข้าสู่ระบบฝั่งหน้าเว็บ');
 })().catch(e => { console.error(e); process.exit(1); });

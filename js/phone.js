@@ -12,6 +12,9 @@ window.ASP_PHONE = (function () {
     try { return localStorage.getItem(FLAG) === "1"; } catch (e) { return false; }
   }
 
+  // จำเครื่องทดสอบทันทีที่เปิดลิงก์ ก่อนผู้ใช้ไปหน้าอื่น
+  visible(); window.addEventListener("hashchange", visible);
+
   function phoneField(auto) { return '<div><label class="field-label" for="ph-no">เบอร์โทรมือถือ 10 หลัก</label><input id="ph-no" class="field" type="tel" inputmode="numeric" autocomplete="' + auto + '" maxlength="14" placeholder="08x xxx xxxx"></div>'; }
   function pinField(id, label, isNew, hint) {
     return '<div><label class="field-label" for="' + id + '">' + label + '</label><input id="' + id + '" class="field pin-in" type="password" inputmode="numeric" maxlength="6" autocomplete="' + (isNew ? "new-password" : "current-password") + '"' + (hint ? ' aria-describedby="' + id + '-h"' : "") + ">" + (hint ? '<p class="meta" id="' + id + '-h">' + hint + "</p>" : "") + "</div>";
