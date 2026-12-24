@@ -4,7 +4,7 @@
 window.ASP_AUTH = (function () {
   "use strict";
   var SDK = "https://static.line-scdn.net/liff/edge/2/sdk.js";
-  var KEY = "asp-session", K_BACK = "asp-back", K_OUT = "asp-logged-out";
+  var KEY = "asp-session", K_BACK = "asp-back", K_OUT = "asp-logged-out", K_LINK = "asp-link-line", K_NOTE = "asp-note";
   var inited = null, mem = {}, expiredCb = null;
 
   // เก็บในเครื่อง ถ้าเบราว์เซอร์ไม่ให้เก็บ (โหมดส่วนตัว) ใช้หน่วยความจำจนปิดหน้า
@@ -48,10 +48,32 @@ window.ASP_AUTH = (function () {
 
   function dropLine() { if (window.liff && !window.liff.isInClient() && window.liff.isLoggedIn()) window.liff.logout(); }
 
+  function keep(d) { set("localStorage", KEY, d.session); del("sessionStorage", K_OUT); return { loggedIn: true }; }
+  // เข้า สมัคร หรือตั้ง PIN ใหม่ด้วยเบอร์โทร (auth.phoneLogin / auth.phoneSignup / auth.phoneReset)
+  function phone(action, payload) { return window.ASP_API.call(action, payload).then(keep); }
+
+  // ผูก LINE เข้ากับบัญชีที่ใช้อยู่ (ไม่ใช่การเข้าสู่ระบบใหม่) ไปหน้า LINE แล้วกลับมาที่ start()
+  function sendLink(t) { return window.ASP_API.call("me.lineLink", { id_token: t }).then(function () { dropLine(); set("sessionStorage", K_NOTE, "ผูก LINE แล้ว ครั้งหน้าเข้าด้วย LINE ได้"); return { linked: true }; }); }
+  function linkLine() {
+    return init().then(function () {
+      var t = window.liff.isInClient() ? freshToken() : null;
+      if (t) return sendLink(t);
+      set("sessionStorage", K_LINK, "1");
+      if (window.liff.isLoggedIn()) window.liff.logout();
+      window.liff.login({ redirectUri: location.origin + location.pathname });
+      return { leaving: true };
+    });
+  }
+  function finishLink(back) {
+    del("sessionStorage", K_LINK);
+    var p = back ? init().then(function () { var t = freshToken(); if (!t) throw new Error("ยังไม่ได้ผูก LINE กดผูก LINE อีกครั้ง"); return sendLink(t); }) : Promise.reject(new Error("ยังไม่ได้ผูก LINE"));
+    return p.catch(function (e) { dropLine(); set("sessionStorage", K_NOTE, (e && e.message) || "ผูก LINE ไม่สำเร็จ ลองอีกครั้ง"); }).then(function () { goTo("#account"); return { loggedIn: !!session() }; });
+  }
+  function note(text) { if (text) return set("sessionStorage", K_NOTE, text); var t = get("sessionStorage", K_NOTE); del("sessionStorage", K_NOTE); return t; }
+
   function exchange(idToken) {
     return window.ASP_API.call("auth.line", { id_token: idToken }).then(function (d) {
-      set("localStorage", KEY, d.session);
-      del("sessionStorage", K_OUT);
+      keep(d);
       dropLine();
       return { loggedIn: true };
     }).catch(function (e) {
@@ -66,6 +88,7 @@ window.ASP_AUTH = (function () {
 
   // เรียกตอนเปิดเว็บ คืน {loggedIn}
   function start() {
+    if (session() && get("sessionStorage", K_LINK)) return finishLink(!!params().get("code") && !!params().get("state"));
     if (session()) { if (params().get("liff.state") != null) goTo(stateHash()); return Promise.resolve({ loggedIn: true }); }
     var q = params(), back = !!q.get("code") && !!q.get("state");
     if (!back && !inLineApp()) {
@@ -107,5 +130,5 @@ window.ASP_AUTH = (function () {
   // api.js แจ้งเมื่อหลังบ้านไม่รับบัตร: ล้างเฉพาะบัตรใบที่ถูกปฏิเสธ
   function rejected(used) { if (used !== session()) return; clear(); if (expiredCb) expiredCb(); }
 
-  return { enabled: enabled, start: start, login: login, logout: logout, session: session, clear: clear, rejected: rejected, onExpired: function (cb) { expiredCb = cb; } };
+  return { phone: phone, linkLine: linkLine, note: note, enabled: enabled, start: start, login: login, logout: logout, session: session, clear: clear, rejected: rejected, onExpired: function (cb) { expiredCb = cb; } };
 })();

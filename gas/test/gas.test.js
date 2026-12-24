@@ -952,6 +952,7 @@ assert.strictEqual(wp.areaText(24960), '15 ไร่ 2 งาน 40 ตร.ว�
   assert.strictEqual(sandbox.dbAll_('Farmers').find(f => f.farmer_id === fid).line_user_id, '');
   goodToken('Ulk1', 'ลุงไลน์'); assert.ok(call('me.lineLink', { id_token: 'k1' }, sB2).ok); assert.strictEqual(sandbox.dbAll_('Farmers').find(f => f.farmer_id === fid).line_user_id, 'Ulk1');
   assert.strictEqual(call('me.get', {}, line('Ulk1', 'x')).data.farmer.farmer_id, fid);
+  lineReply = { code: 400, body: { error: 'expired' } }; assert.strictEqual(code(call('me.lineLink', { id_token: 'expired' }, sB2)), 'LINE_INVALID');
   // เบอร์ของบัญชีอื่น: ว่าง = ย้ายได้เมื่อ PIN ถูก · มีแปลง = ปฏิเสธ ไม่มีอะไรเปลี่ยน
   const sC = call('auth.phoneSignup', { phone: C, pin: PIN, name: 'ว่าง' }).data.session, oldC = user(C).user_id, sM = line('Umv1', 'ย้าย'); consent(sM);
   assert.strictEqual(code(call('me.phoneSet', { phone: C, pin: PIN }, sM)), 'PHONE_TAKEN'); assert.strictEqual(code(call('me.phoneSet', { phone: C, pin: '482915', move: true }, sM)), 'PIN_WRONG'); assert.strictEqual(user(C).user_id, oldC);

@@ -56,7 +56,7 @@ window.ASP_INBOX = (function () {
     function draw(j, fee) {
       var canOffer = (j.status === "รอตอบ" || j.status === "เสนอราคา") && !!j.crop_confirmed_at;
       var needQty = j.unit && j.unit !== "ไร่" && j.unit !== "เหมาแปลง";
-      var h = back("#inbox", "กลับงานเข้า") + '<section class="card"><h2>' + esc(j.service_name) + " " + esc(j.area_rai) + ' ไร่ <span class="chip ' + (CHIP[j.status] || "") + '">' + esc(j.status) + "</span></h2>" +
+      var h = back("#inbox", "กลับงานเข้า") + '<section class="card"><h2>' + esc(j.service_name) + " " + esc(j.area_rai) + ' ไร่ <span class="chip ' + (CHIP[j.status] || "") + '">' + esc(j.status) + "</span></h2>" + (j.contact_unverified ? '<p><span class="chip wait">เบอร์ยังไม่ยืนยัน</span></p><p class="meta">ผู้ว่าจ้างยังไม่ได้ยืนยันเบอร์กับเจ้าหน้าที่ โทรคุยก่อนออกเดินทาง</p>' : "") +
         '<dl class="kv"><dt>พืช</dt><dd>' + esc(j.crop) + (j.crop_age_months != null ? " (อายุ ~" + j.crop_age_months + " เดือน)" : "") + "</dd>" +
         (j.crop_confirmed_at ? "<dt>เกษตรกรยืนยันพืชเมื่อ</dt><dd>" + esc(dayTh(j.crop_confirmed_at)) + "</dd>" : "") +
         "<dt>วันที่ต้องการ</dt><dd>" + esc(dateTh(j.wanted_date)) + "</dd><dt>ที่ตั้งแปลง</dt><dd>" + (j.subdistrict ? "ต." + esc(j.subdistrict) + " อ." + esc(j.district) : "-") + (j.km != null ? " · ~" + j.km + " กม." : "") + "</dd>" +

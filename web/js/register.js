@@ -29,6 +29,7 @@ window.ASP_REGISTER = (function () {
     box.innerHTML =
       '<section class="card"><h2>สมัครเป็นผู้ให้บริการ (ASP)</h2><p>ให้เกษตรกรในกำแพงเพชรหาและเรียกใช้บริการของคุณได้ง่ายขึ้น ฟรี ไม่มีค่าสมัคร ดูแลโดย สนง.เกษตรจังหวัดกำแพงเพชร</p>' + STEPS +
       '<p class="meta">เราไม่เก็บเลขบัตรประชาชน ตรวจตัวตนด้วยเบอร์โทร บัญชี LINE และเจ้าหน้าที่</p></section>' +
+      '<details class="card" id="reg-code"><summary>มีรหัส 8 หลักจากเจ้าหน้าที่แล้ว</summary><p>ใช้เมื่อเจ้าหน้าที่ใส่ข้อมูล ASP ของคุณไว้แล้ว ไม่ต้องกรอกใหม่</p><label class="field-label" for="rc-code">รหัส 8 หลัก</label><input id="rc-code" class="field" type="text" inputmode="numeric" autocomplete="off" maxlength="10"><label class="check"><input type="checkbox" id="rc-accept"> ฉันยอมรับการเก็บและใช้ข้อมูล ASP ตามหัวข้อ "ความยินยอม" ในหน้านี้</label><div id="rc-msg" role="status" aria-live="polite"></div><button type="button" id="rc-go" class="asp-btn asp-btn-quiet asp-block btn-tap">ผูกกับบัญชีนี้</button></details>' +
       '<div id="reg-form"></div>' +
       '<section class="card consent"><h2>ความยินยอม</h2><ul>' +
       "<li>เก็บและใช้ชื่อ เบอร์ ที่ตั้ง บริการ และราคา เพื่อให้เกษตรกรค้นหาและจ้างงาน และให้ สนง.เกษตรส่งเสริม ASP</li>" +
@@ -69,6 +70,13 @@ window.ASP_REGISTER = (function () {
       }).catch(function (e) { btn.disabled = false; editMode(); msg.innerHTML = notice(esc(e.message), "err"); });
     }
     box.querySelector("#reg-review").addEventListener("click", reviewMode);
+    box.querySelector("#rc-go").addEventListener("click", function () {
+      var b = this, m = box.querySelector("#rc-msg"), code = box.querySelector("#rc-code").value.replace(/\D/g, "");
+      if (code.length !== 8) { m.innerHTML = notice("ใส่รหัสให้ครบ 8 หลัก", "err"); return; }
+      if (!box.querySelector("#rc-accept").checked) { m.innerHTML = notice("ติ๊กยอมรับการเก็บและใช้ข้อมูลก่อน", "err"); return; }
+      b.disabled = true; m.innerHTML = notice("กำลังตรวจรหัส…");
+      ctx.call("provider.bind", { code: code, accept: true, version: VERSION }).then(function () { ctx.onDone(); }).catch(function (e) { b.disabled = false; m.innerHTML = notice(esc(e.message), "err"); });
+    });
   }
   return { render: render };
 })();

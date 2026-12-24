@@ -189,7 +189,8 @@ function meUnlink_(ctx, p) {
 
 function meLineLink_(ctx, p) {
   if (!p.id_token || typeof p.id_token !== 'string') throw apiError_('BAD_REQUEST', 'ยังไม่ได้เข้าสู่ระบบ LINE ลองกดผูก LINE อีกครั้ง');
-  var sub = verifyLine_(p.id_token).lineUserId, actor = actorOf_(ctx);
+  var sub, actor = actorOf_(ctx);
+  try { sub = verifyLine_(p.id_token).lineUserId; } catch (e) { throw e.code === 'AUTH_INVALID' ? apiError_('LINE_INVALID', 'LINE หมดเวลา กดผูก LINE อีกครั้ง') : e; } // AUTH_INVALID ทำให้หน้าเว็บทิ้งบัตรผ่านที่ยังดีอยู่
   return withLock_(function () {
     var me = userById_(ctx.userId), other = dbAll_('Users').filter(function (u) { return u.line_user_id === sub; })[0];
     if (me.line_user_id === sub) return { done: true };

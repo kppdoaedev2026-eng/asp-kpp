@@ -7,6 +7,7 @@ window.ASP_STAFF = (function () {
 
   // box = #page · ctx = {me, call(action,payload)→Promise, onBound()}
   function render(box, ctx) {
+    if (ctx.me && ctx.me.method === "phone") { box.innerHTML = '<section class="card"><h2>ต้องเข้าด้วย LINE</h2><p>เมนูเจ้าหน้าที่เห็นข้อมูลหลายคน จึงเข้าด้วยเบอร์โทรไม่ได้ ไปที่หน้า "บัญชี" ออกจากระบบ แล้วเข้าใหม่ด้วย LINE</p></section>'; return; }
     if (!ctx.me || !ctx.me.staff) return renderBind(box, ctx);
     renderStaff(box, ctx);
   }
@@ -51,6 +52,7 @@ window.ASP_STAFF = (function () {
       '<div class="actions"><button type="button" id="rp-go" class="asp-btn asp-btn-primary asp-block btn-tap">ดูรายงาน</button><button type="button" id="rp-csv" class="asp-btn asp-btn-quiet asp-block btn-tap" disabled>ดาวน์โหลดเป็นตาราง (CSV)</button></div><div id="rp-out" role="status" aria-live="polite"></div></section>' +
       '<section class="card"><h2>งานที่กำลังจะมา (พยากรณ์รายตำบล)</h2><div id="fc-out"><p role="status">กำลังโหลด…</p></div></section>' +
       '<section class="card"><h2>เรื่องที่เกษตรกรแจ้งปัญหา</h2><div id="ilist"><p role="status">กำลังโหลด…</p></div></section>' +
+      '<section class="card"><h2>เบอร์โทรและ PIN ของผู้ใช้</h2><div id="ph-staff"></div></section>' +
       '<section class="card"><h2>รายชื่อ ASP ในพื้นที่ของคุณ</h2><div id="plist"><p role="status">กำลังโหลด…</p></div></section>';
     var msg = $(box, "#imp-msg"), go = $(box, "#imp-go"), rep = $(box, "#imp-report");
 
@@ -111,6 +113,13 @@ window.ASP_STAFF = (function () {
           ctx.call("providers.verify", { provider_id: b.getAttribute("data-verify"), show_public: !!(pub && pub.checked) }).then(loadList).catch(function (e) { b.disabled = false; alert(e.message); });
         });
       });
+      Array.prototype.forEach.call(box.querySelectorAll("[data-bind]"), function (b) {
+        b.addEventListener("click", function () {
+          var out = b.closest(".asp-item").querySelector(".bind-out"); b.disabled = true;
+          ctx.call("providers.bindCode", { provider_id: b.getAttribute("data-bind") }).then(function (r) { b.disabled = false; out.innerHTML = window.ASP_PHONE_STAFF.codeHtml(r, 'โทรบอกรหัสนี้กับ ASP ที่เบอร์ในรายชื่อ ให้ ASP เข้าสู่ระบบ ไปที่ "บัญชี" แล้วกด "สมัครเป็น ASP" เพื่อใส่รหัส'); })
+            .catch(function (e) { b.disabled = false; out.innerHTML = notice(esc(e.message), "err"); });
+        });
+      });
       Array.prototype.forEach.call(box.querySelectorAll(".dev-box"), bindDev);
       Array.prototype.forEach.call(box.querySelectorAll("[data-base]"), function (b) {
         b.addEventListener("click", function () {
@@ -123,6 +132,7 @@ window.ASP_STAFF = (function () {
         });
       });
     }
+    window.ASP_PHONE_STAFF.mount($(box, "#ph-staff"), ctx);
     loadList(); loadIssues(); loadForecast(); bindReport(); loadWatch();
     function loadWatch() {
       ctx.call("providers.watch", {}).then(function (r) {
@@ -233,6 +243,7 @@ window.ASP_STAFF = (function () {
         '<div><label>ลองจิจูด</label><input class="field in-lng" inputmode="decimal" placeholder="99.5226" value="' + (hasBase ? esc(p.base_lng) : "") + '"></div></div>' +
         '<div class="base-msg" role="status" aria-live="polite"></div>' + devHtml(p) +
         '<div class="actions"><button type="button" class="asp-btn asp-btn-quiet asp-block btn-tap" data-base="' + esc(p.provider_id) + '">บันทึกพิกัดจุดจอด</button>' +
+        (p.linked ? "" : '<button type="button" class="asp-btn asp-btn-quiet asp-block btn-tap" data-bind="' + esc(p.provider_id) + '">ออกรหัสให้ ASP ผูกบัญชี</button><div class="bind-out" role="status" aria-live="polite"></div>') +
         (ok ? "" : '<label class="check"><input type="checkbox" class="v-public"' + (p.show_public === "ใช่" ? " checked" : "") + '> ASP ยินยอมให้แสดงเบอร์โทรต่อสาธารณะ</label>' + (p.self_registered ? '<p class="meta">ASP สมัครเอง ตรวจชื่อ เบอร์ และบริการก่อนกดยืนยัน</p>' : "") +
         '<button type="button" class="asp-btn asp-btn-primary asp-block btn-tap" data-verify="' + esc(p.provider_id) + '">ยืนยันตัวตน ASP รายนี้</button>') + "</div></article>";
     }).join("");
