@@ -216,6 +216,11 @@
   initBig();
   initOnline();
   window.addEventListener("hashchange", function () { render(false); });
+  // กดย้อนกลับจากหน้า LINE หรือ Google เบราว์เซอร์คืนหน้าเดิมที่ปุ่มยังค้างอยู่ จึงวาดใหม่ให้กดได้
+  window.addEventListener("pageshow", function (e) {
+    if (!e.persisted || !document.querySelector("#login-btn:disabled, #google-btn:disabled, .lk-acts button:disabled")) return;
+    if (gate.state === "login") setGate("login"); else render(false);
+  });
   startGate();
 
   if ("serviceWorker" in navigator) {
