@@ -10,6 +10,13 @@ window.ASP_JOBS = (function () {
   function todayStr(add) { var d = new Date(Date.now() + 7 * 3600 * 1000 + (add || 0) * 86400000); return d.toISOString().slice(0, 10); }
 
   // ---------- งานของฉัน ----------
+  // เส้นทางงาน 4 ขั้น (ข้อความสถานะละเอียดอยู่ในป้ายของการ์ด)
+  function steps(status) {
+    var now = { "รอตอบ": 0, "เสนอราคา": 1, "ยืนยัน": 2, "กำลังทำ": 2, "เสร็จ": 4 }[status];
+    if (now === undefined) return "";
+    return '<ol class="job-steps">' + ["ส่งคำขอ", "ได้ราคา", "ทำงาน", "เสร็จ"].map(function (t, i) { return '<li class="' + (i < now ? "done" : i === now ? "now" : "") + '"' + (i === now ? ' aria-current="step"' : "") + ">" + t + "</li>"; }).join("") + "</ol>";
+  }
+
   function renderList(box, ctx) {
     box.innerHTML = '<p role="status">กำลังโหลด…</p>';
     ctx.call("jobs.mine", {}).then(function (d) {
@@ -19,7 +26,7 @@ window.ASP_JOBS = (function () {
       d.jobs.forEach(function (j) {
         h += '<section class="card" data-job="' + esc(j.job_id) + '"><h3>' + esc(j.service_name) + " · " + esc(j.provider_name) + ' <span class="chip ' + (j.status === "รอตอบ" ? "wait" : "ok") + '">' + esc(j.status) + "</span></h3>" +
           "<p>แปลง " + esc(j.plot_label) + " · " + esc(j.crop) + " · " + esc(j.area_rai) + " ไร่</p><p>วันที่ต้องการ " + esc(dateTh(j.wanted_date)) + "</p>" +
-          "<p>ราคาประมาณ " + (j.estimate_total == null ? 'ตามตกลง' : "<b>" + baht(j.estimate_total) + " บาท</b>") + (j.booked_by === "แทน" ? ' <span class="meta">(จ้างแทนผู้อื่น)</span>' : "") + "</p>";
+          "<p>ราคาประมาณ " + (j.estimate_total == null ? 'ตามตกลง' : "<b>" + baht(j.estimate_total) + " บาท</b>") + (j.booked_by === "แทน" ? ' <span class="meta">(จ้างแทนผู้อื่น)</span>' : "") + "</p>" + steps(j.status);
         if (j.crop_mismatch) h += notice("ASP แจ้งว่าพืชไม่ตรงกับที่แจ้ง กรุณายืนยันพืชของแปลงนี้อีกครั้ง ASP จึงจะเสนอราคาได้", "warn");
         if (j.quote) h += '<div class="asp-receipt"><div class="row"><span>ราคาต่อหน่วยที่ ASP เสนอ</span><span>' + baht(j.quote.unit_price) + "</span></div>" + (j.quote.travel_fee != null ? '<div class="row"><span>ค่าเคลื่อนย้าย</span><span>' + baht(j.quote.travel_fee) + "</span></div>" : "") +
           (Number(j.quote.discount) ? '<div class="row"><span>ส่วนลด</span><span>−' + baht(j.quote.discount) + "</span></div>" : "") + '<hr><div class="total"><span>ASP เสนอรวม</span><b>' + baht(j.quote.total) + ' บาท</b></div></div>';

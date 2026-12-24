@@ -1,16 +1,17 @@
 (function () {
   "use strict";
   var ICON = {
-    home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
-    plots: '<path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13"/>',
+    home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
+    plots: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
     staff: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
     inbox: '<path d="M4 13h4l1 3h6l1-3h4"/><path d="M5 13 7 5h10l2 8v6H5z"/>',
-    jobs: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>'
+    jobs: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h4"/>',
+    account: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>'
   };
   var PAGES = {
-    home: { nav: "หน้าแรก", title: "วันนี้ต้องการจ้างงานอะไร?", custom: "home" },
-    plots: { nav: "แปลงของฉัน", title: "แปลงของฉัน", custom: "plots" },
-    jobs: { nav: "งานของฉัน", title: "งานของฉัน", custom: "jobs" }
+    home: { nav: "หน้าแรก", title: "วันนี้จ้างงานอะไรดี", custom: "home" },
+    plots: { nav: "แปลง", title: "แปลงของฉัน", custom: "plots" },
+    jobs: { nav: "งาน", title: "งานของฉัน", custom: "jobs" }
   };
   var ORDER = ["home", "plots", "jobs"];
   PAGES.staff = { nav: "เจ้าหน้าที่", title: "งานเจ้าหน้าที่", custom: "staff", hidden: true };
@@ -23,17 +24,28 @@
   PAGES.hiregroup = { nav: "จ้างรวมกลุ่ม", title: "จ้างรวมกลุ่ม", custom: "hiregroup", hidden: true };
   PAGES.hire = { nav: "ขอจ้าง", title: "ขอจ้าง ASP", custom: "hire", hidden: true };
   PAGES.asp = { nav: "โปรไฟล์ ASP", title: "โปรไฟล์ ASP", custom: "asp", hidden: true };
+  PAGES.account = { nav: "บัญชี", title: "บัญชีของฉัน", custom: "account" };
   PAGES.status = { nav: "ตรวจการเชื่อมต่อ", title: "ตรวจการเชื่อมต่อ", cards: [["ระบบหลังบ้าน", "กำลังตรวจ…"]], hidden: true };
   var BASE_TITLE = "ASP กำแพงเพชร";
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 
+  // เกษตรกร 4 ปุ่ม · ASP เพิ่ม "งานเข้า" · เมนูเจ้าหน้าที่แสดงเฉพาะจอคอมพิวเตอร์ (มือถืออยู่ในหน้าบัญชี)
   function buildNav() {
-    var isStaff = !!(gate && gate.me && gate.me.staff);
-    $("nav").innerHTML = ORDER.concat(gate && gate.me && gate.me.provider ? ["inbox"] : [], isStaff ? ["staff"] : []).map(function (k) {
-      return '<a href="#' + k + '" data-page="' + k + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[k] + "</svg>" + esc(PAGES[k].nav) + "</a>";
+    var me = (gate && gate.me) || {};
+    var keys = ORDER.concat(me.provider ? ["inbox"] : [], me.staff ? ["staff"] : [], ["account"]);
+    $("nav").innerHTML = keys.map(function (k) {
+      return '<a href="#' + k + '" data-page="' + k + '"' + (k === "staff" ? ' class="nav-wide"' : "") + '><span class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[k] + "</svg></span>" + esc(PAGES[k].nav) + "</a>";
     }).join("");
+  }
+
+  // ส่วนหัวมี 3 แบบ: login (ภาพเต็มจอ) · home (ภาพแถบบน) · page (หัวเรื่องเรียบ)
+  function setView(view, sub) {
+    document.body.setAttribute("data-view", view);
+    $("land").innerHTML = view === "login" ? window.ASP_LAND.svg(1100, 250) : view === "home" ? window.ASP_LAND.svg(260, 112) : "";
+    $("head-top").innerHTML = view === "home" ? '<div class="app-name">' + BASE_TITLE + "</div>" : "";
+    $("page-sub").textContent = sub || ""; $("page-sub").hidden = !sub;
   }
 
   function render(first) {
@@ -45,16 +57,22 @@
     if (!PAGES[key]) key = "home";
     if (key !== "status" && gate.state !== "open") return renderGate(first);
     $("nav").hidden = false;
+    setView(key === "home" ? "home" : "page");
     var p = PAGES[key];
     $("page-title").textContent = p.title;
     if (p.custom) {
       var ctx = {
         me: gate.me,
-        call: function (action, payload) { return window.ASP_AUTH.token().then(function (tk) { return window.ASP_API.call(action, payload, tk); }); },
+        call: window.ASP_API.call,
+        top: $("head-top"),
+        isBig: isBig,
+        setBig: function (on) { setBig(on, true); },
+        logout: function (all) { return window.ASP_AUTH.logout(all).then(function () { gate.me = null; location.hash = ""; setGate("login"); }); },
         onBound: function () { startGate(); },
         onDone: function () { startGate(); }
       };
       if (p.custom === "staff") window.ASP_STAFF.render($("page"), ctx);
+      else if (p.custom === "account") window.ASP_ACCOUNT.render($("page"), ctx);
       else if (p.custom === "register") window.ASP_REGISTER.render($("page"), ctx);
       else if (p.custom === "jobs") window.ASP_JOBS.renderList($("page"), ctx);
       else if (p.custom === "inbox") window.ASP_INBOX.renderInbox($("page"), ctx);
@@ -76,71 +94,72 @@
     Array.prototype.forEach.call($("nav").querySelectorAll("a"), function (a) {
       if (a.getAttribute("data-page") === (key === "asp" || key === "register" || key === "pricing" || key === "hire" || key === "hiregroup" ? "home" : key === "job" || key === "calc" || key === "joblog" ? "inbox" : key)) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
+      a.classList.toggle("near", key === "staff" && a.getAttribute("data-page") === "account"); // มือถือ: หน้าเจ้าหน้าที่อยู่ใต้ "บัญชี"
     });
     if (key === "status") checkBackend();
     if (!first) { $("page-title").focus(); window.scrollTo(0, 0); }
   }
 
-  // ด่านเข้าสู่ระบบ: ตั้ง LIFF_ID แล้วต้องล็อกอิน LINE + ยอมรับความยินยอมก่อนใช้งาน (ไม่ตั้ง = ใช้ได้เลย)
+  // ด่านเข้าสู่ระบบ: ตั้ง LIFF_ID แล้วต้องเข้าสู่ระบบ + ยอมรับความยินยอมก่อนใช้งาน (ไม่ตั้ง = ใช้ได้เลย)
   var gate = { state: "loading", message: "" }; // loading | login | consent | error | open
 
   function setGate(state, message) { gate.state = state; gate.message = message || ""; render(false); }
+  function sheet(html) { return '<div class="sheet-in">' + html + "</div>"; }
 
   function renderGate(first) {
     $("nav").hidden = true;
-    var t = { loading: "กำลังเข้าสู่ระบบ", login: "เข้าสู่ระบบ", consent: "ขอความยินยอม", error: "เข้าสู่ระบบไม่สำเร็จ" }[gate.state];
-    $("page-title").textContent = t;
-    document.title = t + " – " + BASE_TITLE;
-    var box = $("page");
+    var box = $("page"), consent = gate.state === "consent";
+    setView(consent ? "page" : "login", consent ? "" : "หาคนไถ ปลูก พ่นยา เก็บเกี่ยว ในกำแพงเพชร");
+    $("page-title").textContent = consent ? "ขอความยินยอม" : "จ้างเกษตร ใกล้บ้าน";
+    document.title = { loading: "กำลังเข้าสู่ระบบ", login: "เข้าสู่ระบบ", consent: "ขอความยินยอม", error: "เปิดระบบไม่สำเร็จ" }[gate.state] + " – " + BASE_TITLE;
+    // ยังเข้าหน้าบัญชีไม่ได้ จึงมีปุ่มตัวใหญ่ให้ที่นี่
+    $("head-top").innerHTML = '<div class="app-name">' + BASE_TITLE + '</div><button type="button" id="big-toggle" class="big-toggle btn-tap" aria-pressed="' + isBig() + '">Aa ตัวใหญ่</button>';
+    $("big-toggle").addEventListener("click", function () { setBig(!isBig(), true); this.setAttribute("aria-pressed", String(isBig())); });
     if (gate.state === "loading") {
-      box.innerHTML = '<section class="card"><p role="status">กำลังเชื่อมต่อ LINE…</p></section>';
+      box.innerHTML = sheet('<p role="status">กำลังเข้าสู่ระบบ…</p>');
     } else if (gate.state === "login") {
-      box.innerHTML = '<section class="card"><h2>ใช้งานด้วยบัญชี LINE</h2><p>เข้าสู่ระบบด้วย LINE เพื่อจ้างงานและดูงานของคุณ</p></section>' +
-        '<div class="actions"><button type="button" id="login-btn" class="asp-btn asp-btn-primary asp-block btn-tap">เข้าสู่ระบบด้วย LINE</button></div>';
-      $("login-btn").addEventListener("click", function () { startLogin(); });
-    } else if (gate.state === "consent") {
+      box.innerHTML = sheet("<h2>เข้าสู่ระบบ</h2>" + (gate.message ? '<div class="notice" role="alert">' + esc(gate.message) + "</div>" : "") +
+        '<button type="button" id="login-btn" class="asp-btn asp-btn-line-login asp-block btn-tap">เข้าด้วย LINE</button><p>เข้าครั้งเดียว ใช้ได้ 30 วัน ใช้ครั้งแรก ระบบสร้างบัญชีให้</p>');
+      $("login-btn").addEventListener("click", function () { this.disabled = true; this.textContent = "กำลังเปิด LINE…"; startLogin(); });
+    } else if (consent) {
       window.ASP_CONSENT.render(box, {
-        accept: function (version) {
-          return window.ASP_AUTH.token().then(function (tk) { return window.ASP_API.call("me.consent", { accept: true, version: version }, tk); });
-        },
-        onDone: function () { gate.state = "open"; render(false); }
+        accept: function (version) { return window.ASP_API.call("me.consent", { accept: true, version: version }); },
+        decline: function () { return window.ASP_API.call("me.consent", { accept: false }).then(function () { return window.ASP_AUTH.logout(false); }); },
+        onDeclined: function () { gate.me = null; setGate("login", "คุณไม่ได้ยอมรับ จึงใช้ระบบนี้ไม่ได้ ยังโทรหา ASP โดยตรงได้ตามปกติ ถ้าเปลี่ยนใจ เข้าด้วย LINE ใหม่ได้ทุกเมื่อ"); },
+        onDone: function () { startGate(); }
       });
     } else {
-      box.innerHTML = '<section class="card"><p role="alert">' + esc(gate.message || "เกิดข้อผิดพลาด") + '</p></section>' +
-        '<div class="actions"><button type="button" id="retry-btn" class="asp-btn asp-btn-primary asp-block btn-tap">ลองอีกครั้ง</button></div>';
+      box.innerHTML = sheet('<h2>เปิดระบบไม่สำเร็จ</h2><div class="notice err" role="alert">' + esc(gate.message || "เกิดข้อผิดพลาด") + '</div>' +
+        '<button type="button" id="retry-btn" class="asp-btn asp-btn-primary asp-block btn-tap">ลองอีกครั้ง</button>');
       $("retry-btn").addEventListener("click", function () { startGate(); });
     }
     if (!first) { $("page-title").focus(); window.scrollTo(0, 0); }
   }
 
-  function startLogin() {
-    window.ASP_AUTH.login().catch(function (e) { setGate("error", e.message); });
+  function loginFailed(e) {
+    setGate("login", ((e && e.detail) ? "[" + e.detail + "] " : "") + ((e && e.message) || "เข้าสู่ระบบไม่สำเร็จ") + ((e && e.code === "AUTH_INVALID") ? " ถ้ายังไม่ได้ แจ้งเจ้าหน้าที่" : ""));
   }
-
-  // กันวนเข้าสู่ระบบซ้ำไม่จบ: ถ้าหลังบ้านปฏิเสธ token ซ้ำภายใน 2 นาที ให้แสดงข้อความแทน
-  function relogin(why) {
-    var now = Date.now(), last = 0;
-    try { last = Number(sessionStorage.getItem("asp-relogin") || 0); sessionStorage.setItem("asp-relogin", String(now)); } catch (e) {}
-    if (now - last < 120000) return setGate("error", (why ? "[" + why + "] " : "") + "เข้าสู่ระบบไม่สำเร็จ ปิดแล้วเปิดหน้านี้ใหม่อีกครั้ง ถ้ายังไม่ได้ แจ้งเจ้าหน้าที่");
-    startLogin();
+  function startLogin() {
+    window.ASP_AUTH.login().then(function (r) { if (r.loggedIn) startGate(); }).catch(loginFailed);
   }
 
   function startGate() {
     if (!window.ASP_AUTH.enabled()) { gate.state = "open"; return render(true); }
     setGate("loading");
-    window.ASP_AUTH.init().then(function (st) {
+    window.ASP_AUTH.start().then(function (st) {
       if (!st.loggedIn) return setGate("login");
-      return window.ASP_AUTH.token().then(function (tk) { return window.ASP_API.call("me.get", {}, tk); }).then(function (me) {
+      return window.ASP_API.call("me.get").then(function (me) {
         gate.me = me;
         buildNav();
         setGate(me.consented ? "open" : "consent");
-        if (me.consented) window.ASP_AFTERCALL.init(function (action, payload) { return window.ASP_AUTH.token().then(function (tk) { return window.ASP_API.call(action, payload, tk); }); });
+        if (me.consented) window.ASP_AFTERCALL.init(window.ASP_API.call);
       });
     }).catch(function (e) {
-      if (e && (e.code === "AUTH_INVALID" || e.code === "LOGIN_REQUIRED")) return relogin(e.detail || e.code);
+      if (e && e.code === "AUTH_INVALID") { if (gate.state !== "login") loginFailed(e); return; } // บัตรหมดอายุ onExpired เปลี่ยนหน้าให้แล้ว
       setGate("error", (e && e.message) || "เกิดข้อผิดพลาด ลองใหม่อีกครั้ง");
     });
   }
+  window.ASP_AUTH.onExpired(function () { gate.me = null; setGate("login", "หมดเวลาเข้าสู่ระบบ กดเข้าด้วย LINE อีกครั้งเพื่อใช้งานต่อ"); });
 
   // หน้า #status: เรียก ping ไปหลังบ้านแล้วบอกผลเป็นภาษาคนทั่วไป
   function checkBackend() {
@@ -151,19 +170,16 @@
     }).catch(function (e) { say(e.message); });
   }
 
-  // โหมดตัวใหญ่
+  // โหมดตัวใหญ่ (สวิตช์อยู่ในหน้าบัญชี และหน้าก่อนเข้าสู่ระบบ)
+  function isBig() { return document.documentElement.classList.contains("big"); }
   function setBig(on, save) {
     document.documentElement.classList.toggle("big", on);
-    $("big-toggle").setAttribute("aria-pressed", on ? "true" : "false");
     if (save) { try { localStorage.setItem("asp-big", on ? "1" : "0"); } catch (e) {} }
   }
   function initBig() {
     var on = false;
     try { on = localStorage.getItem("asp-big") === "1"; } catch (e) {}
     setBig(on, false);
-    $("big-toggle").addEventListener("click", function () {
-      setBig(!document.documentElement.classList.contains("big"), true);
-    });
   }
 
   // แจ้งเมื่อไม่มีอินเทอร์เน็ต
