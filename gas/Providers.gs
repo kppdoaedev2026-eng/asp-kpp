@@ -140,7 +140,7 @@ function providersImport_(ctx, staff, payload) {
   return importRows_(rows, { actor: actorOf_(ctx), mine: staffDistricts_(staff), staff: staff, newProvider: np });
 }
 
-/** ASP สมัครเอง (ล็อกอิน LINE) ได้ 1 ราย/บัญชี LINE รอเจ้าหน้าที่ยืนยันก่อนแสดงสาธารณะ */
+/** ASP สมัครเอง ได้ 1 ราย/บัญชี รอเจ้าหน้าที่ยืนยันก่อนแสดงสาธารณะ */
 function providerRegister_(ctx, payload) {
   payload = payload || {};
   if (payload.accept !== true) throw apiError_('CONSENT_REQUIRED', 'ต้องกดยอมรับข้อความความยินยอมของ ASP ก่อนสมัคร');
@@ -148,8 +148,8 @@ function providerRegister_(ctx, payload) {
   var rows = payload.rows;
   if (!Array.isArray(rows) || !rows.length) throw apiError_('BAD_REQUEST', 'กรุณาใส่บริการอย่างน้อย 1 อย่าง');
   if (rows.length > REGISTER_MAX_ROWS) throw apiError_('TOO_LARGE', 'สมัครครั้งแรกใส่บริการได้ไม่เกิน ' + REGISTER_MAX_ROWS + ' อย่าง');
-  if (providerByLine_(ctx.lineUserId)) throw apiError_('ALREADY_REGISTERED', 'บัญชี LINE นี้สมัครเป็น ASP แล้ว');
-  var np = { line_user_id: ctx.lineUserId, consent_at: new Date().toISOString(), show_public: payload.show_public === true ? 'ใช่' : 'ไม่' };
+  if (providerByUser_(ctx.userId)) throw apiError_('ALREADY_REGISTERED', 'บัญชีนี้สมัครเป็น ASP แล้ว');
+  var np = { user_id: ctx.userId, line_user_id: ctx.lineUserId, consent_at: new Date().toISOString(), show_public: payload.show_public === true ? 'ใช่' : 'ไม่' };
   if (payload.lat !== undefined && payload.lat !== '' && payload.lat !== null) { var pt = parseBase_(payload.lat, payload.lng); np.base_lat = pt.lat; np.base_lng = pt.lng; }
   var report = importRows_(rows, {
     actor: actorOf_(ctx), mine: ASP_DISTRICTS.slice(), selfRegister: true,
@@ -159,9 +159,9 @@ function providerRegister_(ctx, payload) {
   return report;
 }
 
-function providerByLine_(lineUserId) {
-  if (!lineUserId) return null;
-  return dbAll_('Providers').filter(function (p) { return p.line_user_id === lineUserId; })[0] || null;
+function providerByUser_(userId) {
+  if (!userId) return null;
+  return dbAll_('Providers').filter(function (p) { return p.user_id === userId; })[0] || null;
 }
 
 /** รายชื่อ ASP ที่เจ้าหน้าที่เห็นได้ (เห็นเบอร์ได้ เพราะเป็นเจ้าหน้าที่ที่ยืนยันตัวตน) */
@@ -169,7 +169,7 @@ function providersList_(staff) {
   var svc = dbAll_('Services');
   return dbAll_('Providers').filter(function (p) { return providerVisibleTo_(staff, p); }).map(function (p) {
     return {
-      provider_id: p.provider_id, name: p.name, type: p.type, phone: p.phone, districts: p.districts, status: p.status, show_public: p.show_public, self_registered: !!p.line_user_id,
+      provider_id: p.provider_id, name: p.name, type: p.type, phone: p.phone, districts: p.districts, status: p.status, show_public: p.show_public, self_registered: !!(p.user_id || p.line_user_id),
       base_subdistrict: p.base_subdistrict, base_lat: p.base_lat, base_lng: p.base_lng,
       verified_at: p.verified_at, verified_by: p.verified_by,
       readiness_level: p.readiness_level, machine_count: p.machine_count, trainings: trainingsOf_(p),

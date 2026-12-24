@@ -29,8 +29,8 @@ function computePrice_(svc, qty, distKm, fee, opts) {
 }
 
 function ownProvider_(ctx) {
-  var p = providerByLine_(ctx.lineUserId);
-  if (!p) throw apiError_('NOT_PROVIDER', 'บัญชี LINE นี้ยังไม่ได้สมัครเป็น ASP');
+  var p = providerByUser_(ctx.userId);
+  if (!p) throw apiError_('NOT_PROVIDER', 'บัญชีนี้ยังไม่ได้สมัครเป็น ASP');
   return p;
 }
 function parseJson_(s, fallback) { try { var v = JSON.parse(s); return v == null ? fallback : v; } catch (e) { return fallback; } }

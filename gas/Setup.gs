@@ -1,5 +1,5 @@
 /**
- * setupSystem() — รันครั้งเดียวเพื่อสร้างฐานข้อมูล 12 แผ่นงาน (รันซ้ำได้ ไม่ลบข้อมูลเดิม)
+ * setupSystem() — รันครั้งเดียวเพื่อสร้างฐานข้อมูล 14 แผ่นงาน (รันซ้ำได้ ไม่ลบข้อมูลเดิม)
  * วิธีใช้: Apps Script → เลือกฟังก์ชัน setupSystem → Run
  * - ถ้ามี Script Property SHEET_ID ใช้ไฟล์นั้น ถ้าไม่มีสร้างไฟล์ใหม่ใน Drive ของผู้รัน
  * - แอดมินจังหวัดคนแรก: Script Property FIRST_ADMIN_EMAIL (ถ้าไม่ตั้ง ใช้อีเมลของผู้รัน)
@@ -95,8 +95,8 @@ function ensureAdminBindCode_(ss, log) {
   var sheet = ss.getSheetByName('Staff');
   var hs = headers_(sheet), vals = sheet.getDataRange().getValues();
   if (vals.length < 2) return;
-  var iL = hs.indexOf('line_user_id'), iC = hs.indexOf('bind_code'), iE = hs.indexOf('bind_expires');
-  var anyLinked = vals.slice(1).some(function (r) { return r[iL]; });
+  var iL = hs.indexOf('line_user_id'), iU = hs.indexOf('user_id'), iC = hs.indexOf('bind_code'), iE = hs.indexOf('bind_expires');
+  var anyLinked = vals.slice(1).some(function (r) { return r[iL] || r[iU]; });
   if (anyLinked) return;
   var code = vals[1][iC];
   var expired = vals[1][iE] && new Date(vals[1][iE]).getTime() < Date.now();

@@ -49,7 +49,7 @@ function inKpp_(lat, lng) { return lat >= KPP_BOUNDS.latMin && lat <= KPP_BOUNDS
 
 // ---------- เจ้าของแปลง ----------
 function farmerOf_(ctx) {
-  var f = findFarmer_(ctx.lineUserId);
+  var f = findFarmer_(ctx.userId);
   if (!f) throw apiError_('NOT_FOUND', 'ไม่พบข้อมูลเกษตรกร');
   return f;
 }

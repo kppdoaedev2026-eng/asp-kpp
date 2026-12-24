@@ -9,7 +9,7 @@ const store = { sheets: {} };
 function mkSheet(name, rows) {
   return { name, rows,
     getLastColumn: () => rows[0].length,
-    getRange: (r, c, nr, nc) => ({ getValues: () => [rows[0].slice(c - 1, c - 1 + nc)], setValues: (v) => { rows[r - 1] = v[0]; } }),
+    getRange: (r, c, nr, nc) => ({ getValues: () => [rows[0].slice(c - 1, c - 1 + nc)], setValues: (v) => { rows[r - 1] = v[0]; }, setValue: (v) => { while (rows[r - 1].length < c) rows[r - 1].push(''); rows[r - 1][c - 1] = v; } }),
     getDataRange: () => ({ getValues: () => rows.map(r => r.slice()) }), deleteRows: (st, n) => rows.splice(st - 1, n),
     appendRow: (v) => rows.push(v),
     getRange_: null };
@@ -17,7 +17,7 @@ function mkSheet(name, rows) {
 const props = { SHEET_ID: 'x' };
 sandbox.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => props[k] || null }) };
 const cacheStore = {};
-sandbox.CacheService = { getScriptCache: () => ({ get: (k) => cacheStore[k] || null, put: (k, v) => { cacheStore[k] = v; } }) };
+sandbox.CacheService = { getScriptCache: () => ({ get: (k) => cacheStore[k] || null, put: (k, v) => { cacheStore[k] = v; }, remove: (k) => { delete cacheStore[k]; } }) };
 sandbox.Utilities = { getUuid: () => require('crypto').randomUUID(), DigestAlgorithm: { SHA_256: 'sha256' },
   computeDigest: (a, t) => Array.from(require('crypto').createHash('sha256').update(t).digest()),
   base64EncodeWebSafe: (b) => Buffer.from(b).toString('base64url') };
@@ -25,17 +25,17 @@ let fetchCalls = [];
 let lineReply = { code: 200, body: {} };
 sandbox.UrlFetchApp = { fetch: (url, opt) => { fetchCalls.push({ url, opt }); return { getResponseCode: () => lineReply.code, getContentText: () => JSON.stringify(lineReply.body) }; } };
 sandbox.Logger = { log(m) { if (process.env.DBG) console.log(m); } };
-sandbox.SpreadsheetApp = { openById: () => ({ getSheetByName: (n) => store.sheets[n] }) };
+sandbox.SpreadsheetApp = { openById: () => ({ getSheetByName: (n) => store.sheets[n], copy: (n) => { if (store.copyFails) throw new Error('copy'); (store.copies = store.copies || []).push(n); return { getUrl: () => 'url' }; } }) };
 sandbox.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
 sandbox.ContentService = { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ getContent: () => t, setMimeType() { return this; } }) };
 
-for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Plots.gs', 'Jobs.gs', 'Notify.gs', 'Lifecycle.gs', 'Group.gs', 'Reports.gs', 'Demo.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Accounts.gs', 'Migrate.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Plots.gs', 'Jobs.gs', 'Notify.gs', 'Lifecycle.gs', 'Group.gs', 'Reports.gs', 'Demo.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
 const S = vm.runInContext('ASP_SCHEMA', sandbox);
 
-// 1) โครงสร้าง 12 แผ่นงานตามแนวคิด
+// 1) โครงสร้าง 14 แผ่นงานตามแนวคิด
 const names = S.map(s => s.name);
-assert.strictEqual(JSON.stringify(names.slice().sort()), JSON.stringify(['AuditLog','Categories','ContactLogs','Farmers','Issues','Jobs','PlotSeasons','Plots','Providers','Reviews','Services','Staff'].sort()));
-assert.strictEqual(S.length, 12);
+assert.strictEqual(JSON.stringify(names.slice().sort()), JSON.stringify(['AuditLog','Categories','ContactLogs','Farmers','Issues','Jobs','PlotSeasons','Plots','Providers','Reviews','Services','Sessions','Staff','Users'].sort()));
+assert.strictEqual(S.length, 14);
 for (const s of S) {
   assert.strictEqual(new Set(s.headers).size, s.headers.length, s.name + ' มีหัวคอลัมน์ซ้ำ');
   s.headers.forEach(h => assert.match(h, /^[a-z][a-z0-9_]*$/, s.name + '.' + h));
@@ -63,12 +63,14 @@ store.sheets.Providers = mkSheet('Providers', [S.find(x => x.name === 'Providers
 store.sheets.Services = mkSheet('Services', [S.find(x => x.name === 'Services').headers.slice()]);
 store.sheets.Staff = mkSheet('Staff', [S.find(x => x.name === 'Staff').headers.slice(),
   ['prov@x','จ','จังหวัด','ทุกอำเภอ','ใช่','','Uprov','',''],['amp@x','อ','อำเภอ','คลองขลุง, ลานกระบือ','ใช่','','Uamp','',''],['off@x','ออก','จังหวัด','ทุกอำเภอ','ไม่','','Uoff','','']]);
+for (const n of ['Users', 'Sessions']) store.sheets[n] = mkSheet(n, [S.find(x => x.name === n).headers.slice()]);
+store.sheets.Farmers = mkSheet('Farmers', [S.find(x => x.name === 'Farmers').headers.slice()]);
 store.sheets.AuditLog = mkSheet('AuditLog', [['time','actor','sheet','record_id','action','old_value','new_value']]);
 store.sheets.Issues = mkSheet('Issues', [S.find(x => x.name === 'Issues').headers.slice()]);
 store.sheets.Reviews = mkSheet('Reviews', [['review_id','job_id','rating','comment','provider_reply','created_at','replied_at']]);
 const get = (q) => JSON.parse(sandbox.doGet({ parameter: q }).getContent());
 const post = (b) => JSON.parse(sandbox.doPost({ postData: { contents: typeof b === 'string' ? b : JSON.stringify(b) } }).getContent());
-assert.strictEqual(get({}).data.version, '2.7');                       // ไม่ระบุ action = ping
+assert.strictEqual(get({}).data.version, '3.0');                       // ไม่ระบุ action = ping
 assert.strictEqual(post({ action: 'categories.list' }).data.length, 2);
 assert.strictEqual(post({ action: 'nope' }).error.code, 'UNKNOWN_ACTION');
 assert.strictEqual(post('ไม่ใช่ json').error.code, 'BAD_REQUEST');
@@ -76,12 +78,12 @@ assert.strictEqual(post({ action: 'ping', idToken: 'abc' }).ok, true);  // actio
 assert.strictEqual(post({ action: 'staff.x', idToken: 'abc' }).error.code, 'AUTH_NOT_READY'); // ส่ง token มาแต่ยังไม่เปิดตรวจ = ปฏิเสธ ไม่ปล่อยผ่าน
 const rs = sandbox.requireStaff_;
 assert.throws(() => rs({ kind: 'anonymous' }, 'อำเภอ'), /ต้องเข้าสู่ระบบ/);
-const L = (id) => ({ kind: 'line', lineUserId: id });
+const L = (id) => ({ kind: 'user', userId: sandbox.findOrCreateLineUser_(id, '').user_id, lineUserId: id });
 assert.throws(() => rs(L('Unobody'), 'อำเภอ'), /ยังไม่ได้เป็นเจ้าหน้าที่/);
 assert.throws(() => rs(L('Uoff'), 'อำเภอ'), /ยังไม่ได้เป็นเจ้าหน้าที่/);        // ปิดใช้งาน
 assert.throws(() => rs(L('Uamp'), 'จังหวัด'), /ระดับจังหวัด/);
 assert.strictEqual(rs(L('Uprov'), 'จังหวัด').level, 'จังหวัด');
-assert.throws(() => rs({ email: 'prov@x' }, 'อำเภอ'), /เข้าสู่ระบบด้วย LINE/);   // อีเมลจากหน้าเว็บไม่ใช่ตัวตนอีกต่อไป
+assert.throws(() => rs({ email: 'prov@x' }, 'อำเภอ'), /เข้าสู่ระบบ/);   // อีเมลจากหน้าเว็บไม่ใช่ตัวตนอีกต่อไป
 const amp = rs(L('Uamp'), 'อำเภอ');
 assert.ok(sandbox.staffCanSee_(amp, 'คลองขลุง'));
 assert.ok(sandbox.staffCanSee_(amp, 'ลานกระบือ'));
@@ -89,6 +91,7 @@ assert.ok(!sandbox.staffCanSee_(amp, 'เมืองกำแพงเพชร
 assert.ok(sandbox.staffCanSee_(rs(L('Uprov'), 'จังหวัด'), 'ไทรงาม'));
 
 // 4) ชั้นเขียน: insert/update เขียน AuditLog, update ที่ไม่เปลี่ยนค่าไม่เขียน log
+store.sheets.AuditLog.rows.splice(1);
 sandbox.dbInsert_('Reviews', { review_id: 'r1', job_id: 'j', rating: 5 }, 'tester');
 assert.strictEqual(store.sheets.Reviews.rows.length, 2);
 assert.strictEqual(store.sheets.AuditLog.rows.length, 2);
@@ -800,4 +803,76 @@ const wp = plSb.window.ASP_PLOTS;
 [sq, [[16.4, 99.4], [16.41, 99.4], [16.41, 99.42], [16.4, 99.42]], [[16.5, 99.5], [16.5003, 99.5], [16.5004, 99.5004], [16.5, 99.5006], [16.4999, 99.5003]]].forEach(pp => assert.ok(Math.abs(wp.polygonSqm(pp) - sandbox.polygonSqm_(pp)) < 1e-6));
 [0, 1, 3, 4, 399, 400, 1599, 1600, 24960, 123457].forEach(v => assert.strictEqual(JSON.stringify(wp.toRaiNganWa(v)), JSON.stringify(sandbox.toRaiNganWa_(v))));
 assert.strictEqual(wp.areaText(24960), '15 ไร่ 2 งาน 40 ตร.วา'); assert.strictEqual(wp.addDays('2026-03', 300), '2026-12-26');
-console.log('ผ่านทั้งหมด: โครงสร้าง 12 แผ่นงาน, API, สิทธิ์, AuditLog, ตรวจ LINE token, ความยินยอม PDPA, ผูกบัญชีเจ้าหน้าที่, นำเข้า ASP, สมัครเอง, ค้นหา, ความเป็นส่วนตัวของเบอร์');
+// ---------- ขั้น 4.1: บัญชีกลาง บัตรผ่าน 30 วัน และการย้ายผู้ใช้เดิม ----------
+{
+  const col = (sheet, name) => store.sheets[sheet].rows[0].indexOf(name);
+  const rowFor = (sheet, o) => store.sheets[sheet].rows[0].map(h => o[h] === undefined ? '' : o[h]);
+  const login = (sub, name) => { goodToken(sub, name); return post({ action: 'auth.line', payload: { id_token: 'login-' + sub } }); };
+  for (const n of ['Farmers', 'Providers', 'Staff']) assert.strictEqual(H(n)[H(n).length - 1], 'user_id', n);
+  // ล็อกอินก่อนย้ายบัญชี → เห็นข้อมูลเดิม
+  store.sheets.Farmers.rows.push(rowFor('Farmers', { farmer_id: 'f_old1', line_user_id: 'Ulegacy1', name: 'ป้าเดิม' }));
+  const s1 = login('Ulegacy1', 'ป้าเดิม').data;
+  assert.match(s1.session, /^s_[0-9a-f]{64}$/);
+  assert.ok(Math.abs(Date.parse(s1.expires_at) - Date.now() - 30 * 86400000) < 60000);
+  assert.deepStrictEqual(Object.keys(s1).sort(), ['expires_at', 'session']);
+  assert.ok(!JSON.stringify(store.sheets).includes(s1.session), 'ห้ามเก็บบัตรผ่านตัวจริงในชีต');
+  const calls = fetchCalls.length;
+  let m = post({ action: 'me.get', session: s1.session });
+  assert.strictEqual(m.data.farmer.farmer_id, 'f_old1'); assert.strictEqual(fetchCalls.length, calls, 'ใช้บัตรแล้วไม่ถาม LINE อีก');
+  assert.deepStrictEqual({ ...m.data.logins }, { line: true, google: false, phone: false });
+  assert.ok(!/Ulegacy1|"u_/.test(JSON.stringify(m)), 'ไม่คืนรหัสจริงให้หน้าเว็บ');
+  // ล็อกอินซ้ำ = บัญชีเดียว สองบัตร
+  const s2 = login('Ulegacy1', 'ป้าเดิม').data;
+  assert.strictEqual(store.sheets.Users.rows.filter(x => x.includes('Ulegacy1')).length, 1); assert.notStrictEqual(s1.session, s2.session);
+  // หน้าเว็บรุ่นเก่า (idToken) ได้บัญชีเดียวกัน
+  assert.strictEqual(post({ action: 'me.get', idToken: asLine('Ulegacy1', 'ป้าเดิม') }).data.farmer.farmer_id, 'f_old1');
+  assert.strictEqual(store.sheets.Users.rows.filter(x => x.includes('Ulegacy1')).length, 1);
+  // ส่ง user_id คนอื่นมา = ไม่มีผล · บัตรมั่ว = ไม่ผ่าน และไม่ถอยไปใช้ทางอื่น
+  const so = login('Ustranger1', 'อื่น').data, uid = store.sheets.Users.rows.find(x => x.includes('Ulegacy1'))[0];
+  assert.strictEqual(post({ action: 'me.get', session: so.session, payload: { user_id: uid }, user_id: uid }).data.farmer, null);
+  for (const bad of ['s_' + '0'.repeat(64), 'x', 123, { a: 1 }]) assert.strictEqual(post({ action: 'me.get', session: bad }).error.code, 'AUTH_INVALID');
+  // ออกจากระบบ: เฉพาะเครื่องนี้ / ทุกเครื่อง
+  assert.ok(post({ action: 'auth.logout', session: s1.session }).ok);
+  assert.strictEqual(post({ action: 'me.get', session: s1.session }).error.code, 'AUTH_INVALID');
+  assert.ok(post({ action: 'me.get', session: s2.session }).ok);
+  const s3 = login('Ulegacy1', 'ป้าเดิม').data; post({ action: 'me.get', session: s3.session });
+  assert.ok(post({ action: 'auth.logoutAll', session: s2.session }).ok);
+  for (const x of [s2, s3]) assert.strictEqual(post({ action: 'me.get', session: x.session }).error.code, 'AUTH_INVALID');
+  assert.ok(post({ action: 'me.get', session: so.session }).ok, 'ไม่กระทบคนอื่น');
+  // หมดอายุ + ล้างบัตรเก่า
+  const s4 = login('Ulegacy1', 'ป้าเดิม').data, last = store.sheets.Sessions.rows[store.sheets.Sessions.rows.length - 1];
+  last[col('Sessions', 'expires_at')] = new Date(Date.now() - 1000).toISOString();
+  assert.strictEqual(post({ action: 'me.get', session: s4.session }).error.code, 'AUTH_INVALID');
+  const before = store.sheets.Sessions.rows.length; assert.strictEqual(sandbox.purgeSessions_(), 1);
+  assert.strictEqual(store.sheets.Sessions.rows.length, before - 1); assert.ok(post({ action: 'me.get', session: so.session }).ok);
+  const keep = store.sheets.Sessions; store.sheets.Sessions = undefined; assert.strictEqual(sandbox.purgeSessions_(), 0); store.sheets.Sessions = keep; // ตัวตั้งเวลารันก่อนสร้างแผ่นงานต้องไม่พัง
+  // บัญชีถูกระงับ
+  const sus = login('Ususpend1', 'ระงับ').data, su = store.sheets.Users.rows.find(x => x.includes('Ususpend1')); su[col('Users', 'status')] = 'ระงับ';
+  assert.strictEqual(post({ action: 'me.get', session: sus.session }).error.code, 'AUTH_INVALID'); assert.strictEqual(login('Ususpend1', 'ระงับ').error.code, 'SUSPENDED');
+  // ไม่ยอมรับความยินยอม = ลบบัญชีที่เพิ่งสร้าง แต่ไม่ลบคนที่มีข้อมูลอยู่แล้ว
+  const sn = login('Udecline1', 'ไม่รับ').data; assert.strictEqual(post({ action: 'me.consent', session: sn.session, payload: { accept: false } }).data.consented, false);
+  assert.ok(!JSON.stringify([store.sheets.Users.rows, store.sheets.Sessions.rows]).includes('Udecline1')); assert.strictEqual(post({ action: 'me.get', session: sn.session }).error.code, 'AUTH_INVALID');
+  const s5 = login('Ulegacy1', 'ป้าเดิม').data; post({ action: 'me.consent', session: s5.session, payload: { accept: false } }); assert.ok(post({ action: 'me.get', session: s5.session }).data.farmer);
+  // ยอมรับผ่านบัตร → แถวเกษตรกรมีทั้ง user_id และ line_user_id (LINE ยังใช้ส่งข้อความจนถึง 4.6)
+  const sy = login('Uaccept1', 'รับ').data; assert.strictEqual(post({ action: 'me.consent', session: sy.session, payload: { accept: true, version: vm.runInContext('CONSENT_VERSION', sandbox) } }).data.consented, true);
+  const fy = store.sheets.Farmers.rows.find(x => x.includes('Uaccept1')); assert.match(fy[col('Farmers', 'user_id')], /^u_/);
+  assert.ok(!/Uaccept1|Ulegacy1/.test(JSON.stringify(store.sheets.AuditLog.rows)));
+
+  // ย้ายบัญชี
+  store.sheets.Farmers.rows.push(rowFor('Farmers', { farmer_id: 'f_m', line_user_id: 'Umig1', name: 'ย้าย' }), rowFor('Farmers', { farmer_id: 'demo_f9', line_user_id: 'Udemo_f9' }));
+  store.sheets.Providers.rows.push(rowFor('Providers', { provider_id: 'p_m', line_user_id: 'Umig1', name: 'ย้าย', phone: '0812345678' }), rowFor('Providers', { provider_id: 'p_imp', name: 'นำเข้า' }));
+  store.sheets.Staff.rows.push(rowFor('Staff', { email: 'mig@x', line_user_id: 'Umig1', level: 'อำเภอ', active: 'ใช่' }));
+  const count = () => ['Farmers', 'Plots', 'Jobs', 'Providers', 'Staff'].map(n => store.sheets[n].rows.length).join();
+  const c0 = count(), u0 = store.sheets.Users.rows.length; let setups = 0; sandbox.setupSystem = () => { setups++; };
+  store.copyFails = true; assert.throws(() => sandbox.migrateAccounts(), /สำรอง/); assert.strictEqual(store.sheets.Users.rows.length, u0); assert.strictEqual(setups, 0, 'สำรองไม่ได้ต้องไม่แตะข้อมูล');
+  store.copyFails = false; const mg = sandbox.migrateAccounts();
+  assert.strictEqual(store.copies.length, 1); assert.strictEqual(setups, 1); assert.strictEqual(count(), c0); assert.strictEqual(mg.unlinked, 0);
+  const g3 = (sh, id) => { const x = store.sheets[sh].rows.find(y => y[0] === id); return x[col(sh, 'user_id')] || ''; };
+  assert.match(g3('Farmers', 'f_m'), /^u_/); assert.strictEqual(g3('Farmers', 'f_m'), g3('Providers', 'p_m')); assert.strictEqual(g3('Farmers', 'f_m'), g3('Staff', 'mig@x'));
+  assert.strictEqual(g3('Providers', 'p_imp'), ''); assert.strictEqual(g3('Farmers', 'demo_f9'), '');
+  assert.strictEqual(store.sheets.Providers.rows.find(x => x[0] === 'p_m')[col('Providers', 'phone')], '0812345678');
+  const m2 = sandbox.migrateAccounts(); assert.strictEqual(m2.users_after, mg.users_after); assert.strictEqual(m2.linked, 0);
+  assert.strictEqual(post({ action: 'me.get', session: login('Umig1', 'ย้าย').data.session }).data.provider.provider_id, 'p_m');
+}
+
+console.log('ผ่านทั้งหมด: โครงสร้าง 14 แผ่นงาน, บัญชีกลาง, บัตรผ่าน, ย้ายบัญชี, API, สิทธิ์, AuditLog, ตรวจ LINE token, ความยินยอม PDPA, ผูกบัญชีเจ้าหน้าที่, นำเข้า ASP, สมัครเอง, ค้นหา, ความเป็นส่วนตัวของเบอร์');

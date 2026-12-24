@@ -8,12 +8,12 @@ function contactLog_(ctx, payload) {
   var pid = clean_(payload.provider_id), channel = 'โทร'; // ยังไม่มีปุ่ม LINE ของ ASP
   var p = verifiedProviders_().filter(function (x) { return x.provider_id === pid; })[0];
   if (!p || p.show_public !== 'ใช่') throw apiError_('NOT_FOUND', 'ไม่พบ ASP รายนี้');
-  var cache = CacheService.getScriptCache(), key = 'clog_' + ctx.lineUserId + '_' + pid;
+  var cache = CacheService.getScriptCache(), key = 'clog_' + ctx.userId + '_' + pid;
   var again = cache.get(key);
   if (again) return { log_id: again, duplicate: true }; // กดซ้ำใน 30 วินาที นับครั้งเดียว
   var cat = clean_(payload.cat_id);
   if (cat && !dbAll_('Categories').some(function (c) { return c.cat_id === cat; })) cat = '';
-  var f = findFarmer_(ctx.lineUserId); // อำเภอ/ตำบลมาจากโปรไฟล์ฝั่งหลังบ้าน ไม่รับจากหน้าเว็บ
+  var f = findFarmer_(ctx.userId); // อำเภอ/ตำบลมาจากโปรไฟล์ฝั่งหลังบ้าน ไม่รับจากหน้าเว็บ
   var row = withLock_(function () {
     return dbInsertNoLock_('ContactLogs', {
       log_id: newId_('c'), time: new Date().toISOString(), provider_id: pid, channel: channel, cat_id: cat,

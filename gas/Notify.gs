@@ -81,7 +81,7 @@ function expireQuotes_() {
   withLock_(function () { old.forEach(function (j) { dbUpdateNoLock_('Jobs', j.job_id, { status: 'ยกเลิก', cancelled_at: new Date().toISOString(), cancel_reason: 'เสนอราคาหมดอายุ' }, 'system'); }); });
   return old.length;
 }
-function expireQuotesTrigger() { return expireQuotes_(); }
+function expireQuotesTrigger() { purgeSessions_(); return expireQuotes_(); }
 
 /** รันครั้งเดียวใน GAS editor เพื่อตั้งตัวตั้งเวลา (ไม่สร้างซ้ำ) · รันซ้ำได้เมื่อเพิ่มตัวตั้งเวลาใหม่ */
 function installTriggers() {

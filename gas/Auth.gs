@@ -1,12 +1,24 @@
 /**
- * ตรวจตัวตนผู้ใช้ LINE (D10): หน้าเว็บส่ง ID token มา GAS ตรวจกับ LINE ทุกคำขอ ไม่เชื่อ userId ที่หน้าเว็บส่งมา
+ * ตรวจตัวตนผู้ใช้ (D43): ทุกคำขอต้องมีบัตรผ่านของระบบ (Accounts.gs) ส่วนโทเค็น LINE ตรวจกับ LINE ตอนเข้าสู่ระบบ ไม่เชื่อ userId ที่หน้าเว็บส่งมา
  * ต้องตั้ง Script Property LIFF_CHANNEL_ID = Channel ID ของ LINE Login channel ที่ผูกกับ LIFF
  */
 var LINE_VERIFY_URL = 'https://api.line.me/oauth2/v2.1/verify';
 var LINE_ISSUER = 'https://access.line.me';
 
-function authenticate_(idToken) {
-  if (!idToken) return { kind: 'anonymous' };
+/** auth = {session, idToken} · มีบัตรผ่านใช้บัตรเท่านั้น · idToken รองรับหน้าเว็บรุ่นเก่าที่ยังค้างในเครื่องผู้ใช้ */
+function authenticate_(auth) {
+  if (auth && auth.session) return ctxFromSession_(auth.session);
+  if (!auth || !auth.idToken) return { kind: 'anonymous' };
+  var line = verifyLine_(auth.idToken);
+  var cache = CacheService.getScriptCache(), key = 'lu_' + line.lineUserId, hit = cache.get(key);
+  if (hit) return JSON.parse(hit);
+  var ctx = userCtx_(findOrCreateLineUser_(line.lineUserId, line.name), 'line');
+  try { cache.put(key, JSON.stringify(ctx), SESSION_CACHE_SEC); } catch (e) { /* แคชไม่ได้ก็อ่านใหม่ครั้งหน้า */ }
+  return ctx;
+}
+
+/** ตรวจ ID token กับ LINE คืน {kind:'line', lineUserId, name} */
+function verifyLine_(idToken) {
   var channelId = PropertiesService.getScriptProperties().getProperty('LIFF_CHANNEL_ID');
   if (!channelId) throw apiError_('AUTH_NOT_READY', 'ระบบยังไม่เปิดให้เข้าสู่ระบบ (ยังไม่ได้ตั้งค่า LINE Login)');
 
@@ -28,11 +40,6 @@ function authenticate_(idToken) {
   var ctx = { kind: 'line', lineUserId: body.sub, name: body.name || '' };
   var ttl = Math.max(1, Math.min(300, (body.exp || 0) - Math.floor(Date.now() / 1000)));
   try { cache.put(key, JSON.stringify(ctx), ttl); } catch (e) { /* แคชไม่ได้ก็ตรวจใหม่ครั้งหน้า */ }
-  return ctx;
-}
-
-function requireLine_(ctx) {
-  if (!ctx || ctx.kind !== 'line') throw apiError_('LOGIN_REQUIRED', 'กรุณาเข้าสู่ระบบด้วย LINE ก่อน');
   return ctx;
 }
 

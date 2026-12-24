@@ -1,21 +1,24 @@
 /**
  * API (Web App): หน้าเว็บบน GitHub Pages เรียกด้วย
  *   GET  <URL>?action=ping
- *   POST <URL>  Content-Type: text/plain  body = {"action":"...","payload":{...},"idToken":"..."}
+ *   POST <URL>  Content-Type: text/plain  body = {"action":"...","payload":{...},"session":"s_..."}
  * (text/plain เลี่ยง CORS preflight — D10) ตอบเป็น JSON {ok:true,data} หรือ {ok:false,error:{code,message}}
- * action 3 กลุ่ม: สาธารณะ (อ่านอย่างเดียว) · ผู้ใช้ LINE (ต้องส่ง idToken ตรวจกับ LINE ทุกครั้ง) · เจ้าหน้าที่ (ขั้นถัดไป)
+ * action 3 กลุ่ม: สาธารณะ (อ่านอย่างเดียว) · ผู้ใช้ (ต้องส่งบัตรผ่านที่ได้จาก auth.line) · เจ้าหน้าที่ (ขั้นถัดไป)
  */
-var API_VERSION = '2.7';
+var API_VERSION = '3.0';
 
 var PUBLIC_ACTIONS = {
   ping: function () { return { name: 'ASP กำแพงเพชร', version: API_VERSION, time: new Date().toISOString() }; },
+  'auth.line': function (payload) { return loginLine_(payload.id_token); },
   'categories.list': function () {
     return dbAll_('Categories').sort(function (a, b) { return a.sort - b.sort; });
   }
 };
 
-// action ของผู้ใช้ที่ล็อกอินด้วย LINE: run(ctx, payload)
+// action ของผู้ใช้ที่เข้าสู่ระบบแล้ว: run(ctx, payload)
 var USER_ACTIONS = {
+  'auth.logout': function (ctx) { return authLogout_(ctx); },
+  'auth.logoutAll': function (ctx) { return authLogoutAll_(ctx); },
   'me.get': function (ctx) { return meGet_(ctx); },
   'me.consent': function (ctx, payload) { return meConsent_(ctx, payload); },
   'staff.bind': function (ctx, payload) { return staffBind_(ctx, payload); },
@@ -79,23 +82,23 @@ function doPost(e) {
   } catch (err) {
     return json_({ ok: false, error: { code: 'BAD_REQUEST', message: 'ข้อมูลที่ส่งมาอ่านไม่ได้ ส่งเป็น JSON ในรูปแบบ {"action":"..."}' } });
   }
-  return respond_(req.action, req.payload || {}, req.idToken || null);
+  return respond_(req.action, req.payload || {}, { session: req.session, idToken: req.idToken });
 }
 
-function respond_(action, payload, idToken) {
+function respond_(action, payload, auth) {
   try {
-    return json_({ ok: true, data: route_(action, payload, idToken) });
+    return json_({ ok: true, data: route_(action, payload, auth) });
   } catch (err) {
     if (!err.code) { Logger.log('ERROR ' + err.message); return json_({ ok: false, error: { code: 'ERROR', message: 'ระบบหลังบ้านขัดข้อง ลองใหม่อีกครั้ง' } }); }
     return json_({ ok: false, error: { code: err.code, message: err.message, detail: err.detail || undefined } });
   }
 }
 
-function route_(action, payload, idToken) {
+function route_(action, payload, auth) {
   if (PUBLIC_ACTIONS[action]) return PUBLIC_ACTIONS[action](payload);
-  var ctx = authenticate_(idToken);
+  var ctx = authenticate_(auth);
   var ua = USER_ACTIONS[action];
-  if (ua) return ua(requireLine_(ctx), payload);
+  if (ua) return ua(requireUser_(ctx), payload);
   var sa = STAFF_ACTIONS[action];
   if (sa) {
     var staff = requireStaff_(ctx, sa.minLevel);
@@ -110,18 +113,18 @@ function apiError_(code, message) {
   return e;
 }
 
-/** เจ้าหน้าที่ที่ผูกกับบัญชี LINE นี้ (ผูกด้วยรหัสครั้งเดียว: staff.bind) หรือ null */
-function staffByLine_(lineUserId) {
-  if (!lineUserId) return null;
-  return dbAll_('Staff').filter(function (s) { return s.line_user_id === lineUserId && s.active === 'ใช่'; })[0] || null;
+/** เจ้าหน้าที่ที่ผูกกับบัญชีนี้ (ผูกด้วยรหัสครั้งเดียว: staff.bind) หรือ null */
+function staffByUser_(userId) {
+  if (!userId) return null;
+  return dbAll_('Staff').filter(function (s) { return s.user_id === userId && s.active === 'ใช่'; })[0] || null;
 }
 
 /** ต้องเป็นเจ้าหน้าที่ที่ใช้งานอยู่ และระดับไม่ต่ำกว่า minLevel ('อำเภอ' < 'จังหวัด') */
 function requireStaff_(ctx, minLevel) {
-  if (!ctx || ctx.kind !== 'line') throw apiError_('FORBIDDEN', 'ต้องเข้าสู่ระบบด้วย LINE ก่อน');
+  if (!ctx || ctx.kind !== 'user') throw apiError_('FORBIDDEN', 'ต้องเข้าสู่ระบบก่อน');
   var order = ['อำเภอ', 'จังหวัด'];
-  var me = staffByLine_(ctx.lineUserId);
-  if (!me) throw apiError_('FORBIDDEN', 'บัญชี LINE นี้ยังไม่ได้เป็นเจ้าหน้าที่ ถ้าเป็นเจ้าหน้าที่ ให้ผูกบัญชีด้วยรหัสจากผู้ดูแลระบบ');
+  var me = staffByUser_(ctx.userId);
+  if (!me) throw apiError_('FORBIDDEN', 'บัญชีนี้ยังไม่ได้เป็นเจ้าหน้าที่ ถ้าเป็นเจ้าหน้าที่ ให้ผูกบัญชีด้วยรหัสจากผู้ดูแลระบบ');
   if (order.indexOf(me.level) < order.indexOf(minLevel || 'อำเภอ')) throw apiError_('FORBIDDEN', 'ต้องเป็นเจ้าหน้าที่ระดับ' + minLevel + 'ขึ้นไป');
   return me;
 }

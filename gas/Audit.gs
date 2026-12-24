@@ -1,6 +1,6 @@
 /**
  * ชั้นเขียนข้อมูล: ทุกการเพิ่ม/แก้ผ่านฟังก์ชันเหล่านี้ → ล็อกกันชนกัน + เขียน AuditLog (D10, D12)
- * actor = อีเมลเจ้าหน้าที่ หรือ "line:<userId ย่อ>" หรือ "system"
+ * actor = อีเมลเจ้าหน้าที่ หรือ "user:<user_id>" หรือ "system"
  */
 function ss_() {
   var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
@@ -32,7 +32,7 @@ function withLock_(fn) {
 function maskForAudit_(obj) {
   if (!obj || typeof obj !== 'object') return obj;
   var o = {};
-  Object.keys(obj).forEach(function (k) { o[k] = (k === 'line_user_id' || k === 'phone' || k === 'owner_phone' || k === 'bind_code' || k === 'boundary_geojson' || k === 'lat' || k === 'lng') ? '***' : obj[k]; });
+  Object.keys(obj).forEach(function (k) { o[k] = (k === 'line_user_id' || k === 'google_sub' || k === 'google_email' || k === 'phone' || k === 'owner_phone' || k === 'bind_code' || k === 'boundary_geojson' || k === 'lat' || k === 'lng') ? '***' : obj[k]; });
   return o;
 }
 

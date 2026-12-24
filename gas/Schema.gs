@@ -1,5 +1,5 @@
 /**
- * โครงสร้างฐานข้อมูล 12 แผ่นงาน (ตาม docs/01-concept.md หัวข้อ "โครงสร้างฐานข้อมูล")
+ * โครงสร้างฐานข้อมูล 14 แผ่นงาน (ตาม docs/01-concept.md หัวข้อ "โครงสร้างฐานข้อมูล")
  * หัวคอลัมน์เป็นชื่ออังกฤษ snake_case เพื่อให้ API คงที่ ส่วนความหมายภาษาไทยอยู่ในคอมเมนต์
  * เพิ่มคอลัมน์ใหม่: ต่อท้ายรายการ headers แล้วรัน setupSystem() ซ้ำ (ไม่ลบข้อมูลเดิม)
  */
@@ -17,7 +17,7 @@ var ASP_SCHEMA = [
       'base_lat', 'base_lng', 'show_public', // show_public = ASP ยินยอมให้แสดงเบอร์และจุดจอดต่อสาธารณะ
       'fee_mode', 'free_km', 'fee_bands', 'fee_per_km', 'waive_rai', 'min_charge',
       'availability', 'machine_count', 'readiness_level', 'trainings',
-      'verified_by', 'verified_at', 'rating_avg', 'consent_at', 'created_at', 'status', 'base_subdistrict'],
+      'verified_by', 'verified_at', 'rating_avg', 'consent_at', 'created_at', 'status', 'base_subdistrict', 'user_id'],
     validations: [
       { col: 'fee_mode', values: ['ฟรี', 'ช่วงระยะ', 'ต่อกม.'] },
       { col: 'availability', values: ['ว่าง', 'เต็ม'] },
@@ -32,8 +32,8 @@ var ASP_SCHEMA = [
       { col: 'active', values: ['ใช่', 'ไม่'] }
     ] },
 
-  { name: 'Farmers', // เกษตรกร (เข้าสู่ระบบด้วย LINE)
-    headers: ['farmer_id', 'line_user_id', 'name', 'phone', 'district', 'subdistrict', 'font_size', 'consent_at', 'consent_version', 'created_at'] },
+  { name: 'Farmers', // เกษตรกร
+    headers: ['farmer_id', 'line_user_id', 'name', 'phone', 'district', 'subdistrict', 'font_size', 'consent_at', 'consent_version', 'created_at', 'user_id'] },
 
   { name: 'Plots', // แปลง (สิ่งที่ไม่ค่อยเปลี่ยน)
     headers: ['plot_id', 'farmer_id', 'label', 'district', 'subdistrict', 'lat', 'lng',
@@ -76,11 +76,18 @@ var ASP_SCHEMA = [
     validations: [{ col: 'status', values: ['ใหม่', 'กำลังดำเนินการ', 'ปิดเรื่อง'] }] },
 
   { name: 'Staff', // เจ้าหน้าที่และสิทธิ์ 2 ระดับ (D12)
-    headers: ['email', 'name', 'level', 'districts', 'active', 'created_at', 'line_user_id', 'bind_code', 'bind_expires'],
+    headers: ['email', 'name', 'level', 'districts', 'active', 'created_at', 'line_user_id', 'bind_code', 'bind_expires', 'user_id'],
     validations: [
       { col: 'level', values: ['จังหวัด', 'อำเภอ'] },
       { col: 'active', values: ['ใช่', 'ไม่'] }
     ] },
+
+  { name: 'Users', // บัญชีกลาง 1 คน 1 แถว ผูกได้หลายทางเข้า (D43)
+    headers: ['user_id', 'name', 'line_user_id', 'google_sub', 'google_email', 'phone', 'phone_verified_at', 'phone_verified_by', 'created_at', 'status'],
+    validations: [{ col: 'status', values: ['ใช้งาน', 'ระงับ'] }] },
+
+  { name: 'Sessions', // บัตรผ่าน 30 วัน เก็บเฉพาะค่าแฮช
+    headers: ['session_hash', 'user_id', 'method', 'created_at', 'expires_at'] },
 
   { name: 'AuditLog', // บันทึกการแก้ไข
     headers: ['time', 'actor', 'sheet', 'record_id', 'action', 'old_value', 'new_value'] }

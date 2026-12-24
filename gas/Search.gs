@@ -13,7 +13,7 @@ var SEARCH_SYNONYMS = {
 };
 
 function requireConsented_(ctx) {
-  var f = findFarmer_(ctx.lineUserId);
+  var f = findFarmer_(ctx.userId);
   if (!f || !f.consent_at || String(f.consent_version) !== CONSENT_VERSION) throw apiError_('CONSENT_REQUIRED', 'กรุณายอมรับความยินยอมข้อมูลส่วนบุคคลก่อนใช้งาน');
   return ctx;
 }
