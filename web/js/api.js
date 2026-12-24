@@ -1,10 +1,11 @@
 // ตัวเรียก API (Google Apps Script Web App) — POST แบบ text/plain เลี่ยง CORS preflight (D10)
-// ไม่ส่ง userId จากหน้าเว็บ: ฝั่ง GAS ตรวจ ID token เองทุกคำขอ (เปิดใช้ในขั้น 1.1)
+// แนบบัตรผ่านของระบบให้ทุกคำขอ (auth.js) ไม่ส่งรหัสผู้ใช้จากหน้าเว็บ หลังบ้านหาเจ้าของบัตรเอง
 window.ASP_API = (function () {
   "use strict";
   var TIMEOUT_MS = 15000;
 
-  function call(action, payload, idToken) {
+  function call(action, payload) {
+    var session = action === "auth.line" || action === "ping" || !window.ASP_AUTH ? null : window.ASP_AUTH.session();
     var url = (window.ASP_CONFIG || {}).API_URL;
     if (!url) {
       return Promise.reject(new Error("ยังไม่ได้ตั้งค่าที่อยู่ระบบหลังบ้าน (API_URL ใน js/config.js)"));
@@ -14,7 +15,7 @@ window.ASP_API = (function () {
     return fetch(url, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: action, payload: payload || {}, idToken: idToken || null }),
+      body: JSON.stringify({ action: action, payload: payload || {}, session: session || undefined }),
       signal: ctl ? ctl.signal : undefined
     }).then(function (res) {
       if (!res.ok) throw new Error("ระบบหลังบ้านตอบผิดปกติ (" + res.status + ") ลองใหม่อีกครั้ง");
@@ -23,6 +24,7 @@ window.ASP_API = (function () {
       if (!body.ok) {
         var err = new Error((body.error && body.error.message) || "เกิดข้อผิดพลาด ลองใหม่อีกครั้ง");
         err.code = body.error && body.error.code; err.detail = body.error && body.error.detail;
+        if (err.code === "AUTH_INVALID" && session) window.ASP_AUTH.rejected(session);
         throw err;
       }
       return body.data;
