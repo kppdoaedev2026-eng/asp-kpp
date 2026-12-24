@@ -7,7 +7,7 @@ window.ASP_STAFF = (function () {
 
   // box = #page · ctx = {me, call(action,payload)→Promise, onBound()}
   function render(box, ctx) {
-    if (ctx.me && ctx.me.method === "phone") { box.innerHTML = '<section class="card"><h2>ต้องเข้าด้วย LINE</h2><p>เมนูเจ้าหน้าที่เห็นข้อมูลหลายคน จึงเข้าด้วยเบอร์โทรไม่ได้ ไปที่หน้า "บัญชี" ออกจากระบบ แล้วเข้าใหม่ด้วย LINE</p></section>'; return; }
+    if (ctx.me && ctx.me.method === "phone") { box.innerHTML = '<section class="card"><h2>ต้องเข้าด้วย LINE หรือ Gmail</h2><p>เมนูเจ้าหน้าที่เห็นข้อมูลหลายคน จึงเข้าด้วยเบอร์โทรไม่ได้ ไปที่หน้า "บัญชี" ออกจากระบบ แล้วเข้าใหม่ด้วย LINE หรือ Gmail</p></section>'; return; }
     if (!ctx.me || !ctx.me.staff) return renderBind(box, ctx);
     renderStaff(box, ctx);
   }

@@ -6,13 +6,13 @@ const soon = () => jwt(Math.floor(Date.now() / 1000) + 3600);
 // o = {stored, storageBroken, inClient, lineLoggedIn, idToken, hash, search, reply(body)}
 function boot(o) {
   const log = { sdk: 0, requests: [], login: [], liffLogout: 0, replaced: [] };
-  const mem = {}; if (o.stored) mem['asp-session'] = o.stored;
+  const mem = {}; if (o.stored) mem['asp-session'] = o.stored; Object.assign(mem, o.mem || {});
   const storage = (m) => ({ getItem: k => { if (o.storageBroken) throw new Error('blocked'); return k in m ? m[k] : null; }, setItem: (k, v) => { if (o.storageBroken) throw new Error('blocked'); m[k] = String(v); }, removeItem: k => { if (o.storageBroken) throw new Error('blocked'); delete m[k]; } });
   const smem = o.sessionMem || {};
-  const location = { origin: 'https://x.io', pathname: '/asp-kpp/', hash: o.hash || '', search: o.search || '', reload() {} };
+  const location = { origin: 'https://x.io', pathname: '/asp-kpp/', hash: o.hash || '', search: o.search || '', reload() {}, assign(u) { log.assigned = u; } };
   let logged = !!o.lineLoggedIn;
   const liff = { init: () => Promise.resolve(), isInClient: () => !!o.inClient, isLoggedIn: () => logged, getIDToken: () => o.idToken === undefined ? soon() : o.idToken, login: (a) => { log.login.push(a); }, logout: () => { logged = false; log.liffLogout++; } };
-  const w = { ASP_CONFIG: { LIFF_ID: 'L', API_URL: 'https://api' }, localStorage: storage(mem), sessionStorage: storage(smem), location, navigator: { userAgent: o.inClient ? 'Line/13' : 'Chrome' },
+  const w = { ASP_CONFIG: { LIFF_ID: 'L', API_URL: 'https://api', GOOGLE_CLIENT_ID: 'gid' }, crypto: globalThis.crypto, Uint8Array, Array, localStorage: storage(mem), sessionStorage: storage(smem), location, navigator: { userAgent: o.inClient ? 'Line/13' : 'Chrome' },
     history: { replaceState: (a, b, u) => { log.replaced.push(u); } }, setTimeout, clearTimeout, atob, Date, JSON, Promise, Error, TypeError, console, AbortController, URLSearchParams,
     document: { createElement: () => ({}), head: { appendChild: (s) => { log.sdk++; w.liff = liff; setTimeout(() => s.onload(), 0); } } },
     fetch: (u, q) => { const b = JSON.parse(q.body); log.requests.push(b); return Promise.resolve({ ok: true, json: () => Promise.resolve(o.reply ? o.reply(b) : { ok: true, data: b.action === 'auth.line' ? { session: 's_new', expires_at: 'x' } : {} }) }); } };
@@ -82,5 +82,24 @@ const code = (p) => p.then(() => null, e => e.code || e.message);
   const flagOf = (hash, later) => { const m = {}, on = {}, loc = { hash }, w = { location: loc, localStorage: { getItem: k => m[k] || null, setItem: (k, v) => { m[k] = v; } }, addEventListener: (n, f) => { on[n] = f; } }; w.window = w; vm.createContext(w);
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'phone.js'), 'utf8'), w); if (later) { loc.hash = later; if (on.hashchange) on.hashchange(); } loc.hash = '#account'; return w.ASP_PHONE.visible(); };
   assert.strictEqual(flagOf('#phone'), true); assert.strictEqual(flagOf('#home', '#phone'), true); assert.strictEqual(flagOf('#home'), false);
+  // Gmail: ไป Google พร้อม state/nonce กลับมาแลกบัตรครั้งเดียว โทเค็นหายจากที่อยู่
+  const gtok = (n) => 'h.' + Buffer.from(JSON.stringify({ nonce: n })).toString('base64url') + '.s', gok = b => ({ ok: true, data: b.action === 'auth.google' ? { session: 's_g' } : {} });
+  const go = async (mode, stored) => { const b = boot({ hash: '#plots', stored }); b.A.google(mode); const q = new URL(b.log.assigned).searchParams; return { q, mem: { ...b.mem }, url: b.log.assigned }; };
+  let g = await go('login'); assert.ok(g.url.startsWith('https://accounts.google.com/o/oauth2/v2/auth?')); assert.strictEqual(g.q.get('redirect_uri'), 'https://x.io/asp-kpp/'); assert.strictEqual(g.q.get('response_type'), 'id_token'); assert.match(g.q.get('state'), /^[0-9a-f]{32}$/); assert.notStrictEqual(g.q.get('state'), g.q.get('nonce'));
+  const back = (q, tok) => '#state=' + q.get('state') + '&id_token=' + (tok || gtok(q.get('nonce'))) + '&authuser=0';
+  t = boot({ hash: back(g.q), mem: g.mem, reply: gok }); assert.strictEqual((await t.A.start()).loggedIn, true); assert.deepStrictEqual(t.log.requests.map(r => r.action), ['auth.google']); assert.strictEqual(t.A.session(), 's_g'); assert.strictEqual(t.log.replaced[0], '/asp-kpp/'); assert.strictEqual(t.log.replaced.pop(), '/asp-kpp/#plots'); assert.ok(!('asp-google' in t.mem)); assert.strictEqual(t.log.sdk, 0);
+  // ลิงก์ที่แนบโทเค็นของคนอื่น: ไม่เคยกดปุ่ม · state ไม่ตรง · nonce ไม่ตรง · เก่าเกินไป → ไม่ส่งไปหลังบ้าน
+  const stale = { 'asp-google': JSON.stringify({ ...JSON.parse(g.mem['asp-google']), at: Date.now() - 16 * 60000 }) };
+  for (const [h, m] of [[back(g.q), {}], [back(g.q).replace('state=', 'state=0'), g.mem], [back(g.q, gtok('x')), g.mem], [back(g.q, 'junk'), g.mem], [back(g.q), stale]]) { t = boot({ hash: h, mem: m, reply: gok }); const r = await t.A.start(); assert.strictEqual(r.loggedIn, false); assert.match(r.message, /ไม่สำเร็จ/); assert.strictEqual(t.log.requests.length, 0); assert.strictEqual(t.log.replaced[0], '/asp-kpp/'); }
+  t = boot({ hash: back(g.q), mem: {}, stored: 's_old', reply: gok }); assert.strictEqual((await t.A.start()).loggedIn, true); assert.strictEqual(t.A.session(), 's_old'); assert.strictEqual(t.log.requests.length, 0);
+  // กดยกเลิก · หลังบ้านไม่รับ
+  t = boot({ hash: '#state=' + g.q.get('state') + '&error=access_denied', mem: g.mem }); assert.deepStrictEqual({ ...(await t.A.start()) }, { loggedIn: false, message: '' }); assert.strictEqual(t.log.replaced.pop(), '/asp-kpp/#plots'); // ยังจำหน้าที่ตั้งใจจะไป
+  t = boot({ hash: back(g.q), mem: g.mem, reply: () => ({ ok: false, error: { code: 'GOOGLE_NOT_OPEN', message: 'เฉพาะผู้ทดสอบ' } }) }); assert.deepStrictEqual({ ...(await t.A.start()) }, { loggedIn: false, message: 'เฉพาะผู้ทดสอบ' });
+  // ผูก Gmail: ใช้บัตรเดิม ไม่ออกบัตรใหม่ · ไม่สำเร็จก็ยังอยู่ในบัญชีเดิม
+  g = await go('link', 's_ph'); t = boot({ hash: back(g.q), mem: g.mem, reply: gok }); assert.strictEqual((await t.A.start()).loggedIn, true); assert.deepStrictEqual(t.log.requests.map(r => r.action + r.session), ['me.googleLinks_ph']); assert.strictEqual(t.A.session(), 's_ph'); assert.strictEqual(t.log.replaced.pop(), '/asp-kpp/#account'); assert.match(t.A.note(), /ผูก Gmail แล้ว/);
+  t = boot({ hash: back(g.q), mem: g.mem, reply: () => ({ ok: false, error: { code: 'HAS_DATA', message: 'มีข้อมูล' } }) }); await t.A.start(); assert.strictEqual(t.A.session(), 's_ph'); assert.strictEqual(t.A.note(), 'มีข้อมูล');
+  t = boot({ hash: '#state=' + g.q.get('state') + '&error=access_denied', mem: g.mem }); assert.strictEqual((await t.A.start()).loggedIn, true); assert.match(t.A.note(), /ยังไม่ได้ผูก/); assert.strictEqual(t.log.requests.length, 0);
+  { const m = { ...g.mem }; delete m['asp-session']; t = boot({ hash: back(g.q), mem: m, reply: gok }); assert.strictEqual((await t.A.start()).loggedIn, false); assert.strictEqual(t.log.requests.length, 0); } // ออกจากระบบไประหว่างผูก ต้องไม่กลายเป็นการเข้าใหม่
+  t = boot({ inClient: true }); assert.strictEqual(t.A.otherApp(), true); t = boot({}); assert.strictEqual(t.A.otherApp(), false);
   console.log('ผ่านทั้งหมด: เข้าสู่ระบบฝั่งหน้าเว็บ');
 })().catch(e => { console.error(e); process.exit(1); });

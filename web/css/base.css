@@ -249,3 +249,5 @@ summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:p
 .code-big{font:700 28px/40px var(--font-display);letter-spacing:.08em}
 #reg-code summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:pointer}
 #reg-code > .btn-tap{margin-top:var(--space-3)}
+.btn-google{display:flex;align-items:center;justify-content:center;gap:var(--space-3)}
+.login-row > div{min-width:0;overflow-wrap:anywhere}

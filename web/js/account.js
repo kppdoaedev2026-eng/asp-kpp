@@ -17,7 +17,7 @@ window.ASP_ACCOUNT = (function () {
       '<section class="card"><h2>ผู้ให้บริการ (ASP)</h2>' + (p
         ? link("#inbox", "งานเข้า", p.name) + link("#pricing", "ราคาของฉัน", "ราคาบริการและค่าเคลื่อนย้าย")
         : link("#register", "สมัครเป็น ASP", "รับงานจากเกษตรกรใกล้บ้าน")) + "</section>" +
-      '<section class="card"><h2>เจ้าหน้าที่ สนง.เกษตร</h2>' + (me.method === "phone" ? "<p>เมนูเจ้าหน้าที่ใช้ได้เมื่อเข้าด้วย LINE</p>" : link("#staff", st ? "งานเจ้าหน้าที่" : "ผูกบัญชีเจ้าหน้าที่", st ? "ระดับ" + st.level : "ใช้รหัสจากผู้ดูแลระบบ")) + "</section>" +
+      '<section class="card"><h2>เจ้าหน้าที่ สนง.เกษตร</h2>' + (me.method === "phone" ? "<p>เมนูเจ้าหน้าที่ใช้ได้เมื่อเข้าด้วย LINE หรือ Gmail</p>" : link("#staff", st ? "งานเจ้าหน้าที่" : "ผูกบัญชีเจ้าหน้าที่", st ? "ระดับ" + st.level : "ใช้รหัสจากผู้ดูแลระบบ")) + "</section>" +
       '<div id="ac-msg" role="status" aria-live="polite"></div><div class="actions">' +
       '<button type="button" id="ac-out" class="asp-btn asp-btn-quiet asp-block btn-tap">ออกจากระบบ</button>' +
       '<button type="button" id="ac-out-all" class="asp-btn asp-btn-danger asp-block btn-tap">ออกจากระบบทุกเครื่อง</button></div>';
