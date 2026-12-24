@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ตัวอย่างหน้าตาใหม่ – ASP กำแพงเพชร</title>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>/* คัดลอกจาก design/tokens.css เพื่อให้เปิดไฟล์เดี่ยวได้ */
+:root{
+  --leaf-800: #154A2E;
+  --leaf-700: #1E5E3A;
+  --leaf-100: #E1F0E4;
+  --gold-500: #E8A317;
+  --gold-ink: #3B2A00;
+  --gold-100: #FBF0D2;
+  --paddy-50: #F1F4EE;
+  --surface: #FFFFFF;
+  --line: #D7DFD3;
+  --line-strong: #7B8978;
+  --ink: #14241A;
+  --ink-muted: #475449;
+  --on-leaf: #FFFFFF;
+  --danger: #9B1C1C;
+  --danger-100: #FBE4E2;
+  --line-brand: #06C755;
+  --focus: #1D5FD1;
+  --cat-soil: #8A4B22;
+  --cat-soil-100: #F6E6DA;
+  --cat-plant: #2F7D32;
+  --cat-plant-100: #E2F1E2;
+  --cat-care: #0F766E;
+  --cat-care-100: #DCF1EE;
+  --cat-drone: #1D5FD1;
+  --cat-drone-100: #E2EBFB;
+  --cat-harvest: #9A6400;
+  --cat-harvest-100: #FAEFD3;
+  --cat-haul: #B53D0B;
+  --cat-haul-100: #FBE5DA;
+  --cat-residue: #56691A;
+  --cat-residue-100: #ECF1D8;
+  --cat-lab: #7A4BB0;
+  --cat-lab-100: #EFE7F8;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+  --shadow-sheet: 0 -8px 24px rgba(20,36,26,0.14);
+  --shadow-pin: 0 2px 6px rgba(20,36,26,0.30);
+  --font-display: "Mitr", "Sarabun", system-ui, sans-serif;
+  --font-body: "Sarabun", "Noto Sans Thai", system-ui, sans-serif;
+  --ease: cubic-bezier(.2,.8,.2,1);
+  --ease-bounce: cubic-bezier(.3,1.4,.5,1);
+  --dur-press: 120ms;
+  --dur-base: 200ms;
+  --dur-sheet: 280ms;
+  --dur-pin: 220ms;
+}</style>
+<style>
+/* ภาพตัวอย่างเท่านั้น ค่าใหม่ (--n-*) จะเพิ่มใน tokens.json เมื่อเจ้าของเลือกแบบแล้ว */
+:root{--n-sky:#FCE9BE;--n-sky-2:#F4F3DD;--n-hill:#8DB98A;--n-field-1:#2C7A4B;--n-field-2:#236A40;--n-mist:#F6F8F3;
+ --n-shadow:0 1px 2px rgba(20,36,26,.06),0 6px 18px rgba(20,36,26,.07);--text:"IBM Plex Sans Thai Looped","Sarabun",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#E3E8E0;color:var(--ink);font:400 17px/26px var(--text);-webkit-font-smoothing:antialiased}
+.doc{max-width:1640px;margin:0 auto;padding:32px 24px 64px}
+.doc>h1{font:600 30px/40px Anuphan;margin:0 0 4px}.doc>p{margin:0 0 24px;max-width:70ch}
+.dir{margin:0 0 48px}.dir>h2{font:600 24px/34px Anuphan;margin:0}.dir>p{margin:4px 0 16px;max-width:75ch;color:var(--ink-muted)}
+.row{display:flex;flex-wrap:wrap;gap:24px}
+figure{margin:0}figcaption{font-weight:600;margin:0 0 8px}
+.ph{width:375px;height:812px;border-radius:32px;overflow:hidden;background:var(--n-mist);position:relative;display:flex;flex-direction:column;box-shadow:0 12px 32px rgba(20,36,26,.18)}
+.ph *{font-synthesis:none}
+.A,.B{--head:Anuphan}
+.scr{flex:1;overflow:hidden;position:relative}
+svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h3,h4{margin:0;font-family:var(--head);font-weight:600}
+p{margin:0}.mut{color:var(--ink-muted);font-size:16px;line-height:24px}
+.btn{min-height:52px;border-radius:14px;border:0;font:600 18px/24px var(--text);display:flex;align-items:center;justify-content:center;gap:10px;padding:0 16px;width:100%;color:var(--ink);background:var(--surface);cursor:pointer}
+.btn.pri{background:var(--leaf-700);color:#fff}.btn.ton{background:var(--leaf-100);color:var(--leaf-800)}.btn.out{box-shadow:inset 0 0 0 1.5px var(--line-strong)}
+.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:2px 12px;font-weight:600;font-size:16px;line-height:26px;white-space:nowrap}
+.chip.g{background:var(--leaf-100);color:var(--leaf-800)}.chip.y{background:var(--gold-100);color:var(--gold-ink)}
+.ib{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--surface);position:relative;border:0;color:var(--leaf-800);box-shadow:var(--n-shadow);flex:none}
+.ib b{position:absolute;top:-3px;right:-3px;min-width:24px;height:24px;border-radius:12px;background:var(--danger);color:#fff;font-size:16px;line-height:24px;text-align:center;padding:0 6px}
+.nav{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);padding:8px 8px 14px;box-shadow:0 -4px 16px rgba(20,36,26,.07);position:relative}
+.nav a{display:flex;flex-direction:column;align-items:center;font-weight:600;font-size:16px;line-height:22px;color:var(--ink-muted);gap:2px;white-space:nowrap}
+.nav i{width:60px;height:34px;border-radius:17px;display:grid;place-items:center}
+.nav .on{color:var(--leaf-800)}.nav .on i{background:var(--leaf-100)}
+.cd{background:var(--surface);border-radius:20px;box-shadow:var(--n-shadow);padding:16px}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:20px 0 10px}.sec h3{font-size:20px;line-height:28px}.sec a{font-weight:600;color:var(--leaf-700)}
+.av{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font:600 24px/1 var(--head);background:var(--cat-soil-100);color:var(--cat-soil);flex:none}
+.sp{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.price{font:600 34px/40px var(--head);color:var(--gold-500)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+/* A */
+.land{position:absolute;inset:0 0 auto 0;width:100%;display:block}
+.A .hd{position:relative;padding:20px 16px 0;height:226px}
+.A .hd h3{font-size:28px;line-height:36px;margin-top:14px;text-wrap:balance}
+.srch{display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;min-height:56px;padding:0 16px;box-shadow:var(--n-shadow);color:var(--ink-muted);position:relative}
+.A .bd{padding:0 16px;margin-top:-28px;position:relative}
+.ct{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px;margin-top:18px;text-align:center;font-weight:600;font-size:16px;line-height:20px}
+.ct i{width:62px;height:62px;border-radius:20px;margin:0 auto 6px;display:grid;place-items:center;color:#fff;background:var(--c)}.ct i svg{width:32px;height:32px}
+.todo{border-radius:20px;background:var(--leaf-800);color:#fff;padding:16px;margin-top:18px}
+.todo .btn{background:var(--gold-500);color:var(--gold-ink);width:auto;min-height:48px}
+/* B */
+.B{--n-mist:#fff}
+.B .hd{padding:20px 16px 0}.B .hd h3{font-size:30px;line-height:38px;margin:18px 0 14px;text-wrap:balance}
+.B .srch{box-shadow:inset 0 0 0 1.5px var(--line-strong)}
+.B .bd{padding:0 16px}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.big a{border-radius:18px;background:var(--cb);color:var(--c);min-height:92px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;font:600 18px/24px var(--head)}
+.big .ic{min-height:76px;align-items:center;justify-content:center}.big svg{width:32px;height:32px}
+.B .cd{box-shadow:none;border:1.5px solid var(--line)}
+.B .nav{box-shadow:none;border-top:1.5px solid var(--line)}
+/* login */
+.lg{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:28px 28px 0 0;padding:28px 20px 24px;display:grid;gap:12px}
+.lg h3{font-size:26px;line-height:34px}
+.btn.line{background:#06C755;color:#0B2413}
+.btn .g{width:24px;height:24px}
+/* noti */
+.top{display:flex;align-items:center;gap:12px;padding:20px 16px 12px}.top h3{font-size:26px;line-height:34px;flex:1}
+.nt{display:flex;gap:12px;padding:14px;border-radius:18px;margin-bottom:8px;align-items:flex-start}
+.nt.new{background:var(--surface);box-shadow:var(--n-shadow)}.B .nt.new{box-shadow:none;background:var(--leaf-100)}
+.nt i{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;flex:none;background:var(--cb);color:var(--c)}
+.nt div{flex:1}.nt h4{font:600 18px/26px var(--text)}.nt .dot{width:12px;height:12px;border-radius:50%;background:var(--danger);margin-top:8px;flex:none}
+.day{font-weight:600;color:var(--ink-muted);margin:14px 4px 8px}
+/* job */
+.rc{background:var(--leaf-800);color:#fff;border-radius:22px;padding:26px 18px 18px;position:relative;margin-top:14px}
+.rc::before{content:"";position:absolute;left:18px;right:18px;top:10px;height:6px;background:radial-gradient(circle at 3px 3px,var(--n-mist) 3px,transparent 3.5px) 0 0/14px 6px repeat-x}
+.rc .sp{padding:5px 0}.rc hr{border:0;border-top:1.5px dashed rgba(255,255,255,.45);margin:8px 0}
+.st{display:grid;grid-template-columns:repeat(4,1fr);margin-top:16px;text-align:center;font-size:16px;line-height:22px;font-weight:600}
+.st span{position:relative;padding-top:34px;color:var(--ink-muted)}.st span::before{content:"";position:absolute;top:0;left:50%;width:26px;height:26px;margin-left:-13px;border-radius:50%;background:var(--line);z-index:1}
+.st span::after{content:"";position:absolute;top:11px;left:-50%;width:100%;height:4px;background:var(--line)}.st span:first-child::after{display:none}
+.st .d{color:var(--leaf-800)}.st .d::before,.st .d::after{background:var(--leaf-700)}.st .n{color:var(--gold-ink)}.st .n::before{background:var(--gold-500);box-shadow:0 0 0 5px var(--gold-100)}.st .n::after{background:var(--leaf-700)}
+.foot{position:absolute;left:0;right:0;bottom:0;background:var(--surface);padding:14px 16px 20px;box-shadow:0 -4px 16px rgba(20,36,26,.08)}
+@media (max-width:460px){.doc{padding:20px 0}.doc>h1,.doc>p,.dir>h2,.dir>p,figcaption{padding:0 16px}.ph{width:100vw;border-radius:0}}
+</style>
+</head>
+<body>
+<div class="doc">
+<h1>หน้าตาใหม่ของเว็บแอป 2 แบบ</h1>
+<p>ชื่อ ราคา และงานทั้งหมดเป็นข้อมูลสมมติ ปุ่มในภาพยังกดไม่ได้</p>
+<div id="out"></div>
+</div>
+<script>
+(function(){
+var P={
+ bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16z"/><path d="M10 21h4"/>',home:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',plot:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',job:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h4"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>',find:'<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>',pin:'<path d="M12 21c5-5 7-8 7-11a7 7 0 0 0-14 0c0 3 2 6 7 11z"/><circle cx="12" cy="10" r="2.5"/>',call:'<path d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',back:'<path d="M15 5l-7 7 7 7"/>',ok:'<path d="M5 12l5 5 9-10"/>',money:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.500"/>',star:'<path d="M12 4l2.500 5 5.500.800-4 3.900 1 5.500-5-2.600-5 2.600 1-5.500-4-3.900 5.500-.800z"/>',
+ soil:'<circle cx="7" cy="16" r="4"/><circle cx="18" cy="18" r="2"/><path d="M4 12V7h7l2 6h6v3M11 16h5"/>',plant:'<path d="M12 21v-9M12 14c0-4-3-6-8-6 0 4 3 6 8 6zM12 11c0-4 3-6 8-6 0 4-3 6-8 6z"/>',care:'<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>',drone:'<circle cx="5" cy="6" r="2.500"/><circle cx="19" cy="6" r="2.500"/><circle cx="5" cy="18" r="2.500"/><circle cx="19" cy="18" r="2.500"/><path d="M7 8l10 8M17 8L7 16"/>',harvest:'<path d="M12 21V8M12 8c-2-1-2-4 0-5 2 1 2 4 0 5zM12 13c-3 0-4-2-4-4 3 0 4 2 4 4zM12 13c3 0 4-2 4-4-3 0-4 2-4 4zM12 18c-3 0-4-2-4-4 3 0 4 2 4 4zM12 18c3 0 4-2 4-4-3 0-4 2-4 4z"/>',haul:'<path d="M3 6h11v10H3zM14 9h4l3 4v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',residue:'<path d="M5 19c0-9 5-14 14-14 0 9-5 14-14 14zM5 19l8-8"/>',lab:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8"/>'};
+function I(n){return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+P[n]+'</svg>'}
+function V(c){return 'style="--c:var(--cat-'+c+');--cb:var(--cat-'+c+'-100)"'}
+var C=[['soil','เตรียมดิน'],['plant','ปลูก'],['care','ใส่ปุ๋ย'],['drone','โดรนพ่นยา'],['harvest','เก็บเกี่ยว'],['haul','ขนส่ง'],['residue','เศษซาก'],['lab','ตรวจดิน']];
+// ภาพทุ่งไถร่อง: ร่องดินวิ่งเข้าหาเส้นขอบฟ้า
+function land(h,hz){var vx=262,s='',n=22,w=1500,b=vx-w/2;for(var k=0;k<n;k++){var x1=b+k*w/n,x2=b+(k+1)*w/n;s+='<path fill="var(--n-field-'+(k%2+1)+')" d="M'+(vx-60+k*120/n)+' '+hz+'L'+(vx-60+(k+1)*120/n)+' '+hz+'L'+x2+' '+h+'L'+x1+' '+h+'z"/>'}
+ return '<svg class="land" viewBox="0 0 375 '+h+'" style="height:'+h+'px" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><defs><linearGradient id="sk'+h+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--n-sky-2)"/><stop offset="1" stop-color="var(--n-sky)"/></linearGradient></defs><rect width="375" height="'+h+'" fill="url(#sk'+h+')"/><circle cx="'+vx+'" cy="'+(hz-16)+'" r="34" fill="var(--gold-500)"/><path fill="var(--n-hill)" d="M0 '+(hz+2)+'V'+(hz-20)+'q50-20 105-4t95 6q60-20 110-4t65-4V'+(hz+2)+'z"/><rect y="'+hz+'" width="375" height="'+(h-hz)+'" fill="var(--n-field-2)"/>'+s+'</svg>'}
+function nav(on){return '<nav class="nav" aria-label="เมนูหลัก">'+[['home','หน้าแรก'],['plot','แปลง'],['job','งาน'],['me','บัญชี']].map(function(x){return '<a class="'+(x[0]===on?'on':'')+'"><i>'+I(x[0])+'</i>'+x[1]+'</a>'}).join('')+'</nav>'}
+var bell='<button class="ib" type="button" aria-label="แจ้งเตือน 3 รายการใหม่">'+I('bell')+'<b>3</b></button>';
+var loc='<span class="chip g" style="min-height:44px;padding:0 14px 0 10px">'+I('pin')+'แปลงหลังบ้าน 15 ไร่</span>';
+var asp='<div class="cd"><div style="display:flex;gap:12px"><div class="av">ก</div><div style="flex:1"><h4 style="font-size:19px;line-height:26px">กลุ่มบ้านทุ่งทอง</h4><p class="mut">3.2 กม. · 4.8 ดาว</p></div><span class="chip g" style="align-self:flex-start">ว่าง</span></div><div class="sp" style="margin:10px 0 12px"><span>ไถดะ 15 ไร่ ประมาณ</span><b style="font:600 22px/28px var(--head);color:var(--leaf-700)">4,800 บาท</b></div><div class="two"><button class="btn ton">'+I('call')+'โทร</button><button class="btn out">ขอจ้าง</button></div></div>';
+function homeA(){return '<div class="scr">'+land(226,112)+'<div class="hd"><div class="sp">'+loc+bell+'</div></div><div class="bd" style="margin-top:-70px"><h3 class="sr" style="font-size:26px;line-height:34px;color:#fff;margin:-34px 0 14px">วันนี้จ้างงานอะไรดี</h3><div class="srch">'+I('find')+'ค้นหา เช่น ไถ โดรนพ่นยา</div><div class="ct">'+C.map(function(c){return '<div '+V(c[0])+'><i>'+I(c[0])+'</i>'+c[1]+'</div>'}).join('')+'</div><div class="todo"><div class="sp"><div><p>มีราคารอคุณตอบ</p><h4 style="font-size:20px;line-height:28px">ไถดะ แปลงหลังบ้าน</h4></div><button class="btn">ดูราคา</button></div></div><div class="sec"><h3>ว่างใกล้แปลงคุณ</h3><a>ดูแผนที่</a></div>'+asp+'</div></div>'+nav('home')}
+function homeB(){return '<div class="scr"><div class="hd"><div class="sp">'+loc+bell+'</div><h3>วันนี้จ้างงานอะไรดี</h3><div class="srch">'+I('find')+'ค้นหา เช่น ไถ โดรนพ่นยา</div></div><div class="bd"><div class="big">'+C.slice(0,6).map(function(c){return '<a '+V(c[0])+'>'+I(c[0])+c[1]+'</a>'}).join('')+'</div><div class="sec"><h3>ว่างใกล้แปลงคุณ</h3><a>ดูแผนที่</a></div>'+asp+'</div></div>'+nav('home')}
+var G='<svg class="g" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22 12.200c0-.700-.060-1.300-.180-2H12v3.900h5.600a4.800 4.800 0 0 1-2.100 3.100v2.600h3.400c2-1.800 3.100-4.500 3.100-7.600z"/><path fill="#34A853" d="M12 22c2.800 0 5.200-.900 6.900-2.500l-3.400-2.600c-.900.600-2.100 1-3.500 1-2.700 0-5-1.800-5.800-4.300H2.700v2.700A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.200 13.600a6 6 0 0 1 0-3.800V7.100H2.700a10 10 0 0 0 0 9z"/><path fill="#EA4335" d="M12 6c1.500 0 2.900.500 4 1.500l3-3A10 10 0 0 0 2.700 7.100l3.500 2.700C7 7.600 9.300 6 12 6z"/></svg>';
+function login(t){var a=t==='A';return '<div class="scr">'+(a?land(470,250):'')+'<div style="position:relative;padding:'+(a?'56px 24px':'72px 20px 0')+'"><h3 style="font-size:36px;line-height:46px;text-wrap:balance">จ้างเกษตร<br>ใกล้บ้าน</h3><p style="font-size:18px;line-height:28px;margin-top:6px">หาคนไถ ปลูก พ่นยา เก็บเกี่ยว<br>ในกำแพงเพชร</p></div>'+(a?'':'<div class="big" style="margin:28px 20px 0;grid-template-columns:repeat(4,1fr)">'+C.map(function(c){return '<a '+V(c[0])+' aria-hidden="true" class="ic">'+I(c[0])+'</a>'}).join('')+'</div>')+'<div class="lg"><h3>เข้าสู่ระบบ</h3><button class="btn line">เข้าด้วย LINE</button><button class="btn out">'+G+'เข้าด้วย Gmail</button><button class="btn out">'+I('call')+'เข้าด้วยเบอร์โทร</button><p class="mut">ใช้ครั้งแรก เลือกทางไหนก็ได้ ระบบสร้างบัญชีให้ ผูกทางอื่นเพิ่มได้ภายหลัง</p></div></div>'}
+function nt(c,i,h,t,w,n){return '<div class="nt '+(n?'new':'')+'"><i '+V(c)+'>'+I(i)+'</i><div><h4>'+h+'</h4><p class="mut">'+t+'</p><p class="mut">'+w+'</p></div>'+(n?'<span class="dot" role="img" aria-label="ยังไม่อ่าน"></span>':'')+'</div>'}
+function noti(){return '<div class="scr"><div class="top"><h3>แจ้งเตือน</h3><button class="btn ton" style="width:auto;min-height:48px">อ่านแล้วทั้งหมด</button></div><div style="padding:0 12px"><p class="day">วันนี้</p>'+nt('harvest','money','ASP เสนอราคาแล้ว','ไถดะ แปลงหลังบ้าน แตะดูราคา','5 นาทีที่แล้ว',1)+nt('plant','ok','งานเสร็จแล้ว ให้คะแนนได้เลย','โดรนพ่นยา แปลงริมคลอง','1 ชั่วโมงที่แล้ว',1)+nt('haul','bell','ราคาจะหมดอายุพรุ่งนี้','รถเกี่ยวข้าว 12 ไร่','3 ชั่วโมงที่แล้ว',1)+'<p class="day">ก่อนหน้านี้</p>'+nt('drone','drone','เริ่มงานแล้ว','โดรนพ่นยา แปลงริมคลอง','เมื่อวาน 07:10 น.',0)+nt('lab','star','ASP ตอบรีวิวของคุณ','ยกร่องปลูกมันสำปะหลัง','22 ธ.ค.',0)+'</div></div>'+nav('')}
+function job(){return '<div class="scr"><div class="top"><button class="ib" type="button" aria-label="กลับ">'+I('back')+'</button><h3>ไถดะ 15 ไร่</h3></div><div style="padding:0 16px"><div class="cd"><div style="display:flex;gap:12px;align-items:center"><div class="av">ก</div><div><h4 style="font-size:19px;line-height:26px">กลุ่มบ้านทุ่งทอง</h4><p class="mut">แปลงหลังบ้าน · 26 ธ.ค.</p></div></div><div class="st"><span class="d">ส่งคำขอ</span><span class="n">ได้ราคา</span><span>ทำงาน</span><span>เสร็จ</span></div></div><div class="rc"><div class="sp"><span>ค่าไถ 15 ไร่ x 320</span><span>4,800</span></div><div class="sp"><span>ค่าเคลื่อนย้าย 3.2 กม.</span><span>ฟรี</span></div><hr><div class="sp"><span>รวมถึงแปลง</span><span class="price">4,800 บาท</span></div><p style="font-size:16px">ราคานี้ใช้ได้ถึง 31 ธ.ค.</p></div><p class="mut" style="margin:14px 4px">เมื่อยืนยันจ้าง ASP จะเห็นชื่อ เบอร์ และตำแหน่งแปลงของคุณ เพื่อเข้าไปทำงาน</p></div><div class="foot"><button class="btn pri">ยืนยันจ้าง 4,800 บาท</button><button class="btn" style="margin-top:6px;color:var(--leaf-800)">'+I('call')+'โทรคุยก่อน</button></div></div>'}
+function set(t,name,why,home){return '<section class="dir"><h2>'+name+'</h2><p>'+why+'</p><div class="row">'+[['เข้าสู่ระบบ',login(t)],['หน้าแรก',home()],['แจ้งเตือน',noti()],['ดูราคาและยืนยันจ้าง',job()]].map(function(x){return '<figure><figcaption>'+x[0]+'</figcaption><div class="ph '+t+'">'+x[1]+'</div></figure>'}).join('')+'</div></section>'}
+document.getElementById('out').innerHTML=set('A','แบบ A: ทุ่งเช้า','ภาพทุ่งไถร่องกับแสงเช้า ให้ความรู้สึกเป็นของคนกำแพงเพชร หมวดบริการครบ 8 หมวดในจอเดียว และงานที่รอตอบขึ้นเป็นแถบเด่น',homeA)+set('B','แบบ B: ป้ายใหญ่','พื้นขาวสะอาด ปุ่มหมวดเป็นป้ายสีใหญ่แตะง่าย ตัวหนังสือเด่น ไม่มีภาพประกอบ ต้องเลื่อนลงเพื่อดูหมวดที่เหลือ',homeB);
+})();
+</script>
+</body>
+</html>
