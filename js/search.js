@@ -35,7 +35,7 @@ window.ASP_SEARCH = (function () {
   function cardHtml(p, cat) {
     var shown = p.services.slice(0, 2), first = shown[0];
     var c = cat || (first && first.cat_id) || "soil";
-    return '<article class="asp-card c-' + esc(c) + '"><div class="asp-card-top"><div class="av" aria-hidden="true">' + esc(initial(p.name)) + '</div><div><h3><a href="#asp/' + esc(p.provider_id) + '">' + esc(p.name) + "</a></h3>" +
+    return '<article class="asp-card c-' + esc(c) + '"><div class="asp-card-top"><div class="av" aria-hidden="true">' + esc(initial(p.name)) + '</div><div><h3>' + esc(p.name) + "</h3>" +
       '<p class="meta">' + esc(p.type) + " · " + esc(p.districts.join(", ")) + "</p>" +
       '<span class="asp-chip ' + (p.available ? "asp-chip-free" : "asp-chip-full") + '">' + (p.available ? "ว่างรับงาน" : "คิวเต็ม") + "</span>" + trainedBadge(p) + "</div></div>" +
       '<div class="rate">' + shown.map(function (s) { return "<b>" + esc(s.name) + " · " + priceLine(s) + "</b>"; }).join("") +
@@ -50,7 +50,7 @@ window.ASP_SEARCH = (function () {
     box.innerHTML =
       '<div class="search-box">' + I_FIND + '<input id="s-q" class="field" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" maxlength="40" aria-label="ค้นหาบริการ" placeholder="ค้นหา เช่น ไถ โดรนพ่นยา"></div>' +
       '<div class="cats" role="group" aria-label="เลือกหมวดบริการ">' + CATS.map(function (c) {
-        return '<button type="button" class="asp-cat c-' + c[0] + '" data-cat="' + c[0] + '" aria-pressed="false"><i>' + svgIcon(c[2]) + "</i>" + esc(c[1]) + "</button>";
+        return '<button type="button" class="asp-cat c-' + c[0] + '" data-cat="' + c[0] + '" aria-pressed="false"><i>' + svgIcon(c[2]) + "</i>" + '<span><span class="w">' + esc(c[1]).replace(/(พ่นยา|ดิน)$/, '</span><wbr><span class="w">$1') + "</span></span></button>";
       }).join("") + "</div>" +
       '<div id="s-todo" hidden></div>' +
       '<h2 class="sec-h" id="s-head">ASP ที่ว่างรับงาน</h2>' +
@@ -136,7 +136,7 @@ window.ASP_SEARCH = (function () {
       if (!d.plots || !d.plots.length || !name || !name.isConnected) return; // ออกจากหน้านี้ไปแล้ว
       var a = document.createElement("a"), p = d.plots[0], rai = p.area && p.area.rai;
       a.className = "plot-chip"; a.href = "#plots";
-      a.innerHTML = I_PIN + "<span>" + (d.plots.length > 1 ? "แปลงของคุณ " + d.plots.length + " แปลง" : esc(p.label) + (rai ? " " + baht(rai) + " ไร่" : "")) + "</span>";
+      a.innerHTML = I_PIN + "<span>" + (d.plots.length > 1 ? "แปลงของคุณ " + d.plots.length + " แปลง" : esc(p.label) + (rai ? " · " + baht(rai) + " ไร่" : "")) + "</span>";
       name.replaceWith(a);
     }).catch(function () {});
     ctx.call("jobs.mine", {}).then(function (d) {

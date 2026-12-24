@@ -20,7 +20,7 @@ window.ASP_JOBS = (function () {
   function renderList(box, ctx) {
     box.innerHTML = '<p role="status">กำลังโหลด…</p>';
     ctx.call("jobs.mine", {}).then(function (d) {
-      var h = '<section class="card"><h2>งานของฉัน</h2><p>คำขอจ้างที่คุณส่งไว้ ASP จะตอบรับหรือเสนอราคา และสถานะจะแสดงที่นี่</p></section>';
+      var h = '<section class="card"><p>คำขอจ้างที่คุณส่งไว้ ASP จะตอบรับหรือเสนอราคา และสถานะจะแสดงที่นี่</p></section>';
       if (!d.jobs.length) h += '<section class="card"><p>ยังไม่มีคำขอ เลือก ASP จากหน้าแรก เปิดโปรไฟล์ แล้วกด “ส่งคำขอจ้าง”</p></section>';
       var seenG = {};
       d.jobs.forEach(function (j) {

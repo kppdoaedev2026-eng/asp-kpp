@@ -43,9 +43,17 @@
   // ส่วนหัวมี 3 แบบ: login (ภาพเต็มจอ) · home (ภาพแถบบน) · page (หัวเรื่องเรียบ)
   function setView(view, sub) {
     document.body.setAttribute("data-view", view);
-    $("land").innerHTML = view === "login" ? window.ASP_LAND.svg(1100, 250) : view === "home" ? window.ASP_LAND.svg(260, 112) : "";
+    $("land").innerHTML = view === "login" ? window.ASP_LAND.svg(1100, 290) : view === "home" ? window.ASP_LAND.svg(260, 112) : "";
     $("head-top").innerHTML = view === "home" ? '<div class="app-name">' + BASE_TITLE + "</div>" : "";
     $("page-sub").textContent = sub || ""; $("page-sub").hidden = !sub;
+  }
+
+  // กล่องใหม่ทุกครั้งที่เปลี่ยนหน้า: ข้อมูลของหน้าเดิมที่เพิ่งโหลดเสร็จจะลงกล่องเก่าที่ถอดออกแล้ว ไม่ทับหน้าใหม่
+  function freshPage() {
+    var box = document.createElement("div");
+    box.className = "page-view";
+    $("page").replaceChildren(box);
+    return box;
   }
 
   function render(first) {
@@ -60,6 +68,7 @@
     setView(key === "home" ? "home" : "page");
     var p = PAGES[key];
     $("page-title").textContent = p.title;
+    var box = freshPage();
     if (p.custom) {
       var ctx = {
         me: gate.me,
@@ -71,28 +80,28 @@
         onBound: function () { startGate(); },
         onDone: function () { startGate(); }
       };
-      if (p.custom === "staff") window.ASP_STAFF.render($("page"), ctx);
-      else if (p.custom === "account") window.ASP_ACCOUNT.render($("page"), ctx);
-      else if (p.custom === "register") window.ASP_REGISTER.render($("page"), ctx);
-      else if (p.custom === "jobs") window.ASP_JOBS.renderList($("page"), ctx);
-      else if (p.custom === "inbox") window.ASP_INBOX.renderInbox($("page"), ctx);
-      else if (p.custom === "job") window.ASP_INBOX.renderJob($("page"), ctx, arg);
-      else if (p.custom === "calc") window.ASP_INBOX.renderCalc($("page"), ctx);
-      else if (p.custom === "joblog") window.ASP_INBOX.renderLog($("page"), ctx);
-      else if (p.custom === "hire") window.ASP_JOBS.renderHire($("page"), ctx, arg);
-      else if (p.custom === "hiregroup") window.ASP_JOBS.renderGroup($("page"), ctx, arg);
-      else if (p.custom === "plots") window.ASP_PLOTS.render($("page"), ctx);
-      else if (p.custom === "pricing") window.ASP_PRICE.render($("page"), ctx);
-      else if (p.custom === "asp") window.ASP_SEARCH.renderProfile($("page"), ctx, arg);
-      else window.ASP_SEARCH.renderHome($("page"), ctx);
+      if (p.custom === "staff") window.ASP_STAFF.render(box, ctx);
+      else if (p.custom === "account") window.ASP_ACCOUNT.render(box, ctx);
+      else if (p.custom === "register") window.ASP_REGISTER.render(box, ctx);
+      else if (p.custom === "jobs") window.ASP_JOBS.renderList(box, ctx);
+      else if (p.custom === "inbox") window.ASP_INBOX.renderInbox(box, ctx);
+      else if (p.custom === "job") window.ASP_INBOX.renderJob(box, ctx, arg);
+      else if (p.custom === "calc") window.ASP_INBOX.renderCalc(box, ctx);
+      else if (p.custom === "joblog") window.ASP_INBOX.renderLog(box, ctx);
+      else if (p.custom === "hire") window.ASP_JOBS.renderHire(box, ctx, arg);
+      else if (p.custom === "hiregroup") window.ASP_JOBS.renderGroup(box, ctx, arg);
+      else if (p.custom === "plots") window.ASP_PLOTS.render(box, ctx);
+      else if (p.custom === "pricing") window.ASP_PRICE.render(box, ctx);
+      else if (p.custom === "asp") window.ASP_SEARCH.renderProfile(box, ctx, arg);
+      else window.ASP_SEARCH.renderHome(box, ctx);
     } else {
-      $("page").innerHTML = p.cards.map(function (c) {
+      box.innerHTML = p.cards.map(function (c) {
         return '<section class="card"><h2>' + esc(c[0]) + "</h2><p>" + esc(c[1]) + "</p></section>";
       }).join("");
     }
     document.title = (key === "home" ? "" : p.nav + " – ") + BASE_TITLE;
     Array.prototype.forEach.call($("nav").querySelectorAll("a"), function (a) {
-      if (a.getAttribute("data-page") === (key === "asp" || key === "register" || key === "pricing" || key === "hire" || key === "hiregroup" ? "home" : key === "job" || key === "calc" || key === "joblog" ? "inbox" : key)) a.setAttribute("aria-current", "page");
+      if (a.getAttribute("data-page") === (key === "asp" || key === "hire" || key === "hiregroup" ? "home" : key === "register" || key === "pricing" ? "account" : key === "job" || key === "calc" || key === "joblog" ? "inbox" : key)) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
       a.classList.toggle("near", key === "staff" && a.getAttribute("data-page") === "account"); // มือถือ: หน้าเจ้าหน้าที่อยู่ใต้ "บัญชี"
     });
@@ -108,8 +117,8 @@
 
   function renderGate(first) {
     $("nav").hidden = true;
-    var box = $("page"), consent = gate.state === "consent";
-    setView(consent ? "page" : "login", consent ? "" : "หาคนไถ ปลูก พ่นยา เก็บเกี่ยว ในกำแพงเพชร");
+    var box = freshPage(), consent = gate.state === "consent";
+    setView(consent ? "page" : "login", consent ? "" : "หาคนไถ ปลูก พ่นยา\nเก็บเกี่ยว ในกำแพงเพชร");
     $("page-title").textContent = consent ? "ขอความยินยอม" : "จ้างเกษตร ใกล้บ้าน";
     document.title = { loading: "กำลังเข้าสู่ระบบ", login: "เข้าสู่ระบบ", consent: "ขอความยินยอม", error: "เปิดระบบไม่สำเร็จ" }[gate.state] + " – " + BASE_TITLE;
     // ยังเข้าหน้าบัญชีไม่ได้ จึงมีปุ่มตัวใหญ่ให้ที่นี่

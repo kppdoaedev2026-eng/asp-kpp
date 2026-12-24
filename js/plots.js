@@ -43,7 +43,7 @@ window.ASP_PLOTS = (function () {
   // ---------- รายการแปลง ----------
   function list() {
     var box = st.box, d = st.data;
-    var h = '<section class="card"><h2>แปลงของฉัน</h2><p>เพิ่มแปลงครั้งเดียว ใช้ขอจ้างได้ทุกฤดู ระบบเก็บพิกัดแปลงไว้ให้เห็นเฉพาะคุณ และ ASP ที่คุณเลือกจ้างเท่านั้น</p></section>';
+    var h = '<section class="card"><p>เพิ่มแปลงครั้งเดียว ใช้ขอจ้างได้ทุกฤดู ระบบเก็บพิกัดแปลงไว้ให้เห็นเฉพาะคุณ และ ASP ที่คุณเลือกจ้างเท่านั้น</p></section>';
     if (!d.plots.length) h += '<section class="card"><p>ยังไม่มีแปลง กดปุ่มด้านล่างเพื่อเพิ่มแปลงแรก</p></section>';
     d.plots.forEach(function (p, i) {
       var c = p.current;
