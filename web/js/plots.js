@@ -90,17 +90,17 @@ window.ASP_PLOTS = (function () {
         body.innerHTML = '<p class="meta">ปักหมุดตำแหน่งแปลงบนแผนที่ แล้วกรอกพื้นที่</p><div class="map-box" id="pf-map" role="application" aria-label="แผนที่ปักหมุดแปลง"></div><div id="pf-pin" class="meta"></div>' +
           '<div class="coord-row"><div><label for="pf-rai">ไร่</label><input id="pf-rai" class="field" inputmode="numeric" value="' + rnw.rai + '"></div><div><label for="pf-ngan">งาน (0–3)</label><input id="pf-ngan" class="field" inputmode="numeric" value="' + rnw.ngan + '"></div></div>' +
           '<label for="pf-wa">ตร.วา (0–99)</label><input id="pf-wa" class="field" inputmode="numeric" value="' + rnw.wa + '">';
-        window.ASP_MAP.picker(body.querySelector("#pf-map"), { lat: pin ? pin.lat : undefined, lng: pin ? pin.lng : undefined,
+        window.ASP_MAP.picker(body.querySelector("#pf-map"), { satellite: true, locate: true, lat: pin ? pin.lat : undefined, lng: pin ? pin.lng : undefined,
           onChange: function (pt) { pin = pt; body.querySelector("#pf-pin").textContent = "ปักหมุดแล้ว"; }, onError: function (t) { say(t, true); } }).then(function (k) { picker = k; }).catch(function (e) { say(e.message, true); });
       } else {
         var pts = p && p.polygon && p.method === method ? p.polygon : [];
-        body.innerHTML = '<p class="meta">' + (method === "แตะมุม" ? "แตะมุมแปลงบนแผนที่ไปตามแนวรอบแปลง จุดสีทอง = จุดแรก" : "กด “เริ่มเดิน” แล้วเดินรอบแปลงให้ครบ 1 รอบ ระบบจดจุดอัตโนมัติ (ถ้าสัญญาณ GPS ไม่ดี ใช้วิธีแตะมุมแทน)") + '</p>' +
+        body.innerHTML = '<p class="meta">' + (method === "แตะมุม" ? "แตะแผนที่เพื่อซูมเข้าไปหาแปลง แล้วแตะมุมแปลงไปตามแนวรอบแปลง จุดไม่ตรงมุม ลากเลื่อนได้ · จุดสีทอง = จุดแรก" : "กด “เริ่มเดิน” แล้วเดินรอบแปลงให้ครบ 1 รอบ ระบบจดจุดอัตโนมัติ (ถ้าสัญญาณ GPS ไม่ดี ใช้วิธีแตะมุมแทน)") + '</p>' +
           '<div class="map-box tall" id="pf-map" role="application" aria-label="แผนที่วัดพื้นที่แปลง"></div><p id="pf-area" class="area-live" aria-live="polite">ยังไม่มีพื้นที่</p>' +
           '<div class="actions">' + (method === "เดินรอบ GPS" ? '<button type="button" id="pf-walk" class="asp-btn asp-btn-primary asp-block btn-tap">เริ่มเดิน</button>' : "") +
           '<button type="button" id="pf-undo" class="asp-btn asp-btn-quiet asp-block btn-tap">ลบจุดล่าสุด</button><button type="button" id="pf-clear" class="asp-btn asp-btn-quiet asp-block btn-tap">ล้างแล้ววัดใหม่</button></div>';
         window.ASP_MAP.drawer(body.querySelector("#pf-map"), { points: pts, onError: function (t) { say(t, true); }, onChange: function (a) {
           var el = body.querySelector("#pf-area"); if (!el) return;
-          el.textContent = a.length < 3 ? "แตะแล้ว " + a.length + " จุด (ต้องอย่างน้อย 3 จุด)" : a.length + " จุด · พื้นที่ประมาณ " + areaText(polygonSqm(a)) + (polygonSqm(a) > 16000000 ? " — ใหญ่เกินจริง ซูมแผนที่เข้าใกล้แปลงแล้วแตะมุมใหม่" : "");
+          el.textContent = !a.length ? "ยังไม่มีจุด" : a.length < 3 ? "แตะแล้ว " + a.length + " จุด (ต้องอย่างน้อย 3 จุด)" : a.length + " จุด · พื้นที่ประมาณ " + areaText(polygonSqm(a)) + (polygonSqm(a) > 16000000 ? " — ใหญ่เกินจริง ซูมแผนที่เข้าใกล้แปลงแล้วแตะมุมใหม่" : "");
         } }).then(function (dr) {
           drawer = dr;
           body.querySelector("#pf-undo").addEventListener("click", function () { dr.undo(); });
