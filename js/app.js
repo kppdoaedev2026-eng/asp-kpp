@@ -117,6 +117,13 @@
   function setGate(state, message) { gate.state = state; gate.message = message || ""; render(false); }
   function sheet(html) { return '<div class="sheet-in">' + html + "</div>"; }
 
+  // ปุ่ม Gmail: ในหน้าต่างของแอปอื่น Google ไม่ให้ล็อกอิน จึงบอกทางแทนการแสดงปุ่มที่กดแล้วไม่ผ่าน
+  function googleHtml() {
+    if (!window.ASP_AUTH.googleReady() || !window.ASP_PHONE.visible()) return "";
+    if (window.ASP_AUTH.otherApp()) return '<p>อยากเข้าด้วย Gmail ให้เปิดเว็บนี้ด้วย Chrome หรือ Safari</p>';
+    return '<button type="button" id="google-btn" class="asp-btn asp-btn-quiet asp-block btn-tap btn-google"><img src="assets/google-g.svg" alt="" width="24" height="24"><span>เข้าด้วย Gmail</span></button>';
+  }
+
   function renderGate(first) {
     $("nav").hidden = true;
     var box = freshPage(), consent = gate.state === "consent", phone = gate.state === "phone";
@@ -130,8 +137,9 @@
       box.innerHTML = sheet('<p role="status">กำลังเข้าสู่ระบบ…</p>');
     } else if (gate.state === "login") {
       box.innerHTML = sheet("<h2>เข้าสู่ระบบ</h2>" + (gate.message ? '<div class="notice" role="alert">' + esc(gate.message) + "</div>" : "") +
-        '<button type="button" id="login-btn" class="asp-btn asp-btn-line-login asp-block btn-tap">เข้าด้วย LINE</button>' + (window.ASP_PHONE.visible() ? '<button type="button" id="phone-btn" class="asp-btn asp-btn-quiet asp-block btn-tap">เข้าด้วยเบอร์โทร</button>' : "") + '<p>เข้าครั้งเดียว ใช้ได้ 30 วัน ใช้ครั้งแรก ระบบสร้างบัญชีให้</p>');
+        '<button type="button" id="login-btn" class="asp-btn asp-btn-line-login asp-block btn-tap">เข้าด้วย LINE</button>' + googleHtml() + (window.ASP_PHONE.visible() ? '<button type="button" id="phone-btn" class="asp-btn asp-btn-quiet asp-block btn-tap">เข้าด้วยเบอร์โทร</button>' : "") + '<p>เข้าครั้งเดียว ใช้ได้ 30 วัน ใช้ครั้งแรก ระบบสร้างบัญชีให้</p>');
       $("login-btn").addEventListener("click", function () { this.disabled = true; this.textContent = "กำลังเปิด LINE…"; startLogin(); });
+      if ($("google-btn")) $("google-btn").addEventListener("click", function () { this.disabled = true; this.lastChild.textContent = "กำลังเปิด Google…"; window.ASP_AUTH.google("login"); });
       if ($("phone-btn")) $("phone-btn").addEventListener("click", function () { setGate("phone"); });
     } else if (phone) {
       window.ASP_PHONE.renderLogin(box, { onDone: function () { startGate(); }, onBack: function () { setGate("login"); } });
@@ -161,7 +169,7 @@
     if (!window.ASP_AUTH.enabled()) { gate.state = "open"; return render(true); }
     setGate("loading");
     window.ASP_AUTH.start().then(function (st) {
-      if (!st.loggedIn) return setGate("login");
+      if (!st.loggedIn) return setGate("login", st.message);
       return window.ASP_API.call("me.get").then(function (me) {
         gate.me = me;
         buildNav();

@@ -5,7 +5,7 @@ window.ASP_API = (function () {
   var TIMEOUT_MS = 15000;
 
   function call(action, payload) {
-    var session = /^auth\.(line|phone)/.test(action) || action === "ping" || !window.ASP_AUTH ? null : window.ASP_AUTH.session();
+    var session = /^auth\.(line|phone|google)/.test(action) || action === "ping" || !window.ASP_AUTH ? null : window.ASP_AUTH.session();
     var url = (window.ASP_CONFIG || {}).API_URL;
     if (!url) {
       return Promise.reject(new Error("ยังไม่ได้ตั้งค่าที่อยู่ระบบหลังบ้าน (API_URL ใน js/config.js)"));

@@ -4,7 +4,8 @@
 window.ASP_AUTH = (function () {
   "use strict";
   var SDK = "https://static.line-scdn.net/liff/edge/2/sdk.js";
-  var KEY = "asp-session", K_BACK = "asp-back", K_OUT = "asp-logged-out", K_LINK = "asp-link-line", K_NOTE = "asp-note";
+  var KEY = "asp-session", K_BACK = "asp-back", K_OUT = "asp-logged-out", K_LINK = "asp-link-line", K_NOTE = "asp-note", K_GOOGLE = "asp-google";
+  var GOOGLE_URL = "https://accounts.google.com/o/oauth2/v2/auth", GOOGLE_WAIT_MS = 15 * 60000;
   var inited = null, mem = {}, expiredCb = null;
 
   // เก็บในเครื่อง ถ้าเบราว์เซอร์ไม่ให้เก็บ (โหมดส่วนตัว) ใช้หน่วยความจำจนปิดหน้า
@@ -69,6 +70,44 @@ window.ASP_AUTH = (function () {
     var p = back ? init().then(function () { var t = freshToken(); if (!t) throw new Error("ยังไม่ได้ผูก LINE กดผูก LINE อีกครั้ง"); return sendLink(t); }) : Promise.reject(new Error("ยังไม่ได้ผูก LINE"));
     return p.catch(function (e) { dropLine(); set("sessionStorage", K_NOTE, (e && e.message) || "ผูก LINE ไม่สำเร็จ ลองอีกครั้ง"); }).then(function () { goTo("#account"); return { loggedIn: !!session() }; });
   }
+  // ---------- Gmail (D48) ไปหน้า Google แล้วกลับมาพร้อมโทเค็นใน # ของที่อยู่ ----------
+  function otherApp() { return /\bLine\/|FBAN|FBAV|Instagram|MicroMessenger|; wv\)/i.test(navigator.userAgent || ""); } // Google ไม่ให้ล็อกอินในหน้าต่างของแอปอื่น
+  function googleReady() { return !!(window.ASP_CONFIG || {}).GOOGLE_CLIENT_ID; }
+  function randomHex() { return Array.prototype.map.call(window.crypto.getRandomValues(new Uint8Array(16)), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
+  function google(mode) {
+    var w = { state: randomHex(), nonce: randomHex(), mode: mode === "link" ? "link" : "login", back: location.hash || "", at: Date.now() };
+    set("localStorage", K_GOOGLE, JSON.stringify(w));
+    var q = new URLSearchParams({ client_id: window.ASP_CONFIG.GOOGLE_CLIENT_ID, response_type: "id_token", scope: "openid email profile", prompt: "select_account",
+      redirect_uri: location.origin + location.pathname.replace(/index\.html$/, ""), state: w.state, nonce: w.nonce });
+    location.assign(GOOGLE_URL + "?" + q.toString());
+  }
+  // คำตอบจาก Google ในที่อยู่ หรือ null
+  function googleReply() {
+    var h = (location.hash || "").replace(/^#/, "");
+    if (!/(^|&)state=/.test(h) || !/(^|&)(id_token|error)=/.test(h)) return null;
+    var q = new URLSearchParams(h); return { state: q.get("state"), token: q.get("id_token"), error: q.get("error") };
+  }
+  // รับเฉพาะคำตอบของการกดปุ่มในเครื่องนี้ (state และ nonce ตรงกัน) กันลิงก์ที่แนบโทเค็นของคนอื่นมา
+  function finishGoogle(r) {
+    var w = null, nonce = null;
+    try { w = JSON.parse(get("localStorage", K_GOOGLE)); } catch (e) {}
+    del("localStorage", K_GOOGLE);
+    goTo("");                                    // ลบโทเค็นออกจากที่อยู่และประวัติทันที
+    if (w && w.state === r.state && w.mode !== "link") goTo(w.back);
+    if (r.token) try { nonce = JSON.parse(atob(r.token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).nonce; } catch (e) {}
+    var mine = !!w && w.state === r.state && Date.now() - w.at < GOOGLE_WAIT_MS, ok = mine && !!r.token && nonce === w.nonce, link = !!w && w.mode === "link";
+    if (session() && !link && !ok) return Promise.resolve({ loggedIn: true });
+    if (link && !session()) ok = false;
+    if (!ok) {
+      var cancelled = mine && r.error === "access_denied";
+      if (link && session()) { set("sessionStorage", K_NOTE, "ยังไม่ได้ผูก Gmail"); goTo("#account"); return Promise.resolve({ loggedIn: true }); }
+      return Promise.resolve({ loggedIn: false, message: cancelled ? "" : "เข้าด้วย Gmail ไม่สำเร็จ กดเข้าด้วย Gmail อีกครั้ง" });
+    }
+    if (link) return window.ASP_API.call("me.googleLink", { id_token: r.token }).then(function () { return "ผูก Gmail แล้ว ครั้งหน้าเข้าด้วย Gmail ได้"; }, function (e) { return (e && e.message) || "ผูก Gmail ไม่สำเร็จ ลองอีกครั้ง"; })
+      .then(function (t) { set("sessionStorage", K_NOTE, t); goTo("#account"); return { loggedIn: !!session() }; });
+    return window.ASP_API.call("auth.google", { id_token: r.token }).then(keep, function (e) { return { loggedIn: !!session(), message: (e && e.message) || "เข้าด้วย Gmail ไม่สำเร็จ ลองอีกครั้ง" }; });
+  }
+
   function note(text) { if (text) return set("sessionStorage", K_NOTE, text); var t = get("sessionStorage", K_NOTE); del("sessionStorage", K_NOTE); return t; }
 
   function exchange(idToken) {
@@ -88,6 +127,8 @@ window.ASP_AUTH = (function () {
 
   // เรียกตอนเปิดเว็บ คืน {loggedIn}
   function start() {
+    var g = googleReply();
+    if (g) return finishGoogle(g);
     if (session() && get("sessionStorage", K_LINK)) return finishLink(!!params().get("code") && !!params().get("state"));
     if (session()) { if (params().get("liff.state") != null) goTo(stateHash()); return Promise.resolve({ loggedIn: true }); }
     var q = params(), back = !!q.get("code") && !!q.get("state");
@@ -130,5 +171,5 @@ window.ASP_AUTH = (function () {
   // api.js แจ้งเมื่อหลังบ้านไม่รับบัตร: ล้างเฉพาะบัตรใบที่ถูกปฏิเสธ
   function rejected(used) { if (used !== session()) return; clear(); if (expiredCb) expiredCb(); }
 
-  return { phone: phone, linkLine: linkLine, note: note, enabled: enabled, start: start, login: login, logout: logout, session: session, clear: clear, rejected: rejected, onExpired: function (cb) { expiredCb = cb; } };
+  return { google: google, googleReady: googleReady, otherApp: otherApp, phone: phone, linkLine: linkLine, note: note, enabled: enabled, start: start, login: login, logout: logout, session: session, clear: clear, rejected: rejected, onExpired: function (cb) { expiredCb = cb; } };
 })();
