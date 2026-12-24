@@ -77,6 +77,8 @@
         isBig: isBig,
         setBig: function (on) { setBig(on, true); },
         logout: function (all) { return window.ASP_AUTH.logout(all).then(function () { gate.me = null; location.hash = ""; setGate("login"); }); },
+        reload: function (note) { if (note) window.ASP_AUTH.note(note); startGate(); },
+        relogin: function (text) { window.ASP_AUTH.clear(); gate.me = null; setGate("login", text); },
         onBound: function () { startGate(); },
         onDone: function () { startGate(); }
       };
@@ -110,17 +112,17 @@
   }
 
   // ด่านเข้าสู่ระบบ: ตั้ง LIFF_ID แล้วต้องเข้าสู่ระบบ + ยอมรับความยินยอมก่อนใช้งาน (ไม่ตั้ง = ใช้ได้เลย)
-  var gate = { state: "loading", message: "" }; // loading | login | consent | error | open
+  var gate = { state: "loading", message: "" }; // loading | login | phone | consent | error | open
 
   function setGate(state, message) { gate.state = state; gate.message = message || ""; render(false); }
   function sheet(html) { return '<div class="sheet-in">' + html + "</div>"; }
 
   function renderGate(first) {
     $("nav").hidden = true;
-    var box = freshPage(), consent = gate.state === "consent";
-    setView(consent ? "page" : "login", consent ? "" : "หาคนไถ ปลูก พ่นยา\nเก็บเกี่ยว ในกำแพงเพชร");
-    $("page-title").textContent = consent ? "ขอความยินยอม" : "จ้างเกษตร ใกล้บ้าน";
-    document.title = { loading: "กำลังเข้าสู่ระบบ", login: "เข้าสู่ระบบ", consent: "ขอความยินยอม", error: "เปิดระบบไม่สำเร็จ" }[gate.state] + " – " + BASE_TITLE;
+    var box = freshPage(), consent = gate.state === "consent", phone = gate.state === "phone";
+    setView(consent || phone ? "page" : "login", consent || phone ? "" : "หาคนไถ ปลูก พ่นยา\nเก็บเกี่ยว ในกำแพงเพชร");
+    $("page-title").textContent = consent ? "ขอความยินยอม" : phone ? "เข้าด้วยเบอร์โทร" : "จ้างเกษตร ใกล้บ้าน";
+    document.title = { loading: "กำลังเข้าสู่ระบบ", login: "เข้าสู่ระบบ", phone: "เข้าด้วยเบอร์โทร", consent: "ขอความยินยอม", error: "เปิดระบบไม่สำเร็จ" }[gate.state] + " – " + BASE_TITLE;
     // ยังเข้าหน้าบัญชีไม่ได้ จึงมีปุ่มตัวใหญ่ให้ที่นี่
     $("head-top").innerHTML = '<div class="app-name">' + BASE_TITLE + '</div><button type="button" id="big-toggle" class="big-toggle btn-tap" aria-pressed="' + isBig() + '">Aa ตัวใหญ่</button>';
     $("big-toggle").addEventListener("click", function () { setBig(!isBig(), true); this.setAttribute("aria-pressed", String(isBig())); });
@@ -128,13 +130,16 @@
       box.innerHTML = sheet('<p role="status">กำลังเข้าสู่ระบบ…</p>');
     } else if (gate.state === "login") {
       box.innerHTML = sheet("<h2>เข้าสู่ระบบ</h2>" + (gate.message ? '<div class="notice" role="alert">' + esc(gate.message) + "</div>" : "") +
-        '<button type="button" id="login-btn" class="asp-btn asp-btn-line-login asp-block btn-tap">เข้าด้วย LINE</button><p>เข้าครั้งเดียว ใช้ได้ 30 วัน ใช้ครั้งแรก ระบบสร้างบัญชีให้</p>');
+        '<button type="button" id="login-btn" class="asp-btn asp-btn-line-login asp-block btn-tap">เข้าด้วย LINE</button>' + (window.ASP_PHONE.visible() ? '<button type="button" id="phone-btn" class="asp-btn asp-btn-quiet asp-block btn-tap">เข้าด้วยเบอร์โทร</button>' : "") + '<p>เข้าครั้งเดียว ใช้ได้ 30 วัน ใช้ครั้งแรก ระบบสร้างบัญชีให้</p>');
       $("login-btn").addEventListener("click", function () { this.disabled = true; this.textContent = "กำลังเปิด LINE…"; startLogin(); });
+      if ($("phone-btn")) $("phone-btn").addEventListener("click", function () { setGate("phone"); });
+    } else if (phone) {
+      window.ASP_PHONE.renderLogin(box, { onDone: function () { startGate(); }, onBack: function () { setGate("login"); } });
     } else if (consent) {
       window.ASP_CONSENT.render(box, {
         accept: function (version) { return window.ASP_API.call("me.consent", { accept: true, version: version }); },
         decline: function () { return window.ASP_API.call("me.consent", { accept: false }).then(function () { return window.ASP_AUTH.logout(false); }); },
-        onDeclined: function () { gate.me = null; setGate("login", "คุณไม่ได้ยอมรับ จึงใช้ระบบนี้ไม่ได้ ยังโทรหา ASP โดยตรงได้ตามปกติ ถ้าเปลี่ยนใจ เข้าด้วย LINE ใหม่ได้ทุกเมื่อ"); },
+        onDeclined: function () { gate.me = null; setGate("login", "คุณไม่ได้ยอมรับ จึงใช้ระบบนี้ไม่ได้ ยังโทรหา ASP โดยตรงได้ตามปกติ ถ้าเปลี่ยนใจ เข้าสู่ระบบใหม่ได้ทุกเมื่อ"); },
         onDone: function () { startGate(); }
       });
     } else {
@@ -168,7 +173,7 @@
       setGate("error", (e && e.message) || "เกิดข้อผิดพลาด ลองใหม่อีกครั้ง");
     });
   }
-  window.ASP_AUTH.onExpired(function () { gate.me = null; setGate("login", "หมดเวลาเข้าสู่ระบบ กดเข้าด้วย LINE อีกครั้งเพื่อใช้งานต่อ"); });
+  window.ASP_AUTH.onExpired(function () { gate.me = null; setGate("login", "หมดเวลาเข้าสู่ระบบ เข้าอีกครั้งเพื่อใช้งานต่อ"); });
 
   // หน้า #status: เรียก ping ไปหลังบ้านแล้วบอกผลเป็นภาษาคนทั่วไป
   function checkBackend() {

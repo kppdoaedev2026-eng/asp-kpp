@@ -69,5 +69,14 @@ const code = (p) => p.then(() => null, e => e.code || e.message);
   t = boot({ stored: 's_old' }); t.w.fetch = () => Promise.reject(new TypeError('net')); assert.ok(await code(t.A.logout(true))); assert.strictEqual(t.A.session(), 's_old');
   // ออกแล้วเปิดในแอป LINE ต้องไม่เข้าให้เองทันที จนกว่าจะกดปุ่ม
   t = boot({ inClient: true, lineLoggedIn: true, stored: 's_old' }); await t.A.logout(false); assert.strictEqual((await t.A.start()).loggedIn, false); assert.strictEqual((await t.A.login()).loggedIn, true);
+  // เบอร์ + PIN: ไม่แนบบัตรเก่า ไม่โหลด LIFF ได้บัตรใหม่ · PIN ผิดไม่มีบัตร
+  t = boot({ stored: 's_old', reply: b => ({ ok: true, data: { session: 's_ph' } }) }); await t.A.phone('auth.phoneLogin', { phone: '0890000001', pin: '258036' }); assert.strictEqual(t.log.requests[0].session, undefined); assert.strictEqual(t.A.session(), 's_ph'); assert.strictEqual(t.log.sdk, 0);
+  t = boot({ reply: () => ({ ok: false, error: { code: 'PIN_WRONG', message: 'ผิด' } }) }); assert.strictEqual(await code(t.A.phone('auth.phoneLogin', {})), 'PIN_WRONG'); assert.strictEqual(t.A.session(), null);
+  // ผูก LINE: ไป LINE แล้วกลับมาผูกกับบัญชีเดิม ไม่ออกบัตรใหม่ · ยกเลิกหรือผูกไม่ได้ ยังอยู่ในบัญชีเดิม · ไม่ได้กดผูกเอง ไม่ผูก
+  t = boot({ stored: 's_ph' }); assert.strictEqual((await t.A.linkLine()).leaving, true); const lk = { ...t.smem };
+  t = boot({ stored: 's_ph', search: '?code=a&state=b', lineLoggedIn: true, sessionMem: { ...lk } }); assert.strictEqual((await t.A.start()).loggedIn, true); assert.deepStrictEqual(t.log.requests.map(r => r.action + r.session), ['me.lineLinks_ph']); assert.strictEqual(t.log.replaced.pop(), '/asp-kpp/#account'); assert.match(t.A.note(), /ผูก LINE แล้ว/); assert.strictEqual(t.A.note(), null);
+  t = boot({ stored: 's_ph', search: '?error=access_denied&state=b', sessionMem: { ...lk } }); assert.strictEqual((await t.A.start()).loggedIn, true); assert.strictEqual(t.log.requests.length, 0); assert.match(t.A.note(), /ยังไม่ได้ผูก/);
+  t = boot({ stored: 's_ph', search: '?code=a&state=b', lineLoggedIn: true, sessionMem: { ...lk }, reply: () => ({ ok: false, error: { code: 'HAS_DATA', message: 'มีข้อมูล' } }) }); await t.A.start(); assert.strictEqual(t.A.session(), 's_ph'); assert.strictEqual(t.A.note(), 'มีข้อมูล');
+  t = boot({ stored: 's_ph', search: '?code=a&state=b', lineLoggedIn: true }); await t.A.start(); assert.ok(!t.log.requests.some(r => r.action === 'me.lineLink'));
   console.log('ผ่านทั้งหมด: เข้าสู่ระบบฝั่งหน้าเว็บ');
 })().catch(e => { console.error(e); process.exit(1); });
