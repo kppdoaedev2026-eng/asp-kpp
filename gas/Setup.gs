@@ -38,8 +38,9 @@ function setupSystem() {
   ensureAdminBindCode_(ss, log);
 
   ensurePhoneSetup_(props, log);
+  ensureGoogleSetup_(props, log);
 
-  props.setProperties({ SYSTEM_VERSION: '0.4', SETUP_AT: new Date().toISOString() });
+  props.setProperties({ SYSTEM_VERSION: '0.5', SETUP_AT: new Date().toISOString() });
   var summary = 'setupSystem เสร็จ' + (created ? ' (ไฟล์ใหม่)' : '') + '\n' + log.join('\n') + '\nแผ่นงานทั้งหมด: ' +
     ss.getSheets().map(function (s) { return s.getName(); }).join(', ');
   Logger.log(summary);

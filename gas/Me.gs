@@ -15,7 +15,8 @@ function meGet_(ctx) {
   return {
     logins: { line: !!u.line_user_id, google: !!u.google_sub, phone: !!u.phone },
     method: ctx.method, phone: u.phone ? { number: u.phone, verified: !!u.phone_verified_at } : null,
-    staff_blocked: ctx.method === 'phone' && !!staffByUser_(ctx.userId), // เมนูเจ้าหน้าที่ต้องเข้าด้วย LINE
+    google: u.google_sub ? { email: u.google_email } : null,
+    staff_blocked: ctx.method === 'phone' && !!staffByUser_(ctx.userId), // เมนูเจ้าหน้าที่ต้องเข้าด้วย LINE หรือ Gmail
     display_name: ctx.name,
     consent_version: CONSENT_VERSION,
     consented: !!(f && f.consent_at && String(f.consent_version) === CONSENT_VERSION),

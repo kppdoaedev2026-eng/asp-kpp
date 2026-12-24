@@ -5,11 +5,12 @@
  * (text/plain เลี่ยง CORS preflight — D10) ตอบเป็น JSON {ok:true,data} หรือ {ok:false,error:{code,message}}
  * action 3 กลุ่ม: สาธารณะ (อ่านอย่างเดียว) · ผู้ใช้ (ต้องส่งบัตรผ่านที่ได้จาก auth.line) · เจ้าหน้าที่ (ขั้นถัดไป)
  */
-var API_VERSION = '3.1';
+var API_VERSION = '3.2';
 
 var PUBLIC_ACTIONS = {
   ping: function () { return { name: 'ASP กำแพงเพชร', version: API_VERSION, time: new Date().toISOString() }; },
   'auth.line': function (payload) { return loginLine_(payload.id_token); },
+  'auth.google': function (payload) { return loginGoogle_(payload); },
   'auth.phoneLogin': function (payload) { return loginPhone_(payload); },
   'auth.phoneSignup': function (payload) { return signupPhone_(payload); },
   'auth.phoneReset': function (payload) { return resetPhone_(payload); },
@@ -27,6 +28,7 @@ var USER_ACTIONS = {
   'me.phoneSet': function (ctx, payload) { return mePhoneSet_(ctx, payload); },
   'me.pinChange': function (ctx, payload) { return mePinChange_(ctx, payload); },
   'me.unlink': function (ctx, payload) { return meUnlink_(ctx, payload); },
+  'me.googleLink': function (ctx, payload) { return meGoogleLink_(ctx, payload); },
   'me.lineLink': function (ctx, payload) { return meLineLink_(ctx, payload); },
   'provider.bind': function (ctx, payload) { return providerBind_(requireConsented_(ctx), payload); },
   'staff.bind': function (ctx, payload) { return staffBind_(ctx, payload); },
@@ -132,7 +134,7 @@ function staffByUser_(userId) {
   return dbAll_('Staff').filter(function (s) { return s.user_id === userId && s.active === 'ใช่'; })[0] || null;
 }
 
-function staffMethodError_() { return apiError_('STAFF_METHOD', 'เมนูเจ้าหน้าที่เห็นข้อมูลหลายคน ต้องเข้าด้วย LINE ออกจากระบบแล้วเข้าใหม่ด้วย LINE'); }
+function staffMethodError_() { return apiError_('STAFF_METHOD', 'เมนูเจ้าหน้าที่เห็นข้อมูลหลายคน ต้องเข้าด้วย LINE หรือ Gmail ออกจากระบบแล้วเข้าใหม่'); }
 
 /** ต้องเป็นเจ้าหน้าที่ที่ใช้งานอยู่ และระดับไม่ต่ำกว่า minLevel ('อำเภอ' < 'จังหวัด') */
 function requireStaff_(ctx, minLevel) {

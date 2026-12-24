@@ -45,7 +45,7 @@ function userByPhone_(phone) { return phone ? dbAll_('Users').filter(function (u
 
 function lockedError_(until) {
   var d = new Date(until + 7 * 3600000).toISOString();
-  return apiError_('PIN_LOCKED', 'ใส่ PIN ผิดหลายครั้ง ระบบล็อกเบอร์นี้ไว้ถึง ' + d.slice(11, 16) + ' น. วันที่ ' + Number(d.slice(8, 10)) + ' ถ้าผูก LINE ไว้ เข้าด้วย LINE ได้ทันที');
+  return apiError_('PIN_LOCKED', 'ใส่ PIN ผิดหลายครั้ง ระบบล็อกเบอร์นี้ไว้ถึง ' + d.slice(11, 16) + ' น. วันที่ ' + Number(d.slice(8, 10)) + ' ถ้าผูก LINE หรือ Gmail ไว้ เข้าทางนั้นได้ทันที');
 }
 /** ตรวจ PIN และนับครั้งที่ผิด (เรียกภายใน withLock_) ระหว่างล็อกไม่รับแม้ PIN ถูก */
 function checkPinNoLock_(u, pin) {
@@ -124,9 +124,9 @@ function refreshUser_(userId, lineUserId) {
 }
 /** ถอดทางเข้าหนึ่งทาง และตัดบัตรผ่านของทางนั้น (เรียกภายใน withLock_) · ไม่เหลือทางเข้า = ตัดบัตรทั้งหมด */
 function detachNoLock_(u, method, actor) {
-  var patch = method === 'line' ? { line_user_id: '' } : { phone: '', phone_verified_at: '', phone_verified_by: '' };
+  var patch = method === 'line' ? { line_user_id: '' } : method === 'google' ? { google_sub: '', google_email: '' } : { phone: '', phone_verified_at: '', phone_verified_by: '' };
   if (method === 'phone') Object.keys(PIN_EMPTY).forEach(function (k) { patch[k] = PIN_EMPTY[k]; });
-  var left = (method !== 'line' && u.line_user_id) || (method !== 'phone' && u.phone) || u.google_sub;
+  var left = (method !== 'line' && u.line_user_id) || (method !== 'phone' && u.phone) || (method !== 'google' && u.google_sub);
   refreshUser_(u.user_id, u.line_user_id);
   dbUpdateNoLock_('Users', u.user_id, patch, actor);
   dropSessionsNoLock_(function (s) { return s.user_id === u.user_id && (!left || s.method === method); });
@@ -176,12 +176,12 @@ function mePinChange_(ctx, p) {
 
 function meUnlink_(ctx, p) {
   var method = p.method;
-  if (method !== 'line' && method !== 'phone') throw apiError_('BAD_REQUEST', 'เลือกทางเข้าที่จะเลิกผูก');
+  if (['line', 'phone', 'google'].indexOf(method) < 0) throw apiError_('BAD_REQUEST', 'เลือกทางเข้าที่จะเลิกผูก');
   return withLock_(function () {
     var u = userById_(ctx.userId), has = { line: !!u.line_user_id, phone: !!u.phone, google: !!u.google_sub };
     if (!has[method]) throw apiError_('BAD_STATE', 'ทางเข้านี้ไม่ได้ผูกอยู่');
     if (Number(has.line) + Number(has.phone) + Number(has.google) < 2) throw apiError_('LAST_LOGIN', 'ต้องเหลือทางเข้าอย่างน้อย 1 ทาง ผูกทางอื่นก่อนแล้วจึงเลิกผูกทางนี้');
-    if (method === 'line' && !has.google && staffByUser_(u.user_id)) throw apiError_('BAD_STATE', 'บัญชีเจ้าหน้าที่ต้องผูก LINE ไว้ เพราะเมนูเจ้าหน้าที่เข้าด้วยเบอร์โทรไม่ได้');
+    if (((method === 'line' && !has.google) || (method === 'google' && !has.line)) && staffByUser_(u.user_id)) throw apiError_('BAD_STATE', 'บัญชีเจ้าหน้าที่ต้องผูก LINE หรือ Gmail ไว้อย่างน้อยหนึ่งทาง เพราะเมนูเจ้าหน้าที่เข้าด้วยเบอร์โทรไม่ได้');
     detachNoLock_(u, method, actorOf_(ctx));
     return { relogin: ctx.method === method };
   });

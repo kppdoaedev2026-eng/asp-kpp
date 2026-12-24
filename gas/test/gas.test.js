@@ -7,7 +7,7 @@ vm.createContext(sandbox);
 // เก็บ log ที่จำลอง AuditLog / sheet ในหน่วยความจำ
 const store = { sheets: {} };
 // เหมือน Google Sheets: ข้อความที่เป็นตัวเลขกลายเป็นตัวเลข (เลข 0 หน้าเบอร์หาย) ขึ้นต้นด้วย ' = เก็บเป็นข้อความ
-const asCell = v => typeof v !== 'string' ? v : v[0] === "'" ? v.slice(1) : /^\d{1,15}$/.test(v) ? Number(v) : /^\d{4}-\d\d(-\d\d)?$/.test(v) ? new Date((v + '-01').slice(0, 10) + 'T00:00:00+07:00') : /^[=+]/.test(v) ? '#ERROR!' : v;
+const asCell = v => typeof v !== 'string' ? v : v[0] === "'" ? v.slice(1) : /^\d+$/.test(v) ? Number(v) : /^\d{4}-\d\d(-\d\d)?$/.test(v) ? new Date((v + '-01').slice(0, 10) + 'T00:00:00+07:00') : /^[=+]/.test(v) ? '#ERROR!' : v;
 function mkSheet(name, rows) {
   return { name, rows,
     getLastColumn: () => rows[0].length,
@@ -23,16 +23,19 @@ sandbox.CacheService = { getScriptCache: () => ({ get: (k) => cacheStore[k] || n
 sandbox.Utilities = { getUuid: () => require('crypto').randomUUID(), DigestAlgorithm: { SHA_256: 'sha256' },
   computeDigest: (a, t) => Array.from(require('crypto').createHash('sha256').update(t).digest()),
   computeHmacSha256Signature: (t, k) => Array.from(require('crypto').createHmac('sha256', k).update(t).digest()).map(b => b > 127 ? b - 256 : b),
-  base64EncodeWebSafe: (b) => Buffer.from(b).toString('base64url') };
+  base64EncodeWebSafe: (b) => Buffer.from(b).toString('base64url'),
+  base64DecodeWebSafe: (s) => { if (s.length % 4) throw new Error('padding'); return Array.from(Buffer.from(s, 'base64url')).map(b => b > 127 ? b - 256 : b); },
+  newBlob: (b) => ({ getDataAsString: () => Buffer.from(b.map(x => (x + 256) % 256)).toString('utf8') }) };
 let fetchCalls = [];
 let lineReply = { code: 200, body: {} };
-sandbox.UrlFetchApp = { fetch: (url, opt) => { fetchCalls.push({ url, opt }); return { getResponseCode: () => lineReply.code, getContentText: () => JSON.stringify(lineReply.body) }; } };
+let googleKeys = null; // ขั้น 4.3: กุญแจสาธารณะจำลองของ Google
+sandbox.UrlFetchApp = { fetch: (url, opt) => { fetchCalls.push({ url, opt }); if (/googleapis/.test(url)) return { getResponseCode: () => googleKeys ? 200 : 500, getContentText: () => JSON.stringify({ keys: googleKeys }) }; return { getResponseCode: () => lineReply.code, getContentText: () => JSON.stringify(lineReply.body) }; } };
 sandbox.Logger = { log(m) { if (process.env.DBG) console.log(m); } };
 sandbox.SpreadsheetApp = { openById: () => ({ getSheetByName: (n) => store.sheets[n], copy: (n) => { if (store.copyFails) throw new Error('copy'); (store.copies = store.copies || []).push(n); return { getUrl: () => 'url' }; } }) };
 sandbox.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
 sandbox.ContentService = { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ getContent: () => t, setMimeType() { return this; } }) };
 
-for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Accounts.gs', 'Phone.gs', 'Migrate.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Plots.gs', 'Jobs.gs', 'Notify.gs', 'Lifecycle.gs', 'Group.gs', 'Reports.gs', 'Demo.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Accounts.gs', 'Phone.gs', 'Google.gs', 'Migrate.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Plots.gs', 'Jobs.gs', 'Notify.gs', 'Lifecycle.gs', 'Group.gs', 'Reports.gs', 'Demo.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
 const S = vm.runInContext('ASP_SCHEMA', sandbox);
 
 // 1) โครงสร้าง 14 แผ่นงานตามแนวคิด
@@ -73,7 +76,7 @@ store.sheets.Issues = mkSheet('Issues', [S.find(x => x.name === 'Issues').header
 store.sheets.Reviews = mkSheet('Reviews', [['review_id','job_id','rating','comment','provider_reply','created_at','replied_at']]);
 const get = (q) => JSON.parse(sandbox.doGet({ parameter: q }).getContent());
 const post = (b) => JSON.parse(sandbox.doPost({ postData: { contents: typeof b === 'string' ? b : JSON.stringify(b) } }).getContent());
-assert.strictEqual(get({}).data.version, '3.1');                       // ไม่ระบุ action = ping
+assert.strictEqual(get({}).data.version, '3.2');                       // ไม่ระบุ action = ping
 assert.strictEqual(post({ action: 'categories.list' }).data.length, 2);
 assert.strictEqual(post({ action: 'nope' }).error.code, 'UNKNOWN_ACTION');
 assert.strictEqual(post('ไม่ใช่ json').error.code, 'BAD_REQUEST');
@@ -994,6 +997,64 @@ assert.strictEqual(wp.areaText(24960), '15 ไร่ 2 งาน 40 ตร.ว�
   assert.ok(lg.join().includes('2 เบอร์')); assert.ok(!lg.join().includes(key1) && !lg.join().includes('0890000001'));
   // วันที่ที่ชีตแปลงชนิดอ่านกลับเป็นข้อความเดิม
   assert.strictEqual(sandbox.readCell_('wanted_date', new Date('2026-12-24T00:00:00+07:00')), '2026-12-24'); assert.strictEqual(sandbox.readCell_('plant_month', new Date('2026-10-01T00:00:00+07:00')), '2026-10');
+}
+
+// ---------- ขั้น 4.3 เข้าด้วย Gmail ----------
+{
+  const crypto = require('crypto'), GID = 'test-1.apps.googleusercontent.com', b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const pair = () => crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }), k1 = pair(), k2 = pair(), jwk = (k, kid) => ({ kid, kty: 'RSA', alg: 'RS256', use: 'sig', ...k.publicKey.export({ format: 'jwk' }) });
+  const now = () => Math.floor(Date.now() / 1000);
+  let seq = 0; const G100 = '108234567890123456789', G200 = '108234567890123456700'; // ยาว 21 หลักเหมือนของจริง ชีตต้องไม่ปัดเลข
+  const tok = (o = {}, key = k1, head = {}) => { const h = b64({ alg: 'RS256', kid: 'g1', typ: 'JWT', ...head }), p = b64({ iss: 'https://accounts.google.com', aud: GID, sub: G100, email: 'one@example.com', email_verified: true, name: 'สมศรี ทดสอบ', exp: now() + 3000, jti: String(++seq), ...o }); return h + '.' + p + '.' + crypto.sign('sha256', Buffer.from(h + '.' + p), key.privateKey).toString('base64url'); };
+  const call = (action, payload, session) => post({ action, payload, session }), code = r => r.ok ? 'ok' : r.error.code, login = (o, k, h) => call('auth.google', { id_token: tok(o, k, h) });
+  const users = () => sandbox.dbAll_('Users'), bySub = s => users().filter(u => u.google_sub === s)[0], V1 = vm.runInContext('CONSENT_VERSION', sandbox);
+  assert.strictEqual(code(login()), 'AUTH_NOT_READY');
+  props.GOOGLE_CLIENT_ID = GID; props.GOOGLE_TESTERS = 'One@Example.com, two@example.com,three@example.com';
+  assert.strictEqual(code(login()), 'GOOGLE_BUSY');            // ขอกุญแจ Google ไม่ได้ ต้องไม่ปล่อยผ่าน
+  googleKeys = [jwk(k1, 'g1')];
+  const before = users().length;
+  // โทเค็นที่ต้องไม่ผ่าน
+  assert.strictEqual(code(login({}, k2)), 'GOOGLE_INVALID');   // ลายเซ็นคนอื่น
+  { const t = tok().split('.'); t[1] = b64({ iss: 'https://accounts.google.com', aud: GID, sub: 'g999', email: 'one@example.com', email_verified: true, exp: now() + 3000 }); assert.strictEqual(code(call('auth.google', { id_token: t.join('.') })), 'GOOGLE_INVALID'); }
+  for (const bad of [{ aud: 'other.apps.googleusercontent.com' }, { iss: 'https://evil.example' }, { exp: now() - 10 }, { exp: undefined }, { email_verified: false }, { sub: '' }]) assert.strictEqual(code(login(bad)), 'GOOGLE_INVALID', JSON.stringify(bad));
+  assert.strictEqual(code(login({}, k1, { alg: 'none' })), 'GOOGLE_INVALID'); assert.strictEqual(code(login({}, k1, { alg: 'HS256' })), 'GOOGLE_INVALID');
+  for (const junk of ['', 'a.b', 'a.b.c', null, 5, {}, tok().split('.').slice(0, 2).join('.') + '.']) assert.notStrictEqual(code(call('auth.google', { id_token: junk })), 'ok');
+  assert.strictEqual(code(login({ email: 'stranger@example.com' })), 'GOOGLE_NOT_OPEN'); assert.strictEqual(users().length, before);
+  // เข้าครั้งแรกสร้างบัญชี ครั้งต่อไปบัญชีเดิม แม้เปลี่ยนอีเมล · โทเค็นใช้ได้ครั้งเดียว
+  const t1 = tok(); const r1 = call('auth.google', { id_token: t1 }); assert.ok(r1.ok, JSON.stringify(r1)); assert.strictEqual(code(call('auth.google', { id_token: t1 })), 'GOOGLE_INVALID');
+  const u1 = bySub(G100); assert.strictEqual(u1.name, 'สมศรี ทดสอบ'); assert.strictEqual(u1.google_email, 'one@example.com');
+  assert.ok(login({ email: 'two@example.com' }).ok); assert.strictEqual(users().length, before + 1); assert.strictEqual(bySub(G100).google_email, 'two@example.com');
+  const s1 = r1.data.session, me1 = call('me.get', {}, s1).data; assert.strictEqual(me1.method, 'google'); assert.deepStrictEqual({ ...me1.google }, { email: 'two@example.com' }); assert.ok(!JSON.stringify(me1).includes(G100));
+  // สองบัญชีที่ต่างกันเฉพาะเลขท้าย ต้องเป็นคนละคน
+  { const x = login({ sub: '108234567890123456790', email: 'three@example.com' }); assert.ok(x.ok); assert.strictEqual(users().length, before + 2); assert.strictEqual(bySub(G100).google_email, 'two@example.com'); assert.ok(call('me.consent', { accept: false }, x.data.session).ok); assert.strictEqual(users().length, before + 1); }
+  // กุญแจ Google หมุนเวียน: ขอชุดใหม่ แต่ไม่ขอซ้ำถี่เมื่อเจอเลขกุญแจมั่ว
+  googleKeys = [jwk(k1, 'g1'), jwk(k2, 'g2')]; const n0 = fetchCalls.length; assert.strictEqual(code(login({}, k2, { kid: 'g2' })), 'GOOGLE_INVALID'); assert.strictEqual(fetchCalls.length, n0);
+  { const c = JSON.parse(cacheStore.google_keys); c.at -= 600000; cacheStore.google_keys = JSON.stringify(c); } assert.ok(login({}, k2, { kid: 'g2' }).ok);
+  // ผูกกับบัญชี LINE เดิม: Gmail มีบัญชีว่าง → ย้าย · มีข้อมูล → ไม่รวม
+  goodToken('Ugm1', 'คนไลน์'); const sL = call('auth.line', { id_token: 'gm1' }).data.session; assert.ok(call('me.consent', { accept: true, version: V1 }, sL).ok);
+  const link = (o, s) => call('me.googleLink', { id_token: tok(o) }, s);
+  assert.notStrictEqual(code(link({}, undefined)), 'ok');
+  assert.ok(link({ email: 'one@example.com' }, sL).ok); const uL = users().filter(u => u.line_user_id === 'Ugm1')[0]; assert.strictEqual(uL.google_sub, G100); assert.strictEqual(users().filter(u => u.google_sub === G100).length, 1);
+  assert.strictEqual(code(call('me.get', {}, s1)), 'AUTH_INVALID');  // บัญชีว่างเดิมไม่เหลือทางเข้า บัตรถูกตัด
+  assert.ok(link({ email: 'one@example.com' }, sL).ok); assert.strictEqual(code(link({ sub: G200, email: 'three@example.com' }, sL)), 'BAD_STATE');
+  const sG = login().data.session; assert.strictEqual(call('me.get', {}, sG).data.farmer.farmer_id, call('me.get', {}, sL).data.farmer.farmer_id);
+  assert.strictEqual(code(link({ email: 'stranger@example.com' }, sL)), 'GOOGLE_NOT_OPEN'); assert.strictEqual(code(call('me.googleLink', { id_token: tok({}, k2) }, sL)), 'GOOGLE_INVALID'); assert.ok(call('me.get', {}, sL).ok);
+  goodToken('Ugm2', 'คนไลน์สอง'); const sL2 = call('auth.line', { id_token: 'gm2' }).data.session; call('me.consent', { accept: true, version: V1 }, sL2);
+  sandbox.dbInsert_('Plots', { plot_id: 'pl_gm', farmer_id: call('me.get', {}, sL).data.farmer.farmer_id }, 't'); assert.strictEqual(code(link({ email: 'one@example.com' }, sL2)), 'HAS_DATA');
+  // เจ้าหน้าที่: Gmail เข้าเมนูเจ้าหน้าที่ได้ และต้องเหลือ LINE หรือ Gmail
+  sandbox.dbInsert_('Staff', { email: 'st-gm', name: 'จนท. จีเมล', level: 'จังหวัด', districts: 'ทุกอำเภอ', active: 'ใช่', user_id: uL.user_id }, 't');
+  const sG2 = login().data.session; assert.strictEqual(call('me.get', {}, sG2).data.staff.level, 'จังหวัด'); assert.ok(call('phones.list', {}, sG2).ok);
+  const off = (m, s) => call('me.unlink', { method: m }, s);
+  sandbox.dbUpdate_('Users', uL.user_id, { phone: '0890000006', pin_hash: 'k_x' }, 't');
+  assert.ok(off('line', sG2).ok); assert.strictEqual(code(off('google', sG2)), 'BAD_STATE'); assert.ok(off('phone', sG2).ok); assert.strictEqual(code(off('google', sG2)), 'LAST_LOGIN');
+  // เลิกผูก Gmail ของคนทั่วไป: บัตรที่เข้าด้วย Gmail ถูกตัด บัญชียังอยู่
+  assert.ok(link({ sub: G200, email: 'three@example.com' }, sL2).ok); const sG3 = login({ sub: G200, email: 'three@example.com' }).data.session;
+  assert.strictEqual(off('google', sL2).data.relogin, false); assert.strictEqual(code(call('me.get', {}, sG3)), 'AUTH_INVALID'); assert.ok(call('me.get', {}, sL2).ok); assert.strictEqual(bySub(G200), undefined);
+  sandbox.dbUpdate_('Users', uL.user_id, { status: 'ระงับ' }, 't'); assert.strictEqual(code(login()), 'SUSPENDED');
+  // AuditLog และบันทึกผลติดตั้งไม่มีอีเมลหรือรหัสบัญชี Google
+  const al = JSON.stringify(store.sheets.AuditLog.rows || sandbox.dbAll_('AuditLog')); assert.ok(!al.includes('one@example.com') && !al.includes(G100));
+  const lg = []; sandbox.ensureGoogleSetup_({ getProperty: k => props[k] || null }, lg); assert.ok(lg.join().includes('3 อีเมล') && lg.join().includes('พร้อม')); assert.ok(!/example\.com/.test(lg.join()));
+  const lg2 = []; sandbox.ensureGoogleSetup_({ getProperty: k => k === 'GOOGLE_CLIENT_ID' ? 'ผิด' : null }, lg2); assert.ok(lg2.join().includes('ไม่ถูกรูปแบบ'));
 }
 
 console.log('ผ่านทั้งหมด: โครงสร้าง 14 แผ่นงาน, บัญชีกลาง, บัตรผ่าน, ย้ายบัญชี, API, สิทธิ์, AuditLog, ตรวจ LINE token, ความยินยอม PDPA, ผูกบัญชีเจ้าหน้าที่, นำเข้า ASP, สมัครเอง, ค้นหา, ความเป็นส่วนตัวของเบอร์');
