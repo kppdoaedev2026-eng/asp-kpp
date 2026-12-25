@@ -44,15 +44,18 @@ function farmerLine_(farmerId) { var f = dbAll_('Farmers').filter(function (x) {
 function providerLine_(providerId) { var p = dbAll_('Providers').filter(function (x) { return x.provider_id === providerId; })[0]; return p ? p.line_user_id : ''; }
 function svcName_(sid) { var s = dbAll_('Services').filter(function (x) { return x.service_id === sid; })[0]; return s ? s.name : 'บริการ'; }
 
-function notifyNewJob_(job) {
+function notifyNewJob_(job, actorUserId) {
+  noteJob_('new', job, actorUserId);
   var plot = dbAll_('Plots').filter(function (x) { return x.plot_id === job.plot_id; })[0] || {};
   notifyJob_(job.job_id, providerLine_(job.provider_id), flexMsg_('มีคำขอจ้างใหม่', 'มีคำขอจ้างใหม่',
     [svcName_(job.service_id) + ' ' + job.area_rai + ' ไร่', 'พืช: ' + job.crop_at_request + (plot.subdistrict ? ' · ต.' + plot.subdistrict : ''), 'ต้องการวันที่ ' + job.wanted_date], 'ดูและเสนอราคา', 'inbox/' + job.job_id));
 }
-function notifyOffer_(job, total) {
+function notifyOffer_(job, total, actorUserId, stamp) {
+  noteJob_(job.status === 'เสนอราคา' ? 'reoffer' : 'offer', job, actorUserId, { total: total, stamp: stamp });
   notifyJob_(job.job_id, farmerLine_(job.farmer_id), flexMsg_('ASP เสนอราคาแล้ว', 'ASP เสนอราคาแล้ว', [svcName_(job.service_id), 'ราคารวม ' + Number(total).toLocaleString('th-TH') + ' บาท', 'กดเพื่อดูรายละเอียดและยืนยันจ้าง'], 'ดูราคาและยืนยันจ้าง', 'jobs'));
 }
-function notifyConfirmed_(job) {
+function notifyConfirmed_(job, actorUserId, stamp) {
+  noteJob_('confirm', job, actorUserId, { stamp: stamp });
   notifyJob_(job.job_id, providerLine_(job.provider_id), flexMsg_('เกษตรกรยืนยันจ้างแล้ว', 'เกษตรกรยืนยันจ้างแล้ว', [svcName_(job.service_id) + ' ' + job.area_rai + ' ไร่', 'วันที่ ' + job.wanted_date, 'ดูเบอร์โทรและแผนที่แปลงได้ในแอป'], 'ดูรายละเอียดงาน', 'inbox/' + job.job_id));
   notifyJob_(job.job_id, farmerLine_(job.farmer_id), flexMsg_('ยืนยันจ้างเรียบร้อย', 'ยืนยันจ้างเรียบร้อย', [svcName_(job.service_id) + ' วันที่ ' + job.wanted_date, 'ASP จะติดต่อกลับเพื่อนัดหมาย'], 'ดูงานของฉัน', 'jobs'));
 }
@@ -100,7 +103,7 @@ function jobsConfirm_(ctx, payload) {
   if (payload.total != null && Number(payload.total) !== Number(j.agreed_total)) throw apiError_('STALE', 'ราคาที่ ASP เสนอเปลี่ยนไปแล้ว กรุณาดูราคาใหม่ก่อนยืนยัน');
   var now = new Date().toISOString();
   withLock_(function () { dbUpdateNoLock_('Jobs', j.job_id, { status: 'ยืนยัน', confirmed_at: now }, actorOf_(ctx)); });
-  j.status = 'ยืนยัน'; notifyConfirmed_(j);
+  j.status = 'ยืนยัน'; notifyConfirmed_(j, ctx.userId, now);
   return { job_id: j.job_id, status: 'ยืนยัน' };
 }
 

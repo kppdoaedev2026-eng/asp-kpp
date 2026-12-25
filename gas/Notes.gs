@@ -79,3 +79,53 @@ function purgeNotes_() {
   gone.forEach(function (n) { noteForget_(n.user_id); });
   return gone.length;
 }
+
+// ---------- เหตุการณ์ของงานจ้าง ----------
+/** again = เกิดได้หลายครั้งในงานเดียว: แจ้งใหม่เมื่อรายการเดิมอ่านแล้ว */
+var NOTE_JOB = {
+  'new': { to: 'asp', title: 'มีคำขอจ้างใหม่' },
+  offer: { to: 'farmer', title: 'ASP เสนอราคาแล้ว' },
+  reoffer: { to: 'farmer', title: 'ASP แก้ราคาแล้ว', kind: 'offer' },
+  decline: { to: 'farmer', title: 'ASP ไม่รับงานนี้ ลองเลือกรายอื่น', again: true },
+  confirm: { to: 'asp', title: 'เกษตรกรยืนยันจ้างแล้ว' },
+  mismatch: { to: 'farmer', title: 'ASP แจ้งว่าพืชไม่ตรง ช่วยยืนยันพืชอีกครั้ง', again: true },
+  recrop: { to: 'asp', title: 'เกษตรกรยืนยันพืชแล้ว เสนอราคาได้เลย', again: true },
+  cancel: { to: 'asp', title: 'เกษตรกรยกเลิกคำขอ', again: true },
+  start: { to: 'farmer', title: 'ASP เริ่มงานแล้ว' },
+  finish: { to: 'farmer', title: 'งานเสร็จแล้ว ให้ดาว ASP ได้เลย' },
+  paid: { to: 'farmer', title: 'ASP บันทึกรับเงินแล้ว' },
+  review: { to: 'asp', title: 'มีรีวิวใหม่', perJob: true },
+  reply: { to: 'farmer', title: 'ASP ตอบรีวิวของคุณแล้ว', perJob: true }
+};
+var MONTHS_TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+function noteDate_(ymd) { var m = /^\d{4}-(\d\d)-(\d\d)/.exec(String(ymd || '')); return m ? Number(m[2]) + ' ' + MONTHS_TH[Number(m[1]) - 1] : ''; }
+
+/**
+ * list = [{kind, job, stamp, total}] แปลงเป็นรายการถึงเกษตรกรหรือ ASP ของงาน · งานกลุ่มรวมเป็น 1 รายการ (key ใช้ group_id)
+ * stamp = เวลาของเหตุการณ์ ใช้เมื่อเหตุการณ์ชนิดเดียวกันเกิดใหม่ได้ เช่น เสนอราคารอบใหม่
+ */
+function noteJobs_(list, actorUserId) {
+  try {
+    if (!list.length || !ss_().getSheetByName('Notifications')) return 0;
+    var users = { farmer: {}, asp: {} }, svcs = {}, groups = {};
+    dbAll_('Farmers').forEach(function (f) { users.farmer[f.farmer_id] = f.user_id; });
+    dbAll_('Providers').forEach(function (p) { users.asp[p.provider_id] = p.user_id; });
+    dbAll_('Services').forEach(function (s) { svcs[s.service_id] = s.name; });
+    if (list.some(function (x) { return x.job.group_id; })) dbAll_('Jobs').forEach(function (j) { if (j.group_id) (groups[j.group_id] = groups[j.group_id] || []).push(j); });
+    return notePush_(list.map(function (x) {
+      var d = NOTE_JOB[x.kind], j = x.job, kind = d.kind || x.kind, g = !d.perJob && groups[j.group_id] || null;
+      var rai = g ? g.reduce(function (a, y) { return a + Number(y.area_rai); }, 0) : Number(j.area_rai);
+      var body = [svcs[j.service_id] || 'บริการ', g ? 'จ้างรวมกลุ่ม ' + g.length + ' แปลง' : '', j.crop_at_request, Math.round(rai * 100) / 100 + ' ไร่',
+        x.total == null ? '' : 'รวม ' + Number(x.total).toLocaleString('en-US') + ' บาท', j.wanted_date ? 'ต้องการวันที่ ' + noteDate_(j.wanted_date) : ''].filter(Boolean).join(' · ');
+      return { user_id: users[d.to][d.to === 'asp' ? j.provider_id : j.farmer_id], kind: kind, title: d.title, body: body, link: (d.to === 'asp' ? 'inbox/' : 'jobs/') + j.job_id,
+        key: [kind, d.to, d.perJob ? j.job_id : j.group_id || j.job_id].concat(x.stamp || []).join(':'), again: d.again };
+    }), actorUserId);
+  } catch (e) { Logger.log('แจ้งเตือนไม่สำเร็จ: ' + e.message); return 0; }
+}
+function noteJob_(kind, job, actorUserId, extra) {
+  return noteJobs_([{ kind: kind, job: job, stamp: extra && extra.stamp, total: extra && extra.total }], actorUserId);
+}
+/** งานเดี่ยว = จริงเสมอ · งานกลุ่ม = ทุกแปลงที่ไม่ยกเลิกเข้าเงื่อนไขแล้ว (อ่านหลังบันทึก) */
+function groupDone_(j, test) {
+  try { return !j.group_id || groupJobs_(j.group_id, function (x) { return x.status !== 'ยกเลิก'; }).every(test); } catch (e) { return false; }
+}

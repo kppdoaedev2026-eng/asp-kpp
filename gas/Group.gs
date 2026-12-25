@@ -36,7 +36,7 @@ function jobsCreateGroup_(ctx, payload) {
       dbUpdateNoLock_('Jobs', j.job_id, patch, actorOf_(ctx));
     }); });
   }
-  notifyNewJob_(groupJobs_(gid)[0]);
+  notifyNewJob_(groupJobs_(gid)[0], ctx.userId);
   return { group_id: gid, job_ids: made };
 }
 
@@ -61,7 +61,7 @@ function jobsOfferGroup_(ctx, payload) {
     dbUpdateNoLock_('Jobs', j.job_id, { unit_price: price, travel_fee: tShare[i], discount: dShare[i], agreed_total: total, status: 'เสนอราคา', quoted_at: now }, actor);
   }); });
   var sum = totals.reduce(function (a, v) { return a + v; }, 0);
-  notifyOffer_(jobs[0], sum);
+  notifyOffer_(jobs[0], sum, ctx.userId, now);
   return { group_id: j0.group_id, count: jobs.length, total: sum, totals: totals };
 }
 
@@ -77,7 +77,7 @@ function jobsConfirmGroup_(ctx, payload) {
   if (payload.total != null && Number(payload.total) !== sum) throw apiError_('STALE', 'ราคาที่ ASP เสนอเปลี่ยนไปแล้ว กรุณาดูราคาใหม่ก่อนยืนยัน');
   var now = new Date().toISOString();
   withLock_(function () { jobs.forEach(function (j) { dbUpdateNoLock_('Jobs', j.job_id, { status: 'ยืนยัน', confirmed_at: now }, actorOf_(ctx)); }); });
-  jobs[0].status = 'ยืนยัน'; notifyConfirmed_(jobs[0]);
+  jobs[0].status = 'ยืนยัน'; notifyConfirmed_(jobs[0], ctx.userId, now);
   return { group_id: j0.group_id, count: jobs.length, total: sum };
 }
 

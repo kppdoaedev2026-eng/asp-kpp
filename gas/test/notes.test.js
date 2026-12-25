@@ -34,3 +34,48 @@ test('ใหม่ไปเก่า ไม่เกิน 50 · ลบตาม
   delete E.sheets.Notifications; delete E.cache['nc_' + a.uid];
   assert.strictEqual(E.s.notePush_([{ user_id: a.uid, key: 'x' }]), 0); assert.strictEqual(E.s.purgeNotes_(), 0); assert.strictEqual(E.ok('notes.count', {}, a.s).unread, 0); assert.strictEqual(E.ok('notes.list', {}, a.s).items.length, 0); assert.strictEqual(E.ok('me.get', {}, a.s).unread, 0);
 });
+
+// ---------- เหตุการณ์ของงานจ้าง ----------
+const TOKEN = { LINE_CHANNEL_ACCESS_TOKEN: 'tok' };
+function market(E) {
+  const f = E.user('สมหญิงลับ'), b = E.user('ช่างบี'), p = E.asp(b);
+  ['a1', 'a2', 'a3'].forEach(id => E.plot(f, id));
+  const day = E.s.todayBkk_(), make = id => E.ok('jobs.create', { provider_id: p.pid, service_id: p.sid, plot_id: id, season_id: 'z_' + id, crop_confirmed: true, wanted_date: day }, f.s).job_id;
+  const group = () => E.ok('jobs.createGroup', { provider_id: p.pid, service_id: p.sid, plots: ['a1', 'a2', 'a3'].map(id => ({ plot_id: id, season_id: 'z_' + id })), crop_confirmed: true, wanted_date: day }, f.s);
+  return { f, b, p, make, group, last: u => E.ok('notes.list', {}, u.s).items[0], clear: () => { E.sheets.Notifications.rows.length = 1; } };
+}
+test('งานเดี่ยวครบวงจร: ถูกคน ครั้งเดียว ไม่มีข้อมูลส่วนตัว', E => {
+  Object.assign(E.props, TOKEN); const { f, b, make, last } = market(E), j = { job_id: make('a1') };
+  assert.deepStrictEqual(kinds(E, b), ['new']); assert.deepStrictEqual(kinds(E, f), []);
+  assert.strictEqual(last(b).link, 'inbox/' + j.job_id); assert.match(last(b).body, /ไถดะ · ข้าว · 10 ไร่ · ต้องการวันที่ \d+ \S+/);
+  E.ok('jobs.offer', { ...j, unit_price: 300 }, b.s); assert.strictEqual(last(f).title, 'ASP เสนอราคาแล้ว'); assert.match(last(f).body, /รวม 3,000 บาท/); assert.strictEqual(last(f).link, 'jobs/' + j.job_id);
+  E.set('Jobs', j.job_id, { quoted_at: iso(-60000) });
+  E.ok('jobs.offer', { ...j, unit_price: 280 }, b.s); assert.deepStrictEqual(kinds(E, f), ['offer', 'offer']); assert.ok(E.all('Notifications').some(n => n.title === 'ASP แก้ราคาแล้ว'));
+  E.ok('jobs.confirm', j, f.s); E.ok('jobs.start', j, b.s); E.ok('jobs.finish', j, b.s); E.ok('jobs.paid', j, b.s);
+  E.ok('reviews.create', { ...j, rating: 5, comment: 'ดี' }, f.s); E.ok('reviews.reply', { ...j, reply: 'ขอบคุณ' }, b.s);
+  assert.deepStrictEqual(kinds(E, b), ['new', 'confirm', 'review']); assert.deepStrictEqual(kinds(E, f), ['offer', 'offer', 'start', 'finish', 'paid', 'reply']);
+  const all = JSON.stringify(E.sheets.Notifications.rows); ['สมหญิงลับ', '0810000001', '0820000001', 'ตำบลลับ', '16.3', '99.7'].forEach(x => assert.ok(!all.includes(x), 'พบ ' + x));
+  assert.strictEqual(E.fetches.length, 4, 'LINE ยังส่งตามเพดานเดิม');
+});
+test('ไม่รับงาน ยกเลิก พืชไม่ตรง ยืนยันพืช', E => {
+  const { f, b, make } = market(E), j1 = { job_id: make('a1') }, j2 = { job_id: make('a2') }, j3 = { job_id: make('a3') };
+  E.ok('jobs.decline', j1, b.s); E.ok('jobs.cancel', j2, f.s);
+  E.ok('jobs.recrop', { ...j3, crop_confirmed: true }, f.s); assert.ok(!kinds(E, b).includes('recrop'), 'ยืนยันพืชเดิมโดย ASP ไม่ได้ทัก ไม่ต้องแจ้ง');
+  E.ok('jobs.cropMismatch', j3, b.s); E.ok('jobs.recrop', { ...j3, crop_confirmed: true }, f.s);
+  assert.deepStrictEqual(kinds(E, f), ['decline', 'mismatch']); assert.deepStrictEqual(kinds(E, b), ['new', 'new', 'new', 'cancel', 'recrop']);
+});
+test('งานกลุ่ม 3 แปลง: เหตุการณ์ละ 1 รายการ ยกเลิกครั้งหลังไม่หายเงียบ', E => {
+  const { f, b, group, clear } = market(E), g = group(), ids = g.job_ids.map(job_id => ({ job_id }));
+  assert.match(E.all('Notifications')[0].body, /จ้างรวมกลุ่ม 3 แปลง · ข้าว · 30 ไร่/);
+  E.ok('jobs.offerGroup', { ...ids[0], unit_price: 300 }, b.s); E.ok('jobs.confirmGroup', ids[0], f.s);
+  ids.forEach(j => E.ok('jobs.start', j, b.s)); ids.slice(0, 2).forEach(j => { E.ok('jobs.finish', j, b.s); E.ok('jobs.paid', j, b.s); }); assert.ok(!kinds(E, f).includes('finish') && !kinds(E, f).includes('paid'));
+  E.ok('jobs.finish', ids[2], b.s); E.ok('jobs.paid', ids[2], b.s);
+  assert.deepStrictEqual(kinds(E, b), ['new', 'confirm']); assert.deepStrictEqual(kinds(E, f), ['offer', 'start', 'finish', 'paid']);
+  clear(); const k = group().job_ids.map(job_id => ({ job_id })); E.ok('jobs.cancel', k[0], f.s); E.ok('jobs.cancel', k[1], f.s); assert.deepStrictEqual(kinds(E, b), ['new', 'cancel']);
+  E.ok('notes.read', { all: true }, b.s); E.ok('jobs.cancel', k[2], f.s); assert.deepStrictEqual(kinds(E, b), ['new', 'cancel', 'cancel']);
+});
+test('จ้างตัวเองไม่แจ้ง · ASP ไม่ผูกบัญชีไม่แจ้ง · เขียนแจ้งเตือนล้ม งานหลักยังสำเร็จ', E => {
+  const { f, b, p, make } = market(E); E.set('Providers', p.pid, { user_id: f.uid }); const j = { job_id: make('a1') }; E.ok('jobs.offer', { ...j, unit_price: 300 }, f.s); E.ok('jobs.confirm', j, f.s); assert.strictEqual(E.all('Notifications').length, 0);
+  E.set('Providers', p.pid, { user_id: '' }); make('a2'); assert.strictEqual(E.all('Notifications').length, 0);
+  E.set('Providers', p.pid, { user_id: b.uid }); E.failAppend = 'Notifications'; assert.ok(make('a3')); assert.strictEqual(E.all('Jobs').length, 3); assert.ok(E.logs.some(l => /แจ้งเตือนไม่สำเร็จ/.test(l)));
+});

@@ -11,6 +11,7 @@ function setStatus_(ctx, j, from, patch, msg) {
 function jobsStart_(ctx, payload) {
   var p = activeProvider_(ctx), j = ownJob_(p, (payload || {}).job_id);
   setStatus_(ctx, j, ['ยืนยัน'], { status: 'กำลังทำ', started_at: new Date().toISOString() }, 'เริ่มงานได้เมื่อเกษตรกรยืนยันจ้างแล้วเท่านั้น');
+  noteJob_('start', j, ctx.userId, { stamp: j.confirmed_at });
   return { job_id: j.job_id, status: 'กำลังทำ' };
 }
 function jobsFinish_(ctx, payload) {
@@ -20,17 +21,20 @@ function jobsFinish_(ctx, payload) {
   setStatus_(ctx, j, ['กำลังทำ'], patch, 'กด "งานเสร็จ" ได้เมื่องานอยู่ในสถานะ "กำลังทำ" (กด "เริ่มงาน" ก่อน)');
   var f = j.farmer_id ? dbAll_('Farmers').filter(function (x) { return x.farmer_id === j.farmer_id; })[0] : null;
   if (f && j.channel === 'ระบบ' && f.user_id !== p.user_id) try { verifyPhoneOf_(f.user_id, f.phone, 'งานเสร็จครั้งแรก', 'system'); } catch (e) { Logger.log('ยืนยันเบอร์ไม่สำเร็จ: ' + e.message); } // ASP ติดต่อเบอร์นี้และทำงานจนเสร็จแล้ว
+  if (groupDone_(j, function (x) { return x.status === 'เสร็จ'; })) noteJob_('finish', j, ctx.userId);
   return { job_id: j.job_id, status: 'เสร็จ', total: patch.agreed_total == null ? j.agreed_total : patch.agreed_total };
 }
 function jobsPaid_(ctx, payload) {
   var p = activeProvider_(ctx), j = ownJob_(p, (payload || {}).job_id);
   setStatus_(ctx, j, ['กำลังทำ', 'เสร็จ'], { pay_status: 'จ่ายแล้ว' }, 'บันทึกรับเงินได้เมื่อเริ่มงานแล้ว');
+  if (groupDone_(j, function (x) { return x.pay_status === 'จ่ายแล้ว'; })) noteJob_('paid', j, ctx.userId);
   return { job_id: j.job_id, pay_status: 'จ่ายแล้ว' };
 }
 function jobsCancel_(ctx, payload) {
   var f = farmerOf_(ctx), j = dbAll_('Jobs').filter(function (x) { return x.job_id === clean_((payload || {}).job_id) && x.farmer_id === f.farmer_id; })[0];
   if (!j) throw apiError_('NOT_FOUND', 'ไม่พบงานนี้');
   setStatus_(ctx, j, ['รอตอบ', 'เสนอราคา', 'ยืนยัน'], { status: 'ยกเลิก', cancelled_at: new Date().toISOString() }, 'งานที่เริ่มแล้วหรือเสร็จแล้วยกเลิกเองไม่ได้ ติดต่อ ASP หรือแจ้งปัญหา');
+  noteJob_('cancel', j, ctx.userId);
   return { job_id: j.job_id, status: 'ยกเลิก' };
 }
 
@@ -60,6 +64,7 @@ function reviewsCreate_(ctx, payload) {
     var rs = dbAll_('Reviews').filter(function (x) { return jobIds[x.job_id]; }), sum = 0; rs.forEach(function (x) { sum += Number(x.rating); });
     dbUpdateNoLock_('Providers', j.provider_id, { rating_avg: Math.round(sum / rs.length * 10) / 10 }, 'system');
   });
+  noteJob_('review', j, ctx.userId);
   return { review_id: r.review_id };
 }
 function reviewsReply_(ctx, payload) {
@@ -69,6 +74,7 @@ function reviewsReply_(ctx, payload) {
   if (r.provider_reply) throw apiError_('DUPLICATE', 'คุณตอบรีวิวนี้ไปแล้ว');
   var text = clean_(payload.reply); if (!text || text.length > MAX_REVIEW_TEXT) throw apiError_('BAD_REQUEST', 'พิมพ์คำตอบไม่เกิน ' + MAX_REVIEW_TEXT + ' ตัวอักษร');
   withLock_(function () { dbUpdateNoLock_('Reviews', r.review_id, { provider_reply: text, replied_at: new Date().toISOString() }, actorOf_(ctx)); });
+  noteJob_('reply', j, ctx.userId);
   return { review_id: r.review_id };
 }
 function recentReviews_(providerId) {

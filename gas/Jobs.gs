@@ -107,7 +107,7 @@ function jobsCreate_(ctx, payload, opts) {
     }, actor);
     dbUpdateNoLock_('PlotSeasons', c.season.season_id, { confirmed_at: now, updated_by: actor }, actor);
   });
-  if (!opts.silent) notifyNewJob_(job);
+  if (!opts.silent) notifyNewJob_(job, ctx.userId);
   return { job_id: job.job_id, estimate: est };
 }
 
@@ -195,13 +195,14 @@ function jobsOffer_(ctx, payload) {
   if (minC > sub) sub = minC;
   var total = Math.max(0, sub - disc), now = new Date().toISOString(), actor = actorOf_(ctx);
   withLock_(function () { dbUpdateNoLock_('Jobs', j.job_id, { unit_price: price, travel_fee: travel, discount: disc, agreed_total: total, status: 'เสนอราคา', quoted_at: now }, actor); });
-  notifyOffer_(j, total);
+  notifyOffer_(j, total, ctx.userId, now);
   return { job_id: j.job_id, status: 'เสนอราคา', total: total };
 }
 function jobsDecline_(ctx, payload) {
   var p = activeProvider_(ctx), j = ownJob_(p, (payload || {}).job_id);
   if (j.status !== 'รอตอบ' && j.status !== 'เสนอราคา') throw apiError_('BAD_STATE', 'งานนี้อยู่ในสถานะ "' + j.status + '" ปฏิเสธไม่ได้แล้ว');
   withLock_(function () { dbUpdateNoLock_('Jobs', j.job_id, { status: 'ยกเลิก', cancelled_at: new Date().toISOString() }, actorOf_(ctx)); });
+  noteJob_('decline', j, ctx.userId);
   return { job_id: j.job_id, status: 'ยกเลิก' };
 }
 /** "พืชไม่ตรงกับที่แจ้ง": กลับไปรอเกษตรกรยืนยันพืช ไม่นับเป็นการปฏิเสธงาน */
@@ -210,6 +211,7 @@ function jobsCropMismatch_(ctx, payload) {
   var p = activeProvider_(ctx), j = ownJob_(p, (payload || {}).job_id);
   if (['รอตอบ', 'เสนอราคา', 'ยืนยัน', 'กำลังทำ'].indexOf(j.status) < 0) throw apiError_('BAD_STATE', 'งานนี้อยู่ในสถานะ "' + j.status + '" แล้ว');
   withLock_(function () { dbUpdateNoLock_('Jobs', j.job_id, { status: 'รอตอบ', crop_mismatch_at: new Date().toISOString(), crop_confirmed_at: '', agreed_total: '', quoted_at: '', confirmed_at: '', started_at: '' }, actorOf_(ctx)); });
+  noteJob_('mismatch', j, ctx.userId);
   return { job_id: j.job_id, status: 'รอตอบ' };
 }
 /** เกษตรกรยืนยัน/เปลี่ยนพืชในคำขอที่ส่งไปแล้ว · พืชเปลี่ยนหลังเสนอราคา = กลับไปรอเสนอราคา (D15) */
@@ -235,6 +237,7 @@ function jobsRecrop_(ctx, payload) {
     }
   }
   withLock_(function () { dbUpdateNoLock_('Jobs', j.job_id, patch, actorOf_(ctx)); dbUpdateNoLock_('PlotSeasons', season.season_id, { confirmed_at: now, updated_by: actorOf_(ctx) }, actorOf_(ctx)); });
+  if (changed || j.crop_mismatch_at) { j.crop_at_request = season.crop; j.area_rai = season.area_rai; noteJob_('recrop', j, ctx.userId); }
   return { job_id: j.job_id, status: patch.status || j.status, crop: season.crop };
 }
 /** ASP บันทึกงานที่ตกลงกันทางโทรศัพท์ (ไม่มีบัญชีเกษตรกร) */
