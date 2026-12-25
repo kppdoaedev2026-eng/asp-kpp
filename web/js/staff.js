@@ -6,10 +6,13 @@ window.ASP_STAFF = (function () {
   function notice(text, cls) { return text ? '<div class="notice ' + (cls || "") + '">' + text + "</div>" : ""; }
 
   // box = #page · ctx = {me, call(action,payload)→Promise, onBound()}
-  function render(box, ctx) {
+  function render(box, ctx, part) {
     if (ctx.me && ctx.me.method === "phone") { box.innerHTML = '<section class="card"><h2>ต้องเข้าด้วย LINE หรือ Gmail</h2><p>เมนูเจ้าหน้าที่เห็นข้อมูลหลายคน จึงเข้าด้วยเบอร์โทรไม่ได้ ไปที่หน้า "บัญชี" ออกจากระบบ แล้วเข้าใหม่ด้วย LINE หรือ Gmail</p></section>'; return; }
     if (!ctx.me || !ctx.me.staff) return renderBind(box, ctx);
     renderStaff(box, ctx);
+    // มาจากแจ้งเตือน: ยกส่วนที่เกี่ยวข้องขึ้นบนสุด
+    var top = { issues: "#ilist", phones: "#ph-staff", providers: "#plist" }[part];
+    if (top) box.prepend($(box, top).closest(".card"));
   }
 
   function renderBind(box, ctx) {

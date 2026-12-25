@@ -195,7 +195,7 @@ function providersVerify_(ctx, staff, payload) {
   if (payload.show_public === false) patch.show_public = 'ไม่';
   dbUpdate_('Providers', p.provider_id, patch, actorOf_(ctx));
   verifyPhoneOf_(p.user_id, p.phone, staff.name || 'เจ้าหน้าที่', actorOf_(ctx));
-  if (p.status !== 'ใช้งาน') noteUser_(p.user_id, { kind: 'approved', title: 'บัญชี ASP ของคุณได้รับการยืนยันแล้ว', body: 'เกษตรกรค้นหาคุณเจอแล้ว ตรวจราคาของคุณให้ครบ', link: 'pricing', key: 'approved:' + p.provider_id + ':' + patch.verified_at }, ctx.userId);
+  if (p.status !== 'ใช้งาน') noteUser_(p.user_id, { kind: 'approved', title: 'บัญชี ASP ของคุณได้รับการยืนยันแล้ว', body: 'เกษตรกรค้นหาคุณเจอแล้ว ตรวจราคาของคุณให้ครบ', link: 'account', key: 'approved:' + p.provider_id + ':' + patch.verified_at }, ctx.userId);
   return { provider_id: p.provider_id, status: 'ใช้งาน' };
 }
 

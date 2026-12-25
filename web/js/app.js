@@ -25,6 +25,7 @@
   PAGES.hire = { nav: "ขอจ้าง", title: "ขอจ้าง ASP", custom: "hire", hidden: true };
   PAGES.asp = { nav: "โปรไฟล์ ASP", title: "โปรไฟล์ ASP", custom: "asp", hidden: true };
   PAGES.account = { nav: "บัญชี", title: "บัญชีของฉัน", custom: "account" };
+  PAGES.notes = { nav: "แจ้งเตือน", title: "แจ้งเตือน", custom: "notes", hidden: true };
   PAGES.status = { nav: "ตรวจการเชื่อมต่อ", title: "ตรวจการเชื่อมต่อ", cards: [["ระบบหลังบ้าน", "กำลังตรวจ…"]], hidden: true };
   var BASE_TITLE = "ASP กำแพงเพชร";
 
@@ -62,10 +63,13 @@
     else if (key.indexOf("inbox/") === 0) { arg = decodeURIComponent(key.slice(6)); key = "job"; }
     else if (key.indexOf("hiregroup/") === 0) { arg = decodeURIComponent(key.slice(10)); key = "hiregroup"; }
     else if (key.indexOf("hire/") === 0) { arg = decodeURIComponent(key.slice(5)); key = "hire"; }
+    else if (key.indexOf("jobs/") === 0) { arg = decodeURIComponent(key.slice(5)); key = "jobs"; }
+    else if (key.indexOf("staff/") === 0) { arg = key.slice(6); key = "staff"; }
     if (!PAGES[key]) key = "home";
     if (key !== "status" && gate.state !== "open") return renderGate(first);
     $("nav").hidden = false;
     setView(key === "home" ? "home" : "page");
+    showBell(gate.state === "open" && !!gate.me);
     var p = PAGES[key];
     $("page-title").textContent = p.title;
     var box = freshPage();
@@ -82,10 +86,11 @@
         onBound: function () { startGate(); },
         onDone: function () { startGate(); }
       };
-      if (p.custom === "staff") window.ASP_STAFF.render(box, ctx);
+      if (p.custom === "staff") window.ASP_STAFF.render(box, ctx, arg);
+      else if (p.custom === "notes") window.ASP_NOTES.render(box, ctx);
       else if (p.custom === "account") window.ASP_ACCOUNT.render(box, ctx);
       else if (p.custom === "register") window.ASP_REGISTER.render(box, ctx);
-      else if (p.custom === "jobs") window.ASP_JOBS.renderList(box, ctx);
+      else if (p.custom === "jobs") window.ASP_JOBS.renderList(box, ctx, arg);
       else if (p.custom === "inbox") window.ASP_INBOX.renderInbox(box, ctx);
       else if (p.custom === "job") window.ASP_INBOX.renderJob(box, ctx, arg);
       else if (p.custom === "calc") window.ASP_INBOX.renderCalc(box, ctx);
@@ -114,7 +119,11 @@
   // ด่านเข้าสู่ระบบ: ตั้ง LIFF_ID แล้วต้องเข้าสู่ระบบ + ยอมรับความยินยอมก่อนใช้งาน (ไม่ตั้ง = ใช้ได้เลย)
   var gate = { state: "loading", message: "" }; // loading | login | phone | consent | error | open
 
-  function setGate(state, message) { gate.state = state; gate.message = message || ""; render(false); }
+  // กระดิ่งอยู่มุมขวาบนทุกหน้าหลังเข้าสู่ระบบ
+  function showBell(on) { $("bell").hidden = !on; document.body.classList.toggle("has-bell", on); if (on) window.ASP_NOTES.bell($("bell")); }
+  window.ASP_NOTES.onChange(function () { if (!$("bell").hidden) window.ASP_NOTES.bell($("bell")); });
+
+  function setGate(state, message) { if (state !== "open") window.ASP_NOTES.stop(); gate.state = state; gate.message = message || ""; render(false); }
   function sheet(html) { return '<div class="sheet-in">' + html + "</div>"; }
 
   // ปุ่ม Gmail: ในหน้าต่างของแอปอื่น Google ไม่ให้ล็อกอิน จึงบอกทางแทนการแสดงปุ่มที่กดแล้วไม่ผ่าน
@@ -126,6 +135,7 @@
 
   function renderGate(first) {
     $("nav").hidden = true;
+    showBell(false);
     var box = freshPage(), consent = gate.state === "consent", phone = gate.state === "phone";
     setView(consent || phone ? "page" : "login", consent || phone ? "" : "หาคนไถ ปลูก พ่นยา\nเก็บเกี่ยว ในกำแพงเพชร");
     $("page-title").textContent = consent ? "ขอความยินยอม" : phone ? "เข้าด้วยเบอร์โทร" : "จ้างเกษตร ใกล้บ้าน";
@@ -173,6 +183,7 @@
       return window.ASP_API.call("me.get").then(function (me) {
         gate.me = me;
         buildNav();
+        if (me.consented) window.ASP_NOTES.start(window.ASP_API.call, me.unread);
         setGate(me.consented ? "open" : "consent");
         if (me.consented) window.ASP_AFTERCALL.init(window.ASP_API.call);
       });
