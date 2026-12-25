@@ -8,7 +8,7 @@ window.ASP_PHONE_STAFF = (function () {
   }
   function item(x, province) {
     var b = function (a, t, c) { return '<button type="button" class="asp-btn ' + (c || "asp-btn-quiet") + ' asp-block btn-tap" data-ph="' + a + '" data-no="' + esc(x.phone) + '">' + t + "</button>"; };
-    return '<article class="asp-item"><h3>' + esc(x.name) + ' <span class="chip ' + (x.verified ? "ok" : "wait") + '">' + (x.verified ? "ยืนยันแล้ว" : "ยังไม่ยืนยัน") + "</span></h3><p>โทร " + esc(x.phone) + (x.district ? " · อ." + esc(x.district) : "") + (x.line ? " · ผูก LINE แล้ว" : "") + (x.locked ? " · ถูกล็อกเพราะใส่ PIN ผิด" : "") + '</p><div class="ph-out" role="status" aria-live="polite"></div><div class="actions"><a class="asp-btn asp-btn-call asp-block btn-tap" href="tel:' + esc(x.phone) + '">โทรหาเบอร์นี้</a>' +
+    return '<article class="asp-item"><h3>' + esc(x.name) + ' <span class="chip ' + (x.verified ? "ok" : "wait") + '">' + (x.verified ? "ยืนยันแล้ว" : "ยังไม่ยืนยัน") + "</span>" + (x.wants_reset ? ' <span class="chip wait">ลืม PIN รอโทรกลับ</span>' : "") + "</h3><p>โทร " + esc(x.phone) + (x.district ? " · อ." + esc(x.district) : "") + (x.line ? " · ผูก LINE แล้ว" : "") + (x.locked ? " · ถูกล็อกเพราะใส่ PIN ผิด" : "") + '</p><div class="ph-out" role="status" aria-live="polite"></div><div class="actions"><a class="asp-btn asp-btn-call asp-block btn-tap" href="tel:' + esc(x.phone) + '">โทรหาเบอร์นี้</a>' +
       (x.verified ? "" : b("verify", "โทรแล้ว ยืนยันเบอร์นี้")) + b("resetCode", "ออกรหัสตั้ง PIN ใหม่") + (province ? b("release", "ปลดเบอร์ออกจากบัญชีนี้", "asp-btn-danger") : "") + "</div></article>";
   }
   function mount(el, ctx) {
@@ -18,7 +18,7 @@ window.ASP_PHONE_STAFF = (function () {
     function load(no) {
       list.innerHTML = '<p role="status">กำลังโหลด…</p>';
       ctx.call("phones.list", no ? { phone: no } : {}).then(function (r) {
-        list.innerHTML = (no ? "" : '<h3>รอยืนยันเบอร์</h3>') + (r.items.length ? r.items.map(function (x) { return item(x, province); }).join("") + (r.total > r.items.length ? "<p>แสดง " + r.items.length + " จาก " + r.total + " บัญชี ค้นหาด้วยเบอร์เพื่อดูรายอื่น</p>" : "") : "<p>ไม่มีเบอร์ที่รอยืนยัน</p>");
+        list.innerHTML = (no ? "" : '<h3>รอคุณโทรหา</h3>') + (r.items.length ? r.items.map(function (x) { return item(x, province); }).join("") + (r.total > r.items.length ? "<p>แสดง " + r.items.length + " จาก " + r.total + " บัญชี ค้นหาด้วยเบอร์เพื่อดูรายอื่น</p>" : "") : "<p>ไม่มีเบอร์ที่รอยืนยันหรือขอตั้ง PIN ใหม่</p>");
       }).catch(function (e) { list.innerHTML = '<div class="notice err">' + esc(e.message) + "</div>"; });
     }
     el.querySelector("form").addEventListener("submit", function (ev) { ev.preventDefault(); load(el.querySelector("#phs-no").value.trim()); });

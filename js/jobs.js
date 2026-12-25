@@ -17,7 +17,8 @@ window.ASP_JOBS = (function () {
     return '<ol class="job-steps">' + ["ส่งคำขอ", "ได้ราคา", "ทำงาน", "เสร็จ"].map(function (t, i) { return '<li class="' + (i < now ? "done" : i === now ? "now" : "") + '"' + (i === now ? ' aria-current="step"' : "") + ">" + t + "</li>"; }).join("") + "</ol>";
   }
 
-  function renderList(box, ctx) {
+  // focusId = มาจากแจ้งเตือน: เลื่อนไปที่งานนั้น
+  function renderList(box, ctx, focusId) {
     box.innerHTML = '<p role="status">กำลังโหลด…</p>';
     ctx.call("jobs.mine", {}).then(function (d) {
       var h = '<section class="card"><p>คำขอจ้างที่คุณส่งไว้ ASP จะตอบรับหรือเสนอราคา และสถานะจะแสดงที่นี่</p></section>';
@@ -51,6 +52,11 @@ window.ASP_JOBS = (function () {
         h += "</section>";
       });
       box.innerHTML = h;
+      if (focusId) {
+        var hit = Array.prototype.filter.call(box.querySelectorAll("[data-job]"), function (c) { return c.getAttribute("data-job") === focusId; })[0];
+        if (hit) { hit.classList.add("is-hit"); hit.setAttribute("tabindex", "-1"); hit.focus({ preventScroll: true }); hit.scrollIntoView(); }
+        else box.insertAdjacentHTML("afterbegin", notice("ไม่พบงานจากแจ้งเตือนนี้ในบัญชีของคุณ งานทั้งหมดอยู่ด้านล่าง", "warn"));
+      }
       Array.prototype.forEach.call(box.querySelectorAll(".jb-confirm"), function (b) { b.addEventListener("click", function () {
         var card = b.closest("[data-job]"), m = card.querySelector(".jb-cmsg"); b.disabled = true; m.innerHTML = notice("กำลังยืนยัน…");
         ctx.call(b.getAttribute("data-group") ? "jobs.confirmGroup" : "jobs.confirm", { job_id: card.getAttribute("data-job"), total: Number(b.getAttribute("data-total")) }).then(function () { renderList(box, ctx); })

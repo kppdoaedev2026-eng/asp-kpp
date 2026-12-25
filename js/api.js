@@ -4,7 +4,8 @@ window.ASP_API = (function () {
   "use strict";
   var TIMEOUT_MS = 15000;
 
-  function call(action, payload) {
+  // opt.quiet = งานเบื้องหลัง: บัตรหมดอายุแล้วไม่พาผู้ใช้ออกจากหน้าที่กำลังทำอยู่
+  function call(action, payload, opt) {
     var session = /^auth\.(line|phone|google)/.test(action) || action === "ping" || !window.ASP_AUTH ? null : window.ASP_AUTH.session();
     var url = (window.ASP_CONFIG || {}).API_URL;
     if (!url) {
@@ -24,7 +25,7 @@ window.ASP_API = (function () {
       if (!body.ok) {
         var err = new Error((body.error && body.error.message) || "เกิดข้อผิดพลาด ลองใหม่อีกครั้ง");
         err.code = body.error && body.error.code; err.detail = body.error && body.error.detail;
-        if (err.code === "AUTH_INVALID" && session) window.ASP_AUTH.rejected(session);
+        if (err.code === "AUTH_INVALID" && session && !(opt && opt.quiet)) window.ASP_AUTH.rejected(session);
         throw err;
       }
       return body.data;

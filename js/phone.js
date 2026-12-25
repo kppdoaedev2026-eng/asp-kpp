@@ -22,7 +22,7 @@ window.ASP_PHONE = (function () {
   var CODE = '<div><label class="field-label" for="ph-code">รหัส 8 หลักจากเจ้าหน้าที่</label><input id="ph-code" class="field" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></div>';
   var NAME = '<div><label class="field-label" for="ph-name">ชื่อ นามสกุล</label><input id="ph-name" class="field" type="text" autocomplete="name" maxlength="60"></div>';
   var SHOW = '<label class="check"><input type="checkbox" class="pin-show"> แสดง PIN</label>';
-  function submit(text) { return '<div class="ph-msg" role="status" aria-live="polite"></div><button type="submit" class="asp-btn asp-btn-primary asp-block btn-tap">' + text + "</button>"; }
+  function submit(text, cls) { return '<div class="ph-msg" role="status" aria-live="polite"></div><button type="submit" class="asp-btn ' + (cls || "asp-btn-primary") + ' asp-block btn-tap">' + text + "</button>"; }
   function quiet(go, text) { return '<button type="button" class="asp-btn asp-btn-quiet asp-block btn-tap" data-go="' + go + '">' + text + "</button>"; }
 
   // ตรวจในเครื่องก่อนส่ง (หลังบ้านตรวจซ้ำทุกข้อ) คืนข้อความผิดพลาดหรือ ""
@@ -49,7 +49,8 @@ window.ASP_PHONE = (function () {
       send(v).catch(function (e) { btn.disabled = false; btn.textContent = label; say((e && e.message) || "ทำรายการไม่สำเร็จ ลองอีกครั้ง", true); if (onFail) onFail(e); });
     });
   }
-  function needPhone(v) { return /^0\d{9}$/.test(digits(v("ph-no"))) ? "" : "เบอร์โทรต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0"; }
+  function needPhone(v) { return okPhone(v("ph-no")); }
+  function okPhone(no) { return /^0\d{9}$/.test(digits(no)) ? "" : "เบอร์โทรต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0"; }
   function pair(v) { return badPin(v("ph-pin"), digits(v("ph-no"))) || (v("ph-pin") === v("ph-pin2") ? "" : "PIN สองช่องไม่ตรงกัน ใส่ใหม่อีกครั้ง"); }
 
   // หน้าก่อนเข้าสู่ระบบ · opts = {onDone(), onBack()}
@@ -58,12 +59,19 @@ window.ASP_PHONE = (function () {
     var h = mode === "signup"
       ? '<section class="card"><h2>สมัครใหม่ด้วยเบอร์โทร</h2><div class="notice">เคยใช้ด้วย LINE หรือ Gmail ไหม เข้าทางเดิมก่อน แล้วผูกเบอร์ที่หน้า "บัญชี" จะเห็นแปลงและงานเดิมครบ</div><form class="ph-form" novalidate>' + NAME + phoneField("username") + pinField("ph-pin", "ตั้ง PIN", true, RULE) + pinField("ph-pin2", "ใส่ PIN อีกครั้ง", true) + SHOW + submit("สมัครและเข้าใช้งาน") + "</form></section>" + '<div class="actions">' + quiet("login", "มีบัญชีเบอร์นี้แล้ว เข้าสู่ระบบ") + "</div>"
       : mode === "forgot"
-      ? '<section class="card gap-p"><h2>ลืม PIN</h2><p><strong>ผูก LINE หรือ Gmail ไว้:</strong> เข้าทางนั้น แล้วตั้ง PIN ใหม่ที่หน้า "บัญชี"</p><p><strong>ไม่ได้ผูกไว้:</strong> โทรแจ้งเจ้าหน้าที่ สนง.เกษตร เจ้าหน้าที่จะโทรกลับที่เบอร์ของคุณ แล้วบอกรหัส 8 หลัก ใช้ได้ 24 ชั่วโมง</p></section>' +
+      ? '<section class="card gap-p"><h2>ลืม PIN</h2><p><strong>ผูก LINE หรือ Gmail ไว้:</strong> เข้าทางนั้น แล้วตั้ง PIN ใหม่ที่หน้า "บัญชี"</p><p><strong>ไม่ได้ผูกไว้:</strong> ใส่เบอร์ของคุณ เจ้าหน้าที่ สนง.เกษตร จะโทรกลับที่เบอร์นั้น แล้วบอกรหัส 8 หลัก ใช้ได้ 24 ชั่วโมง</p><form class="ph-form ask-form" novalidate><div><label class="field-label" for="pf-no">เบอร์ที่ให้โทรกลับ</label><input id="pf-no" class="field" type="tel" inputmode="numeric" autocomplete="username" maxlength="14" placeholder="08x xxx xxxx"></div>' + submit("ขอให้เจ้าหน้าที่ช่วยตั้ง PIN ใหม่", "asp-btn-quiet") + '</form></section>' +
         '<section class="card"><h2>ได้รหัสแล้ว ตั้ง PIN ใหม่</h2><form class="ph-form" novalidate>' + phoneField("username") + CODE + pinField("ph-pin", "PIN ใหม่", true, RULE) + pinField("ph-pin2", "ใส่ PIN ใหม่อีกครั้ง", true) + SHOW + submit("ตั้ง PIN ใหม่และเข้าใช้งาน") + "</form></section>" + '<div class="actions">' + quiet("login", "กลับไปเข้าสู่ระบบ") + "</div>"
       : '<section class="card"><form class="ph-form" novalidate>' + phoneField("username") + pinField("ph-pin", "PIN 6 หลัก", false) + SHOW + submit("เข้าสู่ระบบ") + "</form></section>" + '<div class="actions">' + quiet("signup", "สมัครใหม่") + quiet("forgot", "ลืม PIN") + quiet("back", "กลับไปเลือกทางเข้า") + "</div>";
     box.innerHTML = h;
     Array.prototype.forEach.call(box.querySelectorAll("[data-go]"), function (b) { b.addEventListener("click", function () { go(b.getAttribute("data-go")); }); });
-    var form = box.querySelector("form");
+    var form = box.querySelector("form:not(.ask-form)"), askForm = box.querySelector(".ask-form");
+    if (askForm) wire(askForm, function (v) { return okPhone(v("pf-no")); }, function (v) {
+      var no = digits(v("pf-no"));
+      return window.ASP_API.call("auth.phoneForgot", { phone: no }).then(function () {
+        askForm.innerHTML = '<div class="notice" role="status" tabindex="-1">ส่งคำขอแล้ว ถ้าเบอร์นี้มีบัญชี เจ้าหน้าที่จะโทรกลับในเวลาราชการ ได้รหัสแล้วใส่ด้านล่าง</div>';
+        askForm.firstChild.focus(); form.querySelector("#ph-no").value = no;
+      });
+    });
     if (mode === "signup") wire(form, function (v) { return (v("ph-name").length < 2 ? "ใส่ชื่อของคุณ" : "") || needPhone(v) || pair(v); }, function (v) { return window.ASP_AUTH.phone("auth.phoneSignup", { phone: digits(v("ph-no")), name: v("ph-name"), pin: v("ph-pin") }).then(opts.onDone); });
     else if (mode === "forgot") wire(form, function (v) { return needPhone(v) || (digits(v("ph-code")).length === 8 ? "" : "ใส่รหัสให้ครบ 8 หลัก") || pair(v); }, function (v) { return window.ASP_AUTH.phone("auth.phoneReset", { phone: digits(v("ph-no")), code: digits(v("ph-code")), pin: v("ph-pin") }).then(opts.onDone); });
     else wire(form, function (v) { return needPhone(v) || (/^\d{6}$/.test(v("ph-pin")) ? "" : "PIN ต้องเป็นตัวเลข 6 หลัก"); }, function (v) { return window.ASP_AUTH.phone("auth.phoneLogin", { phone: digits(v("ph-no")), pin: v("ph-pin") }).then(opts.onDone); });
