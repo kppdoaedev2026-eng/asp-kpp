@@ -35,13 +35,13 @@ sandbox.SpreadsheetApp = { openById: () => ({ getSheetByName: (n) => store.sheet
 sandbox.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
 sandbox.ContentService = { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ getContent: () => t, setMimeType() { return this; } }) };
 
-for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Accounts.gs', 'Phone.gs', 'Google.gs', 'Migrate.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Plots.gs', 'Jobs.gs', 'Notify.gs', 'Lifecycle.gs', 'Group.gs', 'Reports.gs', 'Demo.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
+for (const f of ['Schema.gs', 'Audit.gs', 'Auth.gs', 'Accounts.gs', 'Phone.gs', 'Google.gs', 'Migrate.gs', 'Me.gs', 'Providers.gs', 'Search.gs', 'Contact.gs', 'Pricing.gs', 'Training.gs', 'Plots.gs', 'Jobs.gs', 'Notes.gs', 'Notify.gs', 'Lifecycle.gs', 'Group.gs', 'Reports.gs', 'Demo.gs', 'Api.gs']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), sandbox, { filename: f });
 const S = vm.runInContext('ASP_SCHEMA', sandbox);
 
-// 1) โครงสร้าง 14 แผ่นงานตามแนวคิด
+// 1) โครงสร้าง 15 แผ่นงานตามแนวคิด
 const names = S.map(s => s.name);
-assert.strictEqual(JSON.stringify(names.slice().sort()), JSON.stringify(['AuditLog','Categories','ContactLogs','Farmers','Issues','Jobs','PlotSeasons','Plots','Providers','Reviews','Services','Sessions','Staff','Users'].sort()));
-assert.strictEqual(S.length, 14);
+assert.strictEqual(JSON.stringify(names.slice().sort()), JSON.stringify(['AuditLog','Categories','ContactLogs','Farmers','Issues','Jobs','Notifications','PlotSeasons','Plots','Providers','Reviews','Services','Sessions','Staff','Users'].sort()));
+assert.strictEqual(S.length, 15);
 for (const s of S) {
   assert.strictEqual(new Set(s.headers).size, s.headers.length, s.name + ' มีหัวคอลัมน์ซ้ำ');
   s.headers.forEach(h => assert.match(h, /^[a-z][a-z0-9_]*$/, s.name + '.' + h));
@@ -76,7 +76,7 @@ store.sheets.Issues = mkSheet('Issues', [S.find(x => x.name === 'Issues').header
 store.sheets.Reviews = mkSheet('Reviews', [['review_id','job_id','rating','comment','provider_reply','created_at','replied_at']]);
 const get = (q) => JSON.parse(sandbox.doGet({ parameter: q }).getContent());
 const post = (b) => JSON.parse(sandbox.doPost({ postData: { contents: typeof b === 'string' ? b : JSON.stringify(b) } }).getContent());
-assert.strictEqual(get({}).data.version, '3.2');                       // ไม่ระบุ action = ping
+assert.strictEqual(get({}).data.version, '3.3');                       // ไม่ระบุ action = ping
 assert.strictEqual(post({ action: 'categories.list' }).data.length, 2);
 assert.strictEqual(post({ action: 'nope' }).error.code, 'UNKNOWN_ACTION');
 assert.strictEqual(post('ไม่ใช่ json').error.code, 'BAD_REQUEST');
@@ -1057,4 +1057,4 @@ assert.strictEqual(wp.areaText(24960), '15 ไร่ 2 งาน 40 ตร.ว�
   const lg2 = []; sandbox.ensureGoogleSetup_({ getProperty: k => k === 'GOOGLE_CLIENT_ID' ? 'ผิด' : null }, lg2); assert.ok(lg2.join().includes('ไม่ถูกรูปแบบ'));
 }
 
-console.log('ผ่านทั้งหมด: โครงสร้าง 14 แผ่นงาน, บัญชีกลาง, บัตรผ่าน, ย้ายบัญชี, API, สิทธิ์, AuditLog, ตรวจ LINE token, ความยินยอม PDPA, ผูกบัญชีเจ้าหน้าที่, นำเข้า ASP, สมัครเอง, ค้นหา, ความเป็นส่วนตัวของเบอร์');
+console.log('ผ่านทั้งหมด: โครงสร้าง 15 แผ่นงาน, บัญชีกลาง, บัตรผ่าน, ย้ายบัญชี, API, สิทธิ์, AuditLog, ตรวจ LINE token, ความยินยอม PDPA, ผูกบัญชีเจ้าหน้าที่, นำเข้า ASP, สมัครเอง, ค้นหา, ความเป็นส่วนตัวของเบอร์');

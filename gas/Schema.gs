@@ -1,5 +1,5 @@
 /**
- * โครงสร้างฐานข้อมูล 14 แผ่นงาน (ตาม docs/01-concept.md หัวข้อ "โครงสร้างฐานข้อมูล")
+ * โครงสร้างฐานข้อมูล 15 แผ่นงาน (ตาม docs/01-concept.md หัวข้อ "โครงสร้างฐานข้อมูล")
  * หัวคอลัมน์เป็นชื่ออังกฤษ snake_case เพื่อให้ API คงที่ ส่วนความหมายภาษาไทยอยู่ในคอมเมนต์
  * เพิ่มคอลัมน์ใหม่: ต่อท้ายรายการ headers แล้วรัน setupSystem() ซ้ำ (ไม่ลบข้อมูลเดิม)
  */
@@ -89,6 +89,9 @@ var ASP_SCHEMA = [
 
   { name: 'Sessions', // บัตรผ่าน 30 วัน เก็บเฉพาะค่าแฮช
     headers: ['session_hash', 'user_id', 'method', 'created_at', 'expires_at'] },
+
+  { name: 'Notifications', // กล่องแจ้งเตือนในเว็บแอป (D44) read_at ว่าง = ยังไม่อ่าน
+    headers: ['note_id', 'user_id', 'kind', 'title', 'body', 'link', 'dedupe_key', 'created_at', 'read_at'] },
 
   { name: 'AuditLog', // บันทึกการแก้ไข
     headers: ['time', 'actor', 'sheet', 'record_id', 'action', 'old_value', 'new_value'] }

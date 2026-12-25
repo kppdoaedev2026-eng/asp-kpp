@@ -18,6 +18,7 @@ function meGet_(ctx) {
     google: u.google_sub ? { email: u.google_email } : null,
     staff_blocked: ctx.method === 'phone' && !!staffByUser_(ctx.userId), // เมนูเจ้าหน้าที่ต้องเข้าด้วย LINE หรือ Gmail
     display_name: ctx.name,
+    unread: noteUnread_(ctx.userId),
     consent_version: CONSENT_VERSION,
     consented: !!(f && f.consent_at && String(f.consent_version) === CONSENT_VERSION),
     staff: (function () { var st = ctx.method === 'phone' ? null : staffByUser_(ctx.userId); return st ? { name: st.name, level: st.level } : null; })(),

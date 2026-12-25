@@ -1,5 +1,5 @@
 /**
- * setupSystem() — รันครั้งเดียวเพื่อสร้างฐานข้อมูล 14 แผ่นงาน (รันซ้ำได้ ไม่ลบข้อมูลเดิม)
+ * setupSystem() — รันครั้งเดียวเพื่อสร้างฐานข้อมูล 15 แผ่นงาน (รันซ้ำได้ ไม่ลบข้อมูลเดิม)
  * วิธีใช้: Apps Script → เลือกฟังก์ชัน setupSystem → Run
  * - ถ้ามี Script Property SHEET_ID ใช้ไฟล์นั้น ถ้าไม่มีสร้างไฟล์ใหม่ใน Drive ของผู้รัน
  * - แอดมินจังหวัดคนแรก: Script Property FIRST_ADMIN_EMAIL (ถ้าไม่ตั้ง ใช้อีเมลของผู้รัน)
@@ -40,7 +40,7 @@ function setupSystem() {
   ensurePhoneSetup_(props, log);
   ensureGoogleSetup_(props, log);
 
-  props.setProperties({ SYSTEM_VERSION: '0.5', SETUP_AT: new Date().toISOString() });
+  props.setProperties({ SYSTEM_VERSION: '0.6', SETUP_AT: new Date().toISOString() });
   var summary = 'setupSystem เสร็จ' + (created ? ' (ไฟล์ใหม่)' : '') + '\n' + log.join('\n') + '\nแผ่นงานทั้งหมด: ' +
     ss.getSheets().map(function (s) { return s.getName(); }).join(', ');
   Logger.log(summary);

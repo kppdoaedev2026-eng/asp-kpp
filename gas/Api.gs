@@ -5,7 +5,7 @@
  * (text/plain เลี่ยง CORS preflight — D10) ตอบเป็น JSON {ok:true,data} หรือ {ok:false,error:{code,message}}
  * action 3 กลุ่ม: สาธารณะ (อ่านอย่างเดียว) · ผู้ใช้ (ต้องส่งบัตรผ่านที่ได้จาก auth.line) · เจ้าหน้าที่ (ขั้นถัดไป)
  */
-var API_VERSION = '3.2';
+var API_VERSION = '3.3';
 
 var PUBLIC_ACTIONS = {
   ping: function () { return { name: 'ASP กำแพงเพชร', version: API_VERSION, time: new Date().toISOString() }; },
@@ -24,6 +24,9 @@ var USER_ACTIONS = {
   'auth.logout': function (ctx) { return authLogout_(ctx); },
   'auth.logoutAll': function (ctx) { return authLogoutAll_(ctx); },
   'me.get': function (ctx) { return meGet_(ctx); },
+  'notes.count': function (ctx) { return notesCount_(ctx); },
+  'notes.list': function (ctx) { return notesList_(requireConsented_(ctx)); },
+  'notes.read': function (ctx, payload) { return notesRead_(requireConsented_(ctx), payload); },
   'me.consent': function (ctx, payload) { return meConsent_(ctx, payload); },
   'me.phoneSet': function (ctx, payload) { return mePhoneSet_(ctx, payload); },
   'me.pinChange': function (ctx, payload) { return mePinChange_(ctx, payload); },
