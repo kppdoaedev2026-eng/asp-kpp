@@ -114,7 +114,7 @@ window.ASP_PHONE = (function () {
       if (go === "add") add(); else if (go === "pin") changePin();
       else if (go === "google") { b.disabled = true; say("กำลังเปิด Google…"); window.ASP_AUTH.google("link"); }
       else if (go === "line") { b.disabled = true; say("กำลังเปิด LINE…"); window.ASP_AUTH.linkLine().then(function (r) { if (!r.leaving) ctx.reload(); }).catch(function (e) { b.disabled = false; say((e && e.message) || "ผูก LINE ไม่สำเร็จ ลองอีกครั้ง", true); }); }
-      else if (m && !b.getAttribute("data-armed")) { b.setAttribute("data-armed", "1"); b.textContent = "กดอีกครั้งเพื่อเลิกผูก"; say({ line: "เลิกผูกแล้ว เข้าด้วย LINE ไม่เห็นบัญชีนี้ และไม่ได้รับแจ้งเตือนทาง LINE", google: "เลิกผูกแล้ว Gmail นี้ใช้เข้าบัญชีไม่ได้", phone: "เลิกผูกแล้ว เบอร์และ PIN นี้ใช้เข้าบัญชีไม่ได้" }[m] + " ใช้" + [line && m !== "line" ? "LINE" : "", gm && m !== "google" ? "Gmail" : "", ph && m !== "phone" ? "เบอร์และ PIN" : ""].filter(Boolean).join("หรือ") + "เข้าแทน"); }
+      else if (m && !b.getAttribute("data-armed")) { b.setAttribute("data-armed", "1"); b.textContent = "กดอีกครั้งเพื่อเลิกผูก"; say({ line: "เลิกผูกแล้ว เข้าด้วย LINE ไม่เห็นบัญชีนี้ และไม่ได้รับแจ้งเตือนทาง LINE", google: "เลิกผูกแล้ว Gmail นี้ใช้เข้าบัญชีไม่ได้", phone: "เลิกผูกแล้ว เบอร์และ PIN นี้ใช้เข้าบัญชีไม่ได้" }[m] + " ใช้ " + [line && m !== "line" ? "LINE" : "", gm && m !== "google" ? "Gmail" : "", ph && m !== "phone" ? "เบอร์และ PIN" : ""].filter(Boolean).join(" หรือ ") + " เข้าแทน"); }
       else if (m) { b.disabled = true; ctx.call("me.unlink", { method: m }).then(function (r) { if (r.relogin) ctx.relogin("เลิกผูกแล้ว เข้าใหม่ด้วยอีกทางที่ผูกไว้"); else ctx.reload("เลิกผูกแล้ว"); }).catch(function (e) { b.disabled = false; say(e.message, true); }); }
     });
   }
