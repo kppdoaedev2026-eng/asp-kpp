@@ -92,6 +92,7 @@ function issuesCreate_(ctx, payload) {
   if (!detail || detail.length > MAX_ISSUE_TEXT) throw apiError_('BAD_REQUEST', 'เล่าปัญหาสั้น ๆ ไม่เกิน ' + MAX_ISSUE_TEXT + ' ตัวอักษร');
   var plot = dbAll_('Plots').filter(function (x) { return x.plot_id === j.plot_id; })[0] || {}, i;
   withLock_(function () { i = dbInsertNoLock_('Issues', { issue_id: newId_('i'), job_id: j.job_id, reporter: 'เกษตรกร', type: type, detail: detail, district: plot.district || f.district || '', status: 'ใหม่', created_at: new Date().toISOString() }, actorOf_(ctx)); });
+  noteStaff_([i.district], { kind: 'issue_new', title: 'มีเรื่องแจ้งปัญหาใหม่', body: type + (i.district ? ' · อ.' + i.district : ''), link: 'staff/issues', key: 'issue_new:' + i.issue_id }, ctx.userId);
   return { issue_id: i.issue_id };
 }
 function issuesList_(staff) {
@@ -109,5 +110,9 @@ function issuesUpdate_(ctx, staff, payload) {
   if (!i || (staff.level !== 'จังหวัด' && staffDistricts_(staff).indexOf(i.district) < 0)) throw apiError_('NOT_FOUND', 'ไม่พบเรื่องนี้ในอำเภอของคุณ');
   var st = clean_(payload.status); if (['ใหม่', 'กำลังดำเนินการ', 'ปิดเรื่อง'].indexOf(st) < 0) throw apiError_('BAD_REQUEST', 'สถานะไม่ถูกต้อง');
   withLock_(function () { dbUpdateNoLock_('Issues', i.issue_id, { status: st, handled_by: staff.name || staff.email }, actorOf_(ctx)); });
+  if (st !== i.status) {
+    var j = dbAll_('Jobs').filter(function (x) { return x.job_id === i.job_id; })[0], f = j && dbAll_('Farmers').filter(function (x) { return x.farmer_id === j.farmer_id; })[0];
+    if (f) noteUser_(f.user_id, { kind: 'issue_update', title: st === 'ปิดเรื่อง' ? 'เรื่องที่คุณแจ้ง ปิดเรื่องแล้ว' : st === 'ใหม่' ? 'เรื่องที่คุณแจ้ง เปิดใหม่อีกครั้ง' : 'เจ้าหน้าที่กำลังดูแลเรื่องที่คุณแจ้ง', body: i.type, link: 'jobs/' + j.job_id, key: 'issue:' + i.issue_id + ':' + st + ':' + Date.now() }, ctx.userId);
+  }
   return { issue_id: i.issue_id, status: st };
 }

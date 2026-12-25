@@ -84,7 +84,7 @@ var ASP_SCHEMA = [
 
   { name: 'Users', // บัญชีกลาง 1 คน 1 แถว ผูกได้หลายทางเข้า (D43)
     headers: ['user_id', 'name', 'line_user_id', 'google_sub', 'google_email', 'phone', 'phone_verified_at', 'phone_verified_by', 'created_at', 'status',
-      'pin_hash', 'pin_fails', 'pin_locked_until', 'reset_hash', 'reset_expires'],
+      'pin_hash', 'pin_fails', 'pin_locked_until', 'reset_hash', 'reset_expires', 'reset_requested_at'],
     validations: [{ col: 'status', values: ['ใช้งาน', 'ระงับ'] }] },
 
   { name: 'Sessions', // บัตรผ่าน 30 วัน เก็บเฉพาะค่าแฮช

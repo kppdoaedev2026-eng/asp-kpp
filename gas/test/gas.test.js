@@ -815,7 +815,7 @@ assert.strictEqual(wp.areaText(24960), '15 ไร่ 2 งาน 40 ตร.ว�
   const rowFor = (sheet, o) => store.sheets[sheet].rows[0].map(h => o[h] === undefined ? '' : o[h]);
   const login = (sub, name) => { goodToken(sub, name); return post({ action: 'auth.line', payload: { id_token: 'login-' + sub } }); };
   for (const n of ['Farmers', 'Staff']) assert.strictEqual(H(n)[H(n).length - 1], 'user_id', n);
-  assert.deepStrictEqual([...H('Providers')].slice(-3), ['user_id', 'bind_hash', 'bind_expires']); assert.deepStrictEqual([...H('Users')].slice(-6), ['status', 'pin_hash', 'pin_fails', 'pin_locked_until', 'reset_hash', 'reset_expires']);
+  assert.deepStrictEqual([...H('Providers')].slice(-3), ['user_id', 'bind_hash', 'bind_expires']); assert.deepStrictEqual([...H('Users')].slice(-7), ['status', 'pin_hash', 'pin_fails', 'pin_locked_until', 'reset_hash', 'reset_expires', 'reset_requested_at']);
   // ล็อกอินก่อนย้ายบัญชี → เห็นข้อมูลเดิม
   store.sheets.Farmers.rows.push(rowFor('Farmers', { farmer_id: 'f_old1', line_user_id: 'Ulegacy1', name: 'ป้าเดิม' }));
   const s1 = login('Ulegacy1', 'ป้าเดิม').data;

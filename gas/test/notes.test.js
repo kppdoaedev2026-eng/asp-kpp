@@ -79,3 +79,55 @@ test('จ้างตัวเองไม่แจ้ง · ASP ไม่ผู
   E.set('Providers', p.pid, { user_id: '' }); make('a2'); assert.strictEqual(E.all('Notifications').length, 0);
   E.set('Providers', p.pid, { user_id: b.uid }); E.failAppend = 'Notifications'; assert.ok(make('a3')); assert.strictEqual(E.all('Jobs').length, 3); assert.ok(E.logs.some(l => /แจ้งเตือนไม่สำเร็จ/.test(l)));
 });
+
+// ---------- เหตุการณ์ตามเวลา เจ้าหน้าที่ ลืม PIN ----------
+const HOUR = 3600000;
+test('ไม่มีคนตอบ 24 ชม. แจ้งสองฝ่ายครั้งเดียว แม้ไม่มี LINE', E => {
+  const { f, b, make, clear } = market(E), id = make('a1'), id2 = make('a2'); clear();
+  E.set('Jobs', id, { requested_at: iso(-25 * HOUR) });
+  E.s.followupUnanswered(); E.s.followupUnanswered();
+  assert.deepStrictEqual(kinds(E, f), ['unanswered']); assert.deepStrictEqual(kinds(E, b), ['unanswered']);
+  assert.notStrictEqual(E.all('Notifications')[0].title, E.all('Notifications')[1].title); assert.ok(E.all('Jobs')[0].followup_at); assert.ok(!E.all('Jobs')[1].followup_at);
+});
+test('ราคาใกล้หมดอายุ และหมดอายุ', E => {
+  const { f, b, make, clear } = market(E), id = make('a1'), id2 = make('a2'); [id, id2].forEach(job_id => E.ok('jobs.offer', { job_id, unit_price: 300 }, b.s)); clear();
+  E.set('Jobs', id, { quoted_at: iso(-6 * DAY - HOUR) }); E.s.expireQuotesTrigger(); E.s.expireQuotesTrigger();
+  assert.deepStrictEqual(kinds(E, f), ['expiring']); assert.deepStrictEqual(kinds(E, b), []); clear();
+  E.set('Jobs', id, { quoted_at: iso(-7 * DAY - 1000) }); E.ok('jobs.mine', {}, f.s); E.s.expireQuotesTrigger();
+  assert.deepStrictEqual(kinds(E, f), ['expired']); assert.deepStrictEqual(kinds(E, b), ['expired']); assert.strictEqual(E.all('Jobs')[1].status, 'เสนอราคา');
+});
+test('งานที่เพิ่งยืนยันก่อนระบบล็อก ต้องไม่ถูกยกเลิก', E => {
+  const { f, b, make, clear } = market(E), id = make('a1'); E.ok('jobs.offer', { job_id: id, unit_price: 300 }, b.s); clear();
+  E.set('Jobs', id, { quoted_at: iso(-7 * DAY - 1000) }); const iS = E.sheets.Jobs.rows[0].indexOf('status');
+  E.onLock = () => { E.sheets.Jobs.rows[1][iS] = 'ยืนยัน'; }; assert.strictEqual(E.s.expireQuotes_(), 0);
+  assert.strictEqual(E.all('Jobs')[0].status, 'ยืนยัน'); assert.strictEqual(E.all('Notifications').length, 0);
+});
+test('เสร็จเกิน 3 วันยังไม่บันทึกรับเงิน', E => {
+  const { f, b, make, clear } = market(E), j = { job_id: make('a1') }; E.ok('jobs.offer', { ...j, unit_price: 300 }, b.s); E.ok('jobs.confirm', j, f.s); E.ok('jobs.start', j, b.s); E.ok('jobs.finish', j, b.s); clear();
+  E.s.followupUnanswered(); assert.strictEqual(E.all('Notifications').length, 0);
+  E.set('Jobs', j.job_id, { done_at: iso(-3 * DAY - 1000) }); E.s.followupUnanswered(); E.s.followupUnanswered(); assert.deepStrictEqual(kinds(E, b), ['unpaid']); assert.deepStrictEqual(kinds(E, f), []);
+});
+const staff = (E, u, level, districts) => E.add('Staff', { email: 'st' + u.uid, name: 'จนท.', level, districts, active: 'ใช่', user_id: u.uid });
+test('ASP สมัคร อนุมัติ แจ้งปัญหา: เจ้าหน้าที่อำเภอก่อน ไม่มีจึงถึงจังหวัด', E => {
+  E.add('Categories', { cat_id: 'soil', name: 'เตรียมดิน' });
+  const pv = E.user('จังหวัด'), dt = E.user('อำเภอ'), x = E.user('อยากเป็น ASP'), { f, b, make, clear } = market(E); staff(E, pv, 'จังหวัด', 'ทุกอำเภอ');
+  const reg = (u, phone) => E.ok('provider.register', { accept: true, version: '2569-12-asp-v1', rows: [{ 'ชื่อ ASP': 'ช่างใหม่', 'ประเภท': 'บุคคล', 'เบอร์โทร': phone, 'อำเภอที่ให้บริการ': 'คลองขลุง', 'หมวดบริการ': 'เตรียมดิน', 'ชื่อบริการ': 'ไถ', 'พืช': '', 'หน่วยราคา': 'ไร่', 'ราคาต่อหน่วย (บาท)': '300' }] }, u.s);
+  assert.ok(reg(x, '0830000001').registered); assert.deepStrictEqual(kinds(E, pv), ['asp_new']); clear();
+  staff(E, dt, 'อำเภอ', 'คลองขลุง, ไทรงาม'); const y = E.user('อีกราย'); reg(y, '0830000002'); assert.deepStrictEqual(kinds(E, dt), ['asp_new']); assert.deepStrictEqual(kinds(E, pv), []);
+  assert.strictEqual(E.all('Notifications')[0].link, 'staff/providers'); assert.ok(!JSON.stringify(E.all('Notifications')).includes('0830000002'));
+  const pid = E.all('Providers').find(p => p.user_id === y.uid).provider_id; clear();
+  E.ok('providers.verify', { provider_id: pid }, dt.s); E.ok('providers.verify', { provider_id: pid, show_public: true }, dt.s); assert.deepStrictEqual(kinds(E, y), ['approved']); clear();
+  const j = { job_id: make('a1') }; clear(); const i = E.ok('issues.create', { ...j, type: 'อื่น ๆ', detail: 'ความลับของฉัน' }, f.s); assert.deepStrictEqual(kinds(E, dt), ['issue_new']); assert.ok(!JSON.stringify(E.all('Notifications')).includes('ความลับ'));
+  const up = status => E.ok('issues.update', { issue_id: i.issue_id, status }, dt.s); up('ใหม่'); up('กำลังดำเนินการ'); up('กำลังดำเนินการ'); up('ปิดเรื่อง'); assert.deepStrictEqual(kinds(E, f), ['issue_update', 'issue_update']);
+});
+test('ลืม PIN: ขอให้เจ้าหน้าที่ช่วย', E => {
+  const pv = E.user('จังหวัด'), u = E.user('มีเบอร์', { phone: '0840000001', pin_hash: 'x' }); staff(E, pv, 'จังหวัด', 'ทุกอำเภอ');
+  const ask = phone => E.call('auth.phoneForgot', { phone });
+  const r1 = ask('0840000001'), r2 = ask('0849999999'); assert.ok(r1.ok); assert.deepStrictEqual(r1, r2, 'คำตอบต้องไม่บอกว่ามีบัญชีหรือไม่');
+  ask('0840000001'); assert.deepStrictEqual(kinds(E, pv), ['pin_help']); assert.strictEqual(E.all('Notifications')[0].link, 'staff/phones'); assert.ok(!JSON.stringify(E.all('Notifications')).includes('0840000001'));
+  E.user('ยืนยันแล้ว', { phone: '0840000002', phone_verified_at: 'x' }); let l = E.ok('phones.list', {}, pv.s).items; assert.strictEqual(l[0].phone, '0840000001'); assert.strictEqual(l[0].wants_reset, true);
+  E.ok('phones.verify', { phone: '0840000001' }, pv.s); assert.strictEqual(E.ok('phones.list', {}, pv.s).items.length, 1, 'ยืนยันเบอร์แล้วแต่ยังรอรหัสต้องยังอยู่');
+  E.ok('phones.resetCode', { phone: '0840000001' }, pv.s); assert.strictEqual(E.ok('phones.list', {}, pv.s).items.length, 0);
+  E.ok('notes.read', { all: true }, pv.s); ask('0840000001'); assert.strictEqual(kinds(E, pv).length, 2, 'ได้รหัสแล้วขอใหม่ได้');
+  assert.strictEqual(E.code(ask('12')), 'BAD_REQUEST'); for (let i = 0; i < 20; i++) ask('08500000' + (10 + i)); assert.strictEqual(E.code(ask('0850000099')), 'TOO_MANY');
+});

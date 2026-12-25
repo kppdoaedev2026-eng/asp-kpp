@@ -5,7 +5,8 @@
  */
 var PIN_FAIL_SHORT = 5, PIN_FAIL_LONG = 10, PIN_LOCK_SHORT_MS = 15 * 60000, PIN_LOCK_LONG_MS = 24 * 3600000;
 var RESET_HOURS = 24, PROVIDER_BIND_DAYS = 7, CODE_FAIL_MAX = 5, MAX_PENDING_UNVERIFIED = 3;
-var PIN_EMPTY = { pin_hash: '', pin_fails: 0, pin_locked_until: '', reset_hash: '', reset_expires: '' };
+var PIN_EMPTY = { pin_hash: '', pin_fails: 0, pin_locked_until: '', reset_hash: '', reset_expires: '', reset_requested_at: '' };
+var FORGOT_HOURS = 24, FORGOT_MAX_PER_HOUR = 20;
 
 function secretHash_(scope, value) {
   var key = PropertiesService.getScriptProperties().getProperty('PIN_KEY');
@@ -98,12 +99,32 @@ function resetPhone_(p) {
   var u = withLock_(function () {
     var bad = codeGuard_('rstfail_' + phone), x = userByPhone_(phone);
     if (!x || !codeAlive_(x.reset_hash, x.reset_expires, secretHash_('reset:' + x.user_id, code))) throw bad();
-    dbUpdateNoLock_('Users', x.user_id, { pin_hash: secretHash_(x.user_id, pin), pin_fails: 0, pin_locked_until: '', reset_hash: '', reset_expires: '' }, 'user:' + x.user_id);
+    dbUpdateNoLock_('Users', x.user_id, { pin_hash: secretHash_(x.user_id, pin), pin_fails: 0, pin_locked_until: '', reset_hash: '', reset_expires: '', reset_requested_at: '' }, 'user:' + x.user_id);
     dropSessionsNoLock_(function (s) { return s.user_id === x.user_id && s.method === 'phone'; });
     return x;
   });
   if (u.status === 'ระงับ') throw apiError_('SUSPENDED', 'บัญชีนี้ถูกระงับการใช้งาน ติดต่อเจ้าหน้าที่ สนง.เกษตรจังหวัดกำแพงเพชร');
   return newSession_(u.user_id, 'phone');
+}
+
+/** นับเหตุการณ์ของทั้งระบบต่อชั่วโมง (แคชหายได้ ใช้เป็นเพดานกันก่อกวน ไม่ใช่ตัวเลขทางการ) คืนจำนวนหลังนับครั้งนี้ */
+function hourCount_(name) {
+  var cache = CacheService.getScriptCache(), key = 'hr_' + name + '_' + Math.floor(Date.now() / 3600000), n = Number(cache.get(key) || 0) + 1;
+  cache.put(key, String(n), 3600);
+  return n;
+}
+/** ขอให้เจ้าหน้าที่โทรกลับเพื่อตั้ง PIN ใหม่ · คำตอบเหมือนกันทุกกรณี ไม่บอกว่าเบอร์นี้มีบัญชีหรือไม่ */
+function forgotPhone_(p) {
+  var phone = openPhone_(p.phone);
+  if (hourCount_('forgot') > FORGOT_MAX_PER_HOUR) throw apiError_('TOO_MANY', 'ขณะนี้มีคนขอความช่วยเหลือมาก ลองใหม่ในอีก 1 ชั่วโมง หรือโทรหาเจ้าหน้าที่ สนง.เกษตร');
+  var now = new Date().toISOString(), u = withLock_(function () {
+    var x = userByPhone_(phone);
+    if (!x || (x.reset_requested_at && Date.now() - new Date(x.reset_requested_at).getTime() < FORGOT_HOURS * 3600000)) return null;
+    dbUpdateNoLock_('Users', x.user_id, { reset_requested_at: now }, 'system');
+    return x;
+  });
+  if (u) { var d = (findFarmer_(u.user_id) || {}).district; noteStaff_(d ? [d] : [], { kind: 'pin_help', title: 'มีคนลืม PIN ขอให้โทรกลับ', body: d ? 'อ.' + d : '', link: 'staff/phones', key: 'pin_help:' + u.user_id + ':' + now }); }
+  return { done: true };
 }
 
 // ---------- ผูกและเลิกผูกทางเข้า ----------
@@ -143,7 +164,7 @@ function setLineOnRowsNoLock_(userId, line, actor) {
 function mePhoneSet_(ctx, p) {
   var phone = openPhone_(p.phone), pin = pinFormat_(p.pin), actor = actorOf_(ctx);
   return withLock_(function () {
-    var me = userById_(ctx.userId), other = userByPhone_(phone), patch = { phone: phone, phone_verified_at: '', phone_verified_by: '', pin_fails: 0, pin_locked_until: '', reset_hash: '', reset_expires: '' };
+    var me = userById_(ctx.userId), other = userByPhone_(phone), patch = { phone: phone, phone_verified_at: '', phone_verified_by: '', pin_fails: 0, pin_locked_until: '', reset_hash: '', reset_expires: '', reset_requested_at: '' };
     if (me.phone) throw apiError_('BAD_STATE', 'บัญชีนี้ผูกเบอร์อยู่แล้ว เลิกผูกเบอร์เดิมก่อน');
     if (other) {
       if (p.move !== true) throw apiError_('PHONE_TAKEN', 'เบอร์นี้มีบัญชีอยู่แล้ว ถ้าเป็นของคุณ ใส่ PIN เดิมของเบอร์นี้เพื่อย้ายมาผูกกับบัญชีนี้');
@@ -168,7 +189,7 @@ function mePinChange_(ctx, p) {
     if (!u.phone) throw apiError_('BAD_STATE', 'บัญชีนี้ยังไม่ได้ผูกเบอร์โทร');
     var pin = newPin_(p.pin, u.phone);
     if (ctx.method === 'phone') checkPinNoLock_(u, pinFormat_(p.old_pin));
-    dbUpdateNoLock_('Users', u.user_id, { pin_hash: secretHash_(u.user_id, pin), pin_fails: 0, pin_locked_until: '', reset_hash: '', reset_expires: '' }, actor);
+    dbUpdateNoLock_('Users', u.user_id, { pin_hash: secretHash_(u.user_id, pin), pin_fails: 0, pin_locked_until: '', reset_hash: '', reset_expires: '', reset_requested_at: '' }, actor);
     dropSessionsNoLock_(function (s) { return s.user_id === u.user_id && s.method === 'phone'; });
     return { relogin: ctx.method === 'phone' };
   });
@@ -223,7 +244,7 @@ function verifyPhoneOf_(userId, phone, by, actor) {
 }
 
 function phoneRow_(u, f) {
-  return { phone: u.phone, name: (f && f.name) || u.name, district: (f && f.district) || '', verified: !!u.phone_verified_at, line: !!u.line_user_id,
+  return { phone: u.phone, name: (f && f.name) || u.name, district: (f && f.district) || '', verified: !!u.phone_verified_at, line: !!u.line_user_id, wants_reset: !!u.reset_requested_at,
     locked: !!u.pin_locked_until && new Date(u.pin_locked_until).getTime() > Date.now(), created_at: u.created_at };
 }
 /** ระบุเบอร์ = ค้นเบอร์นั้น · ไม่ระบุ = บัญชีที่รอยืนยันเบอร์ในพื้นที่ */
@@ -232,9 +253,9 @@ function phonesList_(staff, p) {
   var fs = {}; dbAll_('Farmers').forEach(function (f) { if (f.user_id) fs[f.user_id] = f; });
   var rows = dbAll_('Users').filter(function (u) {
     var d = (fs[u.user_id] || {}).district;
-    return u.phone && !u.phone_verified_at && (staff.level === 'จังหวัด' || (d && staffCanSee_(staff, d)));
+    return u.phone && (!u.phone_verified_at || u.reset_requested_at) && (staff.level === 'จังหวัด' || (d && staffCanSee_(staff, d)));
   }).map(function (u) { return phoneRow_(u, fs[u.user_id]); });
-  rows.sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
+  rows.sort(function (a, b) { return a.wants_reset !== b.wants_reset ? (a.wants_reset ? -1 : 1) : a.created_at < b.created_at ? 1 : -1; });
   return { items: rows.slice(0, 50), total: rows.length };
 }
 function staffPhone_(staff, raw) {
@@ -254,7 +275,7 @@ function phonesVerify_(ctx, staff, p) {
 /** รหัสตั้ง PIN ใหม่ 8 หลัก แสดงให้เจ้าหน้าที่ครั้งเดียว บอกเจ้าของเบอร์ทางโทรศัพท์ */
 function phonesResetCode_(ctx, staff, p) {
   var u = staffPhone_(staff, p.phone).u, code = newDigits_(8), exp = new Date(Date.now() + RESET_HOURS * 3600000).toISOString();
-  dbUpdate_('Users', u.user_id, { reset_hash: secretHash_('reset:' + u.user_id, code), reset_expires: exp }, actorOf_(ctx));
+  dbUpdate_('Users', u.user_id, { reset_hash: secretHash_('reset:' + u.user_id, code), reset_expires: exp, reset_requested_at: '' }, actorOf_(ctx));
   CacheService.getScriptCache().remove('rstfail_' + u.phone);
   return { code: code, expires_at: exp };
 }

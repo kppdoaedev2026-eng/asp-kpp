@@ -94,6 +94,12 @@ var NOTE_JOB = {
   start: { to: 'farmer', title: 'ASP เริ่มงานแล้ว' },
   finish: { to: 'farmer', title: 'งานเสร็จแล้ว ให้ดาว ASP ได้เลย' },
   paid: { to: 'farmer', title: 'ASP บันทึกรับเงินแล้ว' },
+  unanswered: { to: 'farmer', title: 'ยังไม่มี ASP ตอบเกิน 1 วัน ลองเลือกรายอื่น' },
+  unansweredAsp: { to: 'asp', title: 'มีคำขอรอคุณตอบเกิน 1 วันแล้ว', kind: 'unanswered' },
+  expiring: { to: 'farmer', title: 'ราคาที่ ASP เสนอจะหมดอายุภายใน 1 วัน' },
+  expired: { to: 'farmer', title: 'ราคาหมดอายุแล้ว ยังต้องการจ้าง ส่งคำขอใหม่ได้' },
+  expiredAsp: { to: 'asp', title: 'ราคาที่คุณเสนอหมดอายุแล้ว', kind: 'expired' },
+  unpaid: { to: 'asp', title: 'งานเสร็จแล้ว ยังไม่ได้บันทึกรับเงิน' },
   review: { to: 'asp', title: 'มีรีวิวใหม่', perJob: true },
   reply: { to: 'farmer', title: 'ASP ตอบรีวิวของคุณแล้ว', perJob: true }
 };
@@ -128,4 +134,21 @@ function noteJob_(kind, job, actorUserId, extra) {
 /** งานเดี่ยว = จริงเสมอ · งานกลุ่ม = ทุกแปลงที่ไม่ยกเลิกเข้าเงื่อนไขแล้ว (อ่านหลังบันทึก) */
 function groupDone_(j, test) {
   try { return !j.group_id || groupJobs_(j.group_id, function (x) { return x.status !== 'ยกเลิก'; }).every(test); } catch (e) { return false; }
+}
+
+// ---------- เหตุการณ์ถึงเจ้าหน้าที่ ----------
+/** เจ้าหน้าที่อำเภอที่ดูแลพื้นที่นั้นและผูกบัญชีแล้ว · ไม่มีเลย = เจ้าหน้าที่จังหวัด */
+function staffUsers_(districts) {
+  var on = dbAll_('Staff').filter(function (s) { return s.user_id && s.active === 'ใช่'; });
+  var near = on.filter(function (s) { return s.level !== 'จังหวัด' && districts.some(function (d) { return staffCanSee_(s, d); }); });
+  return (near.length ? near : on.filter(function (s) { return s.level === 'จังหวัด'; })).map(function (s) { return s.user_id; });
+}
+/** note = {kind, title, body, link, key} */
+function noteStaff_(districts, note, actorUserId) {
+  try {
+    return notePush_(staffUsers_(districts).map(function (uid) { return { user_id: uid, kind: note.kind, title: note.title, body: note.body, link: note.link, key: note.key }; }), actorUserId);
+  } catch (e) { Logger.log('แจ้งเตือนไม่สำเร็จ: ' + e.message); return 0; }
+}
+function noteUser_(userId, note, actorUserId) {
+  return notePush_([{ user_id: userId, kind: note.kind, title: note.title, body: note.body, link: note.link, key: note.key }], actorUserId);
 }

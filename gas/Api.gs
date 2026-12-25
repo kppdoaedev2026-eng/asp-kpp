@@ -14,6 +14,7 @@ var PUBLIC_ACTIONS = {
   'auth.phoneLogin': function (payload) { return loginPhone_(payload); },
   'auth.phoneSignup': function (payload) { return signupPhone_(payload); },
   'auth.phoneReset': function (payload) { return resetPhone_(payload); },
+  'auth.phoneForgot': function (payload) { return forgotPhone_(payload); },
   'categories.list': function () {
     return dbAll_('Categories').sort(function (a, b) { return a.sort - b.sort; });
   }

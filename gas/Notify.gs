@@ -60,31 +60,47 @@ function notifyConfirmed_(job, actorUserId, stamp) {
   notifyJob_(job.job_id, farmerLine_(job.farmer_id), flexMsg_('ยืนยันจ้างเรียบร้อย', 'ยืนยันจ้างเรียบร้อย', [svcName_(job.service_id) + ' วันที่ ' + job.wanted_date, 'ASP จะติดต่อกลับเพื่อนัดหมาย'], 'ดูงานของฉัน', 'jobs'));
 }
 
-/** ตัวตั้งเวลา (ทุกชั่วโมง): งานรอตอบเกิน 24 ชม. → แจ้งเกษตรกรให้เลือก ASP รายอื่น (ครั้งเดียวต่องาน) */
+/** ตัวตั้งเวลา (ทุกชั่วโมง): งานรอตอบเกิน 24 ชม. → แจ้งเกษตรกรและ ASP (ครั้งเดียวต่องาน) · งานเสร็จเกิน 3 วันยังไม่บันทึกรับเงิน → แจ้ง ASP */
 function followupUnanswered() {
   ensureNotifyColumns_();
-  var cutoff = Date.now() - FOLLOWUP_HOURS * 3600 * 1000, n = 0;
+  var cutoff = Date.now() - FOLLOWUP_HOURS * 3600 * 1000, n = 0, notes = [], box = !!ss_().getSheetByName('Notifications');
   dbAll_('Jobs').forEach(function (j) {
     if (j.status !== 'รอตอบ' || !j.farmer_id || !j.crop_confirmed_at || j.followup_at || !j.requested_at) return;
     if (new Date(j.requested_at).getTime() > cutoff) return;
     var sent = notifyJob_(j.job_id, farmerLine_(j.farmer_id), flexMsg_('ยังไม่มี ASP ตอบ', 'ยังไม่มี ASP ตอบคำขอของคุณ', ['คำขอ ' + svcName_(j.service_id) + ' ส่งไปแล้วเกิน 1 วัน', 'ลองเลือก ASP รายอื่น หรือโทรหา ASP ใกล้แปลง'], 'หา ASP รายอื่น', 'home'));
-    if (sent) { n++; withLock_(function () { dbUpdateNoLock_('Jobs', j.job_id, { followup_at: new Date().toISOString() }, 'system'); }); }
+    if (sent) n++;
+    notes.push({ kind: 'unanswered', job: j }, { kind: 'unansweredAsp', job: j });
+    if (sent || box) withLock_(function () { dbUpdateNoLock_('Jobs', j.job_id, { followup_at: new Date().toISOString() }, 'system'); });
   });
+  noteJobs_(notes.concat(unpaidNotes_()));
   return n;
 }
-/** คำเสนอราคามีอายุ QUOTE_DAYS วัน (D39): เกินแล้วงานเปลี่ยนเป็น "ยกเลิก" เหตุผล "เสนอราคาหมดอายุ" · เช็กทุกครั้งที่เปิดรายการงาน/กดยืนยัน และทุกชั่วโมงจากตัวตั้งเวลา · ไม่ส่ง LINE (รักษาโควตา 4 ข้อความ) */
+/** เสร็จเกิน 3 วัน (D41) ยังไม่บันทึกรับเงิน · ไม่ย้อนเกิน 30 วัน กันแจ้งซ้ำหลังรายการเก่าถูกล้าง */
+var UNPAID_DAYS = 3, UNPAID_MAX_DAYS = 30;
+function unpaidNotes_() {
+  return dbAll_('Jobs').filter(function (j) {
+    var age = (Date.now() - Date.parse(j.done_at)) / 86400000;
+    return j.status === 'เสร็จ' && j.pay_status !== 'จ่ายแล้ว' && age > UNPAID_DAYS && age < UNPAID_MAX_DAYS;
+  }).map(function (j) { return { kind: 'unpaid', job: j }; });
+}
+/** คำเสนอราคามีอายุ QUOTE_DAYS วัน (D39): เกินแล้วงานเปลี่ยนเป็น "ยกเลิก" เหตุผล "เสนอราคาหมดอายุ" · เช็กทุกครั้งที่เปิดรายการงาน/กดยืนยัน และทุกชั่วโมงจากตัวตั้งเวลา · แจ้งในกล่องแจ้งเตือน ไม่ส่ง LINE */
 var QUOTE_DAYS = 7;
 function quoteExpiry_(j) { var t = Date.parse(j.quoted_at); return isNaN(t) ? null : new Date(t + QUOTE_DAYS * 86400000).toISOString(); }
 function expireQuotes_() {
-  var now = Date.now(), jobs;
-  try { jobs = dbAll_('Jobs'); } catch (e) { return 0; }
-  var old = jobs.filter(function (j) { var e = j.status === 'เสนอราคา' ? quoteExpiry_(j) : null; return e && Date.parse(e) < now; });
-  if (!old.length) return 0;
+  var find = function () { var now = Date.now(); return dbAll_('Jobs').filter(function (j) { var e = j.status === 'เสนอราคา' ? quoteExpiry_(j) : null; return e && Date.parse(e) < now; }); }, old;
+  try { if (!find().length) return 0; } catch (e) { return 0; }
   ensureJobColumns_();
-  withLock_(function () { old.forEach(function (j) { dbUpdateNoLock_('Jobs', j.job_id, { status: 'ยกเลิก', cancelled_at: new Date().toISOString(), cancel_reason: 'เสนอราคาหมดอายุ' }, 'system'); }); });
+  withLock_(function () { old = find(); old.forEach(function (j) { dbUpdateNoLock_('Jobs', j.job_id, { status: 'ยกเลิก', cancelled_at: new Date().toISOString(), cancel_reason: 'เสนอราคาหมดอายุ' }, 'system'); }); }); // อ่านใหม่ในล็อก: งานที่เพิ่งยืนยันต้องไม่ถูกยกเลิก
+  var notes = []; old.forEach(function (j) { notes.push({ kind: 'expired', job: j, stamp: j.quoted_at }, { kind: 'expiredAsp', job: j, stamp: j.quoted_at }); });
+  noteJobs_(notes);
   return old.length;
 }
-function expireQuotesTrigger() { purgeSessions_(); return expireQuotes_(); }
+/** เหลือไม่เกิน 24 ชม. เตือนเกษตรกรครั้งเดียวต่อราคาหนึ่งรอบ */
+function noteExpiring_() {
+  noteJobs_(dbAll_('Jobs').filter(function (j) { var e = j.status === 'เสนอราคา' ? quoteExpiry_(j) : null; return e && Date.parse(e) - Date.now() < 86400000; })
+    .map(function (j) { return { kind: 'expiring', job: j, stamp: j.quoted_at, total: j.group_id ? null : j.agreed_total }; }));
+}
+function expireQuotesTrigger() { purgeSessions_(); purgeNotes_(); var n = expireQuotes_(); noteExpiring_(); return n; }
 
 /** รันครั้งเดียวใน GAS editor เพื่อตั้งตัวตั้งเวลา (ไม่สร้างซ้ำ) · รันซ้ำได้เมื่อเพิ่มตัวตั้งเวลาใหม่ */
 function installTriggers() {
