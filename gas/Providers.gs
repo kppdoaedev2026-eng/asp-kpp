@@ -156,7 +156,7 @@ function providerRegister_(ctx, payload) {
     newProvider: np
   });
   report.registered = report.imported_providers > 0;
-  if (report.registered) { var pr = providerByUser_(ctx.userId); noteStaff_(parseDistricts_(pr.districts), { kind: 'asp_new', title: 'มี ASP สมัครใหม่ รอยืนยัน', body: 'อ.' + pr.districts, link: 'staff/providers', key: 'asp_new:' + pr.provider_id }, ctx.userId); }
+  if (report.registered) { var pr = providerByUser_(ctx.userId) || {}; noteStaff_(parseDistricts_(pr.districts), { kind: 'asp_new', title: 'มี ASP สมัครใหม่ รอยืนยัน', body: pr.districts ? 'อ.' + pr.districts : '', link: 'staff/providers', key: 'asp_new:' + pr.provider_id }, ctx.userId); }
   return report;
 }
 

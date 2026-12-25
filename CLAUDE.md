@@ -7,7 +7,7 @@
 
 1. `docs/03-decisions.md` – สิ่งที่ตกลงแล้ว ห้ามเปลี่ยนเองโดยไม่ถาม
 2. `PLAN.md` – ขั้นตอนทั้งหมดและขั้นที่ทำอยู่ (ดูช่อง "สถานะ")
-3. `docs/01-concept.md` – แนวคิดเต็ม ฟีเจอร์ ฐานข้อมูล 14 แผ่นงาน LINE OA
+3. `docs/01-concept.md` – แนวคิดเต็ม ฟีเจอร์ ฐานข้อมูล 15 แผ่นงาน LINE OA
 4. `design/README.md` + `design/tokens.json` – ระบบการออกแบบ ก่อนเขียน UI ใด ๆ
 5. `docs/02-ux-evaluation.md` – ข้อเสนอจากการประเมิน 3 บทบาท ใช้ตรวจงาน
 
@@ -59,7 +59,7 @@ docs/     แนวคิด ผลประเมิน การตัดส�
 - ห้ามใส่ความลับใด ๆ ในโค้ดหรือ git: LINE Channel secret / access token, Script ID ที่เป็นส่วนตัว, อีเมลเจ้าหน้าที่
   - GAS: `PropertiesService.getScriptProperties()`
   - Worker: `wrangler secret put`
-  - หน้าเว็บ: มีได้เฉพาะ LIFF ID, URL ของ GAS Web App และกุญแจแผนที่ ArcGIS ที่จำกัดเฉพาะเว็บนี้ (D46) (เป็นค่าสาธารณะ) ใน `web/js/config.js`
+  - หน้าเว็บ: มีได้เฉพาะ LIFF ID, URL ของ GAS Web App, Client ID ของ Google (D48) และกุญแจแผนที่ ArcGIS ที่จำกัดเฉพาะเว็บนี้ (D46) (เป็นค่าสาธารณะ) ใน `web/js/config.js`
 - GAS ตรวจบัตรผ่าน (session) ที่ระบบออกเองทุกคำขอ และตรวจ LINE ID token กับ LINE ทุกครั้งที่ออกบัตร ไม่เชื่อ userId ที่หน้าเว็บส่งมา (D43)
 - ตำแหน่งแปลงเกษตรกรและเบอร์โทรส่งให้เฉพาะ ASP ที่รับงานนั้น
 - ไม่ commit ไฟล์ข้อมูลจริงของเกษตรกร ใช้ข้อมูลตัวอย่างสมมติเท่านั้น

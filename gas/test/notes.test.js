@@ -30,6 +30,7 @@ test('ใหม่ไปเก่า ไม่เกิน 50 · ลบตาม
   for (let i = 0; i < 60; i++) E.add('Notifications', { note_id: 'n' + i, user_id: a.uid, kind: 'new', title: 't', dedupe_key: 'k' + i, created_at: iso(-i * 60000) });
   const l = E.ok('notes.list', {}, a.s); assert.strictEqual(l.items.length, 50); assert.strictEqual(l.items[0].id, 'n0'); assert.strictEqual(l.unread, 60);
   E.set('Notifications', 'n1', { created_at: iso(-91 * DAY), read_at: iso(-90 * DAY) }); E.set('Notifications', 'n2', { created_at: iso(-91 * DAY) }); E.set('Notifications', 'n3', { created_at: iso(-181 * DAY) });
+  E.cache['nc_' + a.uid] = '7'; E.ok('notes.list', {}, a.s); assert.strictEqual(E.ok('notes.count', {}, a.s).unread, 59, 'เปิดรายการแล้ว ตัวเลขที่จำไว้ต้องถูกต้อง');
   assert.strictEqual(E.s.purgeNotes_(), 2); const ids = E.all('Notifications').map(n => n.note_id); assert.ok(!ids.includes('n1') && ids.includes('n2') && !ids.includes('n3'));
   delete E.sheets.Notifications; delete E.cache['nc_' + a.uid];
   assert.strictEqual(E.s.notePush_([{ user_id: a.uid, key: 'x' }]), 0); assert.strictEqual(E.s.purgeNotes_(), 0); assert.strictEqual(E.ok('notes.count', {}, a.s).unread, 0); assert.strictEqual(E.ok('notes.list', {}, a.s).items.length, 0); assert.strictEqual(E.ok('me.get', {}, a.s).unread, 0);
@@ -156,4 +157,9 @@ test('ไล่เดา PIN หลายเบอร์: แจ้งจัง�
   for (let i = 0; i < 99; i++) guess(i); assert.deepStrictEqual(kinds(E, pv), []);
   for (let i = 0; i < 30; i++) assert.strictEqual(guess(i), 'PIN_WRONG'); assert.deepStrictEqual(kinds(E, pv), ['guard']);
   assert.strictEqual(E.code(E.call('auth.phoneLogin', { phone: '0860010001', pin: '258036' })), 'ok');
+});
+test('ตัวตั้งเวลาทำงานได้แม้ยังไม่รัน setupSystem', E => {
+  const { f, b, make } = market(E), id = make('a1'), id2 = make('a2'); E.ok('jobs.offer', { job_id: id2, unit_price: 300 }, b.s);
+  E.set('Jobs', id, { requested_at: iso(-25 * HOUR) }); E.set('Jobs', id2, { quoted_at: iso(-7 * DAY - 1000) }); delete E.sheets.Notifications;
+  E.s.followupUnanswered(); assert.ok(!E.all('Jobs')[0].followup_at, 'ยังไม่มีกล่อง ต้องรอแจ้งรอบหน้า'); assert.strictEqual(E.s.expireQuotesTrigger(), 1);
 });

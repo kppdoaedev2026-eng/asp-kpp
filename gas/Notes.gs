@@ -40,8 +40,10 @@ function noteForget_(userId) { CacheService.getScriptCache().remove('nc_' + user
 function noteUnread_(userId) {
   var cache = CacheService.getScriptCache(), hit = cache.get('nc_' + userId);
   if (hit !== null) return Number(hit);
-  var n = noteRows_().filter(function (x) { return x.user_id === userId && !x.read_at; }).length;
-  try { cache.put('nc_' + userId, String(n), NOTE_COUNT_SEC); } catch (e) { /* ครั้งหน้านับใหม่ */ }
+  return noteKeep_(userId, noteRows_().filter(function (x) { return x.user_id === userId && !x.read_at; }).length);
+}
+function noteKeep_(userId, n) {
+  try { CacheService.getScriptCache().put('nc_' + userId, String(n), NOTE_COUNT_SEC); } catch (e) { /* ครั้งหน้านับใหม่ */ }
   return n;
 }
 /** ถูกเรียกทุกนาทีจากทุกเครื่องที่เปิดอยู่: ใช้แคช และคืนแค่ตัวเลข */
@@ -50,7 +52,7 @@ function notesCount_(ctx) { return { unread: noteUnread_(ctx.userId) }; }
 function notesList_(ctx) {
   var mine = noteRows_().filter(function (n) { return n.user_id === ctx.userId; });
   mine.sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
-  return { unread: mine.filter(function (n) { return !n.read_at; }).length, items: mine.slice(0, NOTE_LIST_MAX).map(function (n) {
+  return { unread: noteKeep_(ctx.userId, mine.filter(function (n) { return !n.read_at; }).length), items: mine.slice(0, NOTE_LIST_MAX).map(function (n) {
     return { id: n.note_id, kind: n.kind, title: n.title, body: n.body, link: n.link, created_at: n.created_at, unread: !n.read_at };
   }) };
 }
