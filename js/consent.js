@@ -2,17 +2,18 @@
 // เปลี่ยนเลขเวอร์ชันเมื่อแก้ข้อความ ต้องตรงกับ CONSENT_VERSION ใน gas/Me.gs (ผู้ใช้ทุกคนจะต้องกดยอมรับใหม่)
 window.ASP_CONSENT = (function () {
   "use strict";
-  var VERSION = "2569-12-v1";
+  var VERSION = "2569-12-v2";
 
   var SECTIONS = [
     ["ข้อมูลที่เก็บ", [
-      "ชื่อที่แสดงใน LINE และรหัสผู้ใช้ LINE",
-      "เบอร์โทร (เมื่อคุณกรอกเอง)",
+      "ชื่อของคุณ และรหัสผู้ใช้ LINE (เมื่อเข้าด้วย LINE)",
+      "อีเมล Google (เมื่อเข้าด้วย Gmail)",
+      "เบอร์โทร (เมื่อใช้เข้าสู่ระบบหรือกรอกเอง) ส่วน PIN เก็บแบบเข้ารหัส ไม่มีใครอ่านได้",
       "อำเภอ ตำบล ที่ตั้ง ขอบเขต และพื้นที่ของแปลง",
       "พืชที่ปลูก ประวัติการจ้างงาน ราคา และรีวิว"]],
     ["ใช้ทำอะไร", [
       "หา ASP ใกล้แปลง และคำนวณราคารวมถึงแปลง",
-      "ส่งคำขอจ้าง และแจ้งสถานะงานทาง LINE",
+      "ส่งคำขอจ้าง และแจ้งสถานะงานในเว็บแอป (ช่วงเปลี่ยนระบบ แจ้งทาง LINE ด้วย)",
       "รายงานผลโครงการส่งเสริม ASP เป็นตัวเลขรวมรายอำเภอ ไม่ระบุตัวบุคคล"]],
     ["ใครเห็นข้อมูลของคุณ", [
       "ASP ที่รับงานของคุณ เห็นชื่อ เบอร์ และตำแหน่งแปลง เฉพาะงานนั้น",
@@ -28,9 +29,9 @@ window.ASP_CONSENT = (function () {
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 
-  // box = กล่องเนื้อหา (#page) · opts = {accept(version), decline(): Promise, onDone(), onDeclined()} ไม่ยอมรับ = หลังบ้านลบบัญชีที่เพิ่งสร้าง แล้วออกจากระบบ
+  // box = กล่องเนื้อหา (#page) · opts = {again: เคยยอมรับรุ่นก่อน, accept(version), decline(): Promise, onDone(), onDeclined()} ไม่ยอมรับ = หลังบ้านลบบัญชีที่เพิ่งสร้าง แล้วออกจากระบบ
   function render(box, opts) {
-    var html = '<section class="card consent"><p>ผู้เก็บข้อมูล: <strong>สำนักงานเกษตรจังหวัดกำแพงเพชร</strong></p></section>';
+    var html = (opts.again ? '<div class="notice">เราปรับข้อความนี้ให้ตรงกับระบบใหม่ ขอให้อ่านและกดยอมรับอีกครั้ง แปลงและงานเดิมของคุณอยู่ครบ</div>' : "") + '<section class="card consent"><p>ผู้เก็บข้อมูล: <strong>สำนักงานเกษตรจังหวัดกำแพงเพชร</strong></p></section>';
     SECTIONS.forEach(function (s) {
       html += '<section class="card consent"><h2>' + esc(s[0]) + "</h2><ul>" +
         s[1].map(function (li) { return "<li>" + esc(li) + "</li>"; }).join("") + "</ul></section>";

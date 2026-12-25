@@ -1,14 +1,14 @@
 // เข้าด้วยเบอร์โทร + PIN และการผูกหลายทางเข้าในหน้าบัญชี (ขั้น 4.2, D43)
-// ก่อนขั้น 4.4 เปิดเฉพาะผู้ทดสอบ: ปุ่มเห็นเฉพาะเครื่องที่เปิดลิงก์ #phone และหลังบ้านรับเฉพาะเบอร์ในรายชื่อ
+// PHONE_OPEN ใน config.js เป็น false = เปิดเฉพาะผู้ทดสอบ: ปุ่มเห็นเฉพาะเครื่องที่เปิดลิงก์ #phone และหลังบ้านรับเฉพาะเบอร์ในรายชื่อ
 window.ASP_PHONE = (function () {
   "use strict";
-  var OPEN = false, FLAG = "asp-phone-test";   // ขั้น 4.4 เปลี่ยน OPEN เป็น true
-  var RULE = "ตัวเลข 6 หลัก ห้ามใช้เลขซ้ำหมด เลขเรียง หรือ 6 ตัวท้ายของเบอร์";
+  var FLAG = "asp-phone-test";
+  var RULE = "ตัวเลข 6 หลัก มีเลขต่างกันอย่างน้อย 3 ตัว ห้ามเลขเรียง เลขซ้ำเป็นชุดแบบ 123123 หรือ 112233 และ 6 ตัวท้ายของเบอร์";
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 
   function visible() {
     if (location.hash === "#phone") { try { localStorage.setItem(FLAG, "1"); } catch (e) {} return true; }
-    if (OPEN) return true;
+    if ((window.ASP_CONFIG || {}).PHONE_OPEN === true) return true;
     try { return localStorage.getItem(FLAG) === "1"; } catch (e) { return false; }
   }
 
@@ -28,7 +28,7 @@ window.ASP_PHONE = (function () {
   // ตรวจในเครื่องก่อนส่ง (หลังบ้านตรวจซ้ำทุกข้อ) คืนข้อความผิดพลาดหรือ ""
   function badPin(pin, phone) {
     if (!/^\d{6}$/.test(pin)) return "PIN ต้องเป็นตัวเลข 6 หลัก";
-    if (/^(\d)\1{5}$/.test(pin) || "01234567890".indexOf(pin) >= 0 || "09876543210".indexOf(pin) >= 0 || (phone && phone.slice(-6) === pin)) return "PIN นี้เดาง่ายเกินไป " + RULE;
+    if (pin.split("").filter(function (d, i) { return pin.indexOf(d) === i; }).length < 3 || /^(\d{3})\1$|^(\d)\2(\d)\3(\d)\4$/.test(pin) || "01234567890".indexOf(pin) >= 0 || "09876543210".indexOf(pin) >= 0 || (phone && phone.slice(-6) === pin)) return "PIN นี้เดาง่ายเกินไป ใช้" + RULE;
     return "";
   }
   function digits(v) { return String(v || "").replace(/\D/g, ""); }

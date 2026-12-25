@@ -155,6 +155,7 @@
       window.ASP_PHONE.renderLogin(box, { onDone: function () { startGate(); }, onBack: function () { setGate("login"); } });
     } else if (consent) {
       window.ASP_CONSENT.render(box, {
+        again: !!(gate.me && gate.me.farmer),
         accept: function (version) { return window.ASP_API.call("me.consent", { accept: true, version: version }); },
         decline: function () { return window.ASP_API.call("me.consent", { accept: false }).then(function () { return window.ASP_AUTH.logout(false); }); },
         onDeclined: function () { gate.me = null; setGate("login", "คุณไม่ได้ยอมรับ จึงใช้ระบบนี้ไม่ได้ ยังโทรหา ASP โดยตรงได้ตามปกติ ถ้าเปลี่ยนใจ เข้าสู่ระบบใหม่ได้ทุกเมื่อ"); },
