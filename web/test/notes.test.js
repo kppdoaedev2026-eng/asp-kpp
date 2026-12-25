@@ -53,3 +53,10 @@ const bell = () => ({ attrs: {}, innerHTML: '', setAttribute(k, v) { this.attrs[
   await assert.rejects(w.ASP_API.call('jobs.mine')); assert.strictEqual(rej.length, 1);
   console.log('ผ่านทั้งหมด: กระดิ่ง การถามจำนวน ลิงก์ เวลา และบัตรหมดอายุแบบเงียบ');
 })().catch(e => { console.error(e); process.exit(1); });
+
+// ปุ่มเบอร์โทร: เปิดให้ทุกคนด้วยค่า PHONE_OPEN เท่านั้น
+{
+  const vis = (cfg, hash, flag) => { const w = { ASP_CONFIG: cfg, location: { hash }, localStorage: { getItem: () => flag || null, setItem() {} }, addEventListener() {} }; w.window = w; vm.createContext(w); load(w, 'phone.js'); return w.ASP_PHONE.visible(); };
+  assert.strictEqual(vis({ PHONE_OPEN: false }, ''), false); assert.strictEqual(vis({}, ''), false); assert.strictEqual(vis({ PHONE_OPEN: true }, ''), true); assert.strictEqual(vis({ PHONE_OPEN: false }, '#phone'), true); assert.strictEqual(vis({}, '', '1'), true);
+  const c = { window: {} }; vm.createContext(c); load(c, 'config.js'); assert.strictEqual(c.window.ASP_CONFIG.PHONE_OPEN, false, 'ยังไม่เปิดให้ทุกคนจนกว่าเจ้าของสั่ง');
+}

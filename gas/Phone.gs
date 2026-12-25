@@ -6,7 +6,7 @@
 var PIN_FAIL_SHORT = 5, PIN_FAIL_LONG = 10, PIN_LOCK_SHORT_MS = 15 * 60000, PIN_LOCK_LONG_MS = 24 * 3600000;
 var RESET_HOURS = 24, PROVIDER_BIND_DAYS = 7, CODE_FAIL_MAX = 5, MAX_PENDING_UNVERIFIED = 3;
 var PIN_EMPTY = { pin_hash: '', pin_fails: 0, pin_locked_until: '', reset_hash: '', reset_expires: '', reset_requested_at: '' };
-var FORGOT_HOURS = 24, FORGOT_MAX_PER_HOUR = 20;
+var FORGOT_HOURS = 24, FORGOT_MAX_PER_HOUR = 20, SIGNUP_MAX_PER_HOUR = 100, PIN_WRONG_ALERT = 100;
 
 function secretHash_(scope, value) {
   var key = PropertiesService.getScriptProperties().getProperty('PIN_KEY');
@@ -37,8 +37,8 @@ function pinFormat_(pin) {
 }
 function newPin_(pin, phone) {
   pinFormat_(pin);
-  if (/^(\d)\1{5}$/.test(pin) || '01234567890'.indexOf(pin) >= 0 || '09876543210'.indexOf(pin) >= 0 || phone.slice(-6) === pin) {
-    throw apiError_('PIN_WEAK', 'PIN นี้เดาง่ายเกินไป ห้ามใช้เลขซ้ำหมด เลขเรียง หรือ 6 ตัวท้ายของเบอร์');
+  if (pin.split('').filter(function (d, i) { return pin.indexOf(d) === i; }).length < 3 || /^(\d{3})\1$|^(\d)\2(\d)\3(\d)\4$/.test(pin) || '01234567890'.indexOf(pin) >= 0 || '09876543210'.indexOf(pin) >= 0 || phone.slice(-6) === pin) {
+    throw apiError_('PIN_WEAK', 'PIN นี้เดาง่ายเกินไป ใช้เลขต่างกันอย่างน้อย 3 ตัว ห้ามเลขเรียง เลขซ้ำเป็นชุดแบบ 123123 หรือ 112233 และ 6 ตัวท้ายของเบอร์');
   }
   return pin;
 }
@@ -65,7 +65,7 @@ function checkPinNoLock_(u, pin) {
 // ---------- เข้า สมัคร ลืม PIN (ยังไม่ต้องมีบัตรผ่าน) ----------
 function loginPhone_(p) {
   var phone = openPhone_(p.phone), pin = pinFormat_(p.pin);
-  var u = withLock_(function () {
+  var u = withPinLock_(function () {
     var x = userByPhone_(phone);
     if (!x) throw apiError_('PIN_WRONG', 'เบอร์หรือ PIN ไม่ถูกต้อง ถ้ายังไม่เคยใช้เบอร์นี้ กด "สมัครใหม่"');
     checkPinNoLock_(x, pin);
@@ -78,11 +78,13 @@ function loginPhone_(p) {
 function signupPhone_(p) {
   var phone = openPhone_(p.phone), name = clean_(p.name), pin = newPin_(p.pin, phone);
   if (name.length < 2 || name.length > 60) throw apiError_('BAD_REQUEST', 'ใส่ชื่อ 2 ถึง 60 ตัวอักษร');
+  if (hourCount_('signup', 0) >= SIGNUP_MAX_PER_HOUR) throw apiError_('TOO_MANY', 'ขณะนี้มีคนสมัครมาก ลองใหม่ในอีก 1 ชั่วโมง หรือเข้าด้วย LINE ได้เลย');
   var id = newId_('u'), hash = secretHash_(id, pin);
   withLock_(function () {
     if (userByPhone_(phone)) throw apiError_('PHONE_TAKEN', 'เบอร์นี้มีบัญชีแล้ว กลับไปเข้าสู่ระบบด้วยเบอร์และ PIN เดิม ถ้าคุณไม่เคยสมัคร โทรแจ้งเจ้าหน้าที่ สนง.เกษตร');
     dbInsertNoLock_('Users', { user_id: id, name: name, phone: phone, pin_hash: hash, pin_fails: 0, created_at: new Date().toISOString(), status: 'ใช้งาน' }, 'system');
   });
+  if (hourCount_('signup') === SIGNUP_MAX_PER_HOUR) noteGuard_('signup', 'มีคนสมัครด้วยเบอร์ครบ ' + SIGNUP_MAX_PER_HOUR + ' บัญชีใน 1 ชั่วโมง', 'ระบบหยุดรับสมัครด้วยเบอร์จนถึงชั่วโมงถัดไป คนที่มีบัญชีแล้วเข้าได้ตามปกติ');
   return newSession_(id, 'phone');
 }
 
@@ -107,11 +109,22 @@ function resetPhone_(p) {
   return newSession_(u.user_id, 'phone');
 }
 
-/** นับเหตุการณ์ของทั้งระบบต่อชั่วโมง (แคชหายได้ ใช้เป็นเพดานกันก่อกวน ไม่ใช่ตัวเลขทางการ) คืนจำนวนหลังนับครั้งนี้ */
-function hourCount_(name) {
-  var cache = CacheService.getScriptCache(), key = 'hr_' + name + '_' + Math.floor(Date.now() / 3600000), n = Number(cache.get(key) || 0) + 1;
-  cache.put(key, String(n), 3600);
+/** นับเหตุการณ์ของทั้งระบบต่อชั่วโมง (แคชหายได้ ใช้เป็นเพดานกันก่อกวน ไม่ใช่ตัวเลขทางการ) คืนจำนวนหลังนับครั้งนี้ · add = 0 ดูอย่างเดียว */
+function hourCount_(name, add) {
+  var cache = CacheService.getScriptCache(), key = 'hr_' + name + '_' + Math.floor(Date.now() / 3600000), n = Number(cache.get(key) || 0) + (add === 0 ? 0 : 1);
+  if (add !== 0) cache.put(key, String(n), 3600);
   return n;
+}
+/** แจ้งเจ้าหน้าที่จังหวัดเมื่อมีการใช้งานผิดปกติ เรื่องละ 1 ครั้งต่อชั่วโมง */
+function noteGuard_(name, title, body) {
+  noteStaff_([], { kind: 'guard', title: title, body: body, link: 'staff/phones', key: 'guard:' + name + ':' + Math.floor(Date.now() / 3600000) });
+}
+/** withLock_ ที่นับการใส่ PIN ผิดรวมทั้งระบบ · ครบเพดานแจ้งจังหวัดแต่ไม่ปิดทางเข้า ไม่ให้คนก่อกวนใช้ปิดระบบได้ */
+function withPinLock_(fn) {
+  try { return withLock_(fn); } catch (e) {
+    if ((e.code === 'PIN_WRONG' || e.code === 'PIN_LOCKED') && hourCount_('pinwrong') === PIN_WRONG_ALERT) noteGuard_('pin', 'มีการใส่ PIN ผิดมากผิดปกติ', 'ครบ ' + PIN_WRONG_ALERT + ' ครั้งใน 1 ชั่วโมง อาจมีคนไล่เดา PIN ของหลายเบอร์ แจ้งผู้ดูแลระบบให้ตรวจ');
+    throw e;
+  }
 }
 /** ขอให้เจ้าหน้าที่โทรกลับเพื่อตั้ง PIN ใหม่ · คำตอบเหมือนกันทุกกรณี ไม่บอกว่าเบอร์นี้มีบัญชีหรือไม่ */
 function forgotPhone_(p) {
@@ -163,7 +176,7 @@ function setLineOnRowsNoLock_(userId, line, actor) {
 
 function mePhoneSet_(ctx, p) {
   var phone = openPhone_(p.phone), pin = pinFormat_(p.pin), actor = actorOf_(ctx);
-  return withLock_(function () {
+  return withPinLock_(function () {
     var me = userById_(ctx.userId), other = userByPhone_(phone), patch = { phone: phone, phone_verified_at: '', phone_verified_by: '', pin_fails: 0, pin_locked_until: '', reset_hash: '', reset_expires: '', reset_requested_at: '' };
     if (me.phone) throw apiError_('BAD_STATE', 'บัญชีนี้ผูกเบอร์อยู่แล้ว เลิกผูกเบอร์เดิมก่อน');
     if (other) {
@@ -184,7 +197,7 @@ function mePhoneSet_(ctx, p) {
 /** เข้าด้วยเบอร์ต้องใส่ PIN เดิม · เข้าด้วย LINE ตั้งใหม่ได้เลย (ทางแก้เมื่อลืม PIN) · ทุกเครื่องที่เข้าด้วยเบอร์ต้องเข้าใหม่ */
 function mePinChange_(ctx, p) {
   var actor = actorOf_(ctx);
-  return withLock_(function () {
+  return withPinLock_(function () {
     var u = userById_(ctx.userId);
     if (!u.phone) throw apiError_('BAD_STATE', 'บัญชีนี้ยังไม่ได้ผูกเบอร์โทร');
     var pin = newPin_(p.pin, u.phone);

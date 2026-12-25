@@ -1,6 +1,6 @@
 /** ข้อมูลของผู้ใช้ที่ล็อกอิน + ความยินยอม PDPA (D11) */
 // เปลี่ยนเลขนี้เมื่อแก้ข้อความความยินยอม ผู้ใช้ทุกคนจะต้องกดยอมรับใหม่ (ต้องตรงกับ CONSENT_VERSION ใน web/js/consent.js)
-var CONSENT_VERSION = '2569-12-v1';
+var CONSENT_VERSION = '2569-12-v2';
 
 function findFarmer_(userId) {
   if (!userId) return null;

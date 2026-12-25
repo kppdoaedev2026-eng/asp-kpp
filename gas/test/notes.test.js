@@ -131,3 +131,29 @@ test('ลืม PIN: ขอให้เจ้าหน้าที่ช่ว�
   E.ok('notes.read', { all: true }, pv.s); ask('0840000001'); assert.strictEqual(kinds(E, pv).length, 2, 'ได้รหัสแล้วขอใหม่ได้');
   assert.strictEqual(E.code(ask('12')), 'BAD_REQUEST'); for (let i = 0; i < 20; i++) ask('08500000' + (10 + i)); assert.strictEqual(E.code(ask('0850000099')), 'TOO_MANY');
 });
+
+// ---------- ความยินยอมรุ่นใหม่ และกันก่อกวน ----------
+const signup = (E, i, pin) => E.call('auth.phoneSignup', { phone: '08600' + String(10000 + i), pin: pin || '258036', name: 'ผู้สมัคร' });
+test('ยอมรับรุ่นเก่า ถูกถามใหม่ ข้อมูลเดิมอยู่ครบแม้กดไม่ยอมรับ', E => {
+  const u = E.user('คนเดิม'); E.plot(u, 'a1'); E.set('Farmers', u.fid, { consent_version: '2569-12-v1' });
+  assert.strictEqual(E.ok('me.get', {}, u.s).consented, false); assert.strictEqual(E.code(E.call('notes.list', {}, u.s)), 'CONSENT_REQUIRED');
+  E.ok('me.consent', { accept: false }, u.s); assert.strictEqual(E.all('Users').length, 1); assert.strictEqual(E.all('Plots').length, 1);
+  assert.strictEqual(E.ok('me.consent', { accept: true, version: '2569-12-v2' }, u.s).consented, true); assert.strictEqual(E.all('Farmers').length, 1);
+});
+test('PIN ใหม่ที่เดาง่ายใช้ไม่ได้ คนที่ตั้งไว้แล้วยังเข้าได้', E => {
+  ['121212', '112233', '123123', '111222', '100100', '777777', '345678'].forEach(p => assert.strictEqual(E.code(signup(E, 1, p)), 'PIN_WEAK', p));
+  ['258036', '112358', '482915'].forEach((p, i) => assert.strictEqual(E.code(signup(E, i, p)), 'ok', p));
+  E.set('Users', E.all('Users')[0].user_id, { pin_hash: E.s.secretHash_(E.all('Users')[0].user_id, '123123') }); assert.strictEqual(E.code(E.call('auth.phoneLogin', { phone: E.all('Users')[0].phone, pin: '123123' })), 'ok');
+});
+test('สมัครรัวถึงเพดาน หยุดรับและแจ้งจังหวัดครั้งเดียว คนเดิมยังเข้าได้', E => {
+  const pv = E.user('จังหวัด'); staff(E, pv, 'จังหวัด', 'ทุกอำเภอ');
+  for (let i = 0; i < 100; i++) assert.strictEqual(E.code(signup(E, i)), 'ok');
+  assert.strictEqual(E.code(signup(E, 200)), 'TOO_MANY'); signup(E, 201); assert.deepStrictEqual(kinds(E, pv), ['guard']); assert.strictEqual(E.code(E.call('auth.phoneLogin', { phone: '0860010000', pin: '258036' })), 'ok');
+});
+test('ไล่เดา PIN หลายเบอร์: แจ้งจังหวัดครั้งเดียวต่อชั่วโมง ไม่ปิดทางเข้า', E => {
+  const pv = E.user('จังหวัด'); staff(E, pv, 'จังหวัด', 'ทุกอำเภอ'); signup(E, 1);
+  const guess = i => E.code(E.call('auth.phoneLogin', { phone: '08700' + (10000 + i), pin: '258036' }));
+  for (let i = 0; i < 99; i++) guess(i); assert.deepStrictEqual(kinds(E, pv), []);
+  for (let i = 0; i < 30; i++) assert.strictEqual(guess(i), 'PIN_WRONG'); assert.deepStrictEqual(kinds(E, pv), ['guard']);
+  assert.strictEqual(E.code(E.call('auth.phoneLogin', { phone: '0860010001', pin: '258036' })), 'ok');
+});
