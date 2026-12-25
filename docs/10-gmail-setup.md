@@ -5,7 +5,7 @@
 
 ## ก. สร้าง Client ID
 
-ก่อนเริ่ม: Google Cloud บังคับให้บัญชีเปิด **การยืนยันแบบ 2 ขั้นตอน** (พบเมื่อ 25 ธ.ค. 2569) เปิดที่ https://myaccount.google.com/signinoptions/twosv แล้วรอสักครู่ ถ้ามีหลายคนใช้บัญชีนี้ ให้เก็บรหัสสำรองไว้ในที่ปลอดภัย
+ก่อนเริ่ม: Google Cloud บังคับให้บัญชีเปิด **การยืนยันแบบ 2 ขั้นตอน** (พบเมื่อ 25 ธ.ค. 2569) เปิดที่ https://myaccount.google.com/signinoptions/twosv แล้วรอสักครู่ ถ้ามีหลายคนใช้บัญชีนี้ ให้เก็บรหัสสำรองไว้ในที่ปลอดภัย ถ้าขึ้นว่า "เรายืนยันไม่ได้ว่าเป็นคุณ" ให้ล็อกอินบัญชีนี้ในแอป Gmail บนมือถือ รอครบ 7 วัน แล้วเปิดใหม่ (ที่มา: https://support.google.com/accounts/answer/7162782)
 
 1. เปิด https://console.cloud.google.com/auth/clients ด้วยบัญชี Google ของ สนง. (บัญชีเดียวกับไฟล์ Google Sheets)
 2. มุมบนซ้าย กดเลือกโปรเจกต์ → **New project** ชื่อ `ASP Kamphaeng Phet` → **Create** แล้วเลือกโปรเจกต์นี้
